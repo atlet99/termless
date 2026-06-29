@@ -13,7 +13,7 @@ catalog:
   fastify: ^5.8.5
   pino: ^9.6.0
   prom-client: ^15.1.0
-  vitest: ^3.2.0
+  vitest: ^4.1.9
   '@hey-api/openapi-ts': ^0.53.0
   '@hey-api/client-fetch': ^0.8.0
 
