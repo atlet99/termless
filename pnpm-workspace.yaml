@@ -10,7 +10,7 @@ catalog:
   '@typescript-eslint/parser': ^8.59.4
   '@types/node': ^24.0.0
   zod: ^4.4.3
-  fastify: ^5.8.5
+  fastify: ^5.9.0
   pino: ^9.6.0
   prom-client: ^15.1.0
   vitest: ^3.2.0
