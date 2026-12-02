@@ -74,4 +74,9 @@ All `@typescript-eslint/*` packages are forced to v8 for ESLint 10 compatibility
 
 ## External Dependencies
 
-- **dust** — Fast disk usage utility used for disk quota checking (`dust -o m --skip-total <path>`)
+- **Docker** — `apps/runner` starts one terminal container per user from
+  `infra/docker/workspace.Dockerfile`. It owns the Docker socket (root on the host): only the API
+  may reach it, authenticated by `RUNNER_TOKEN`.
+- For `make dev` build the image once:
+  `docker build -f infra/docker/workspace.Dockerfile -t termless-workspace:latest .`
+  and export `RUNNER_TOKEN` for both the API and the runner.
