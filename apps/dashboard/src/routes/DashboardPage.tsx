@@ -45,7 +45,6 @@ interface Session {
   name: string | null
   tool: string
   tmuxSession: string
-  ttydPort: number | null
   lastSeenAt: string | null
   createdAt: string
 }
@@ -129,9 +128,10 @@ export function DashboardPage() {
 
   const createSession = useMutation({
     mutationFn: ({ tool, templateId }: { tool: string; templateId?: string }) =>
-      api.post('/api/v1/sessions', { tool, templateId }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      api.post<{ id: string }>('/api/v1/sessions', { tool, templateId }),
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      setActiveSessionId(created.id)
       toast.success(t('toast.sessionCreated'))
     },
     onError: (err: Error) => {

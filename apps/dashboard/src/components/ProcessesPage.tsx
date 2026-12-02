@@ -23,7 +23,6 @@ interface Session {
   name: string | null
   tool: string
   tmuxSession: string
-  ttydPort: number | null
   lastSeenAt: string | null
   createdAt: string
 }
@@ -81,11 +80,10 @@ export function ProcessesPage() {
           <div
             className="grid gap-4 px-4 py-2.5 text-[10px] text-[var(--color-text-dim)] uppercase tracking-wider font-medium"
             style={{
-              gridTemplateColumns: '80px 100px 1fr 100px 120px 100px',
+              gridTemplateColumns: '100px 1fr 100px 120px 100px',
               borderBottom: '1px solid var(--color-border)',
             }}
           >
-            <span>PID</span>
             <span>Tool</span>
             <span>Name</span>
             <span>Uptime</span>
@@ -99,15 +97,10 @@ export function ProcessesPage() {
               key={session.id}
               className="grid gap-4 px-4 py-3 items-center transition-colors hover:bg-[var(--color-selection-hover)]"
               style={{
-                gridTemplateColumns: '80px 100px 1fr 100px 120px 100px',
+                gridTemplateColumns: '100px 1fr 100px 120px 100px',
                 borderBottom: '1px solid var(--color-border-muted)',
               }}
             >
-              {/* PID */}
-              <span className="text-xs text-[var(--color-accent)] font-mono">
-                {session.ttydPort ?? '—'}
-              </span>
-
               {/* Tool */}
               <ToolBadge tool={session.tool} />
 

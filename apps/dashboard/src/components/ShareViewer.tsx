@@ -17,6 +17,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import { useEffect, useRef } from 'react'
+import { openTerminalSocket } from '../lib/terminal-socket'
 import { TERMINAL_THEMES } from '../lib/terminal-themes'
 
 interface ShareViewerProps {
@@ -53,25 +54,15 @@ export function ShareViewer({ shareToken }: ShareViewerProps) {
 
     fitAddon.fit()
 
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const wsUrl = `${protocol}//${window.location.host}/ws/view/${shareToken}`
-    const socket = new WebSocket(wsUrl)
+    const connection = openTerminalSocket(term, `/ws/view/${shareToken}`)
 
-    socket.onopen = () => {
+    connection.socket.addEventListener('open', () => {
       term.writeln('\x1b[1;33m[Read-Only Viewer]\x1b[0m\r')
-    }
+    })
 
-    socket.onmessage = (event) => {
-      const data =
-        typeof event.data === 'string'
-          ? event.data
-          : new TextDecoder().decode(event.data as ArrayBuffer)
-      term.write(data)
-    }
-
-    socket.onclose = () => {
+    connection.socket.addEventListener('close', () => {
       term.writeln('\r\n\x1b[1;31m[Connection closed]\x1b[0m\r')
-    }
+    })
 
     const resizeObserver = new ResizeObserver(() => {
       fitAddon.fit()
@@ -80,7 +71,7 @@ export function ShareViewer({ shareToken }: ShareViewerProps) {
 
     return () => {
       resizeObserver.disconnect()
-      socket.close()
+      connection.dispose()
       term.dispose()
     }
   }, [shareToken])

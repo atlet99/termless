@@ -18,7 +18,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import { useEffect, useRef, useState } from 'react'
-import i18n from '../i18n'
+import { openTerminalSocket } from '../lib/terminal-socket'
 import { TERMINAL_THEMES } from '../lib/terminal-themes'
 
 interface TerminalViewProps {
@@ -80,55 +80,40 @@ export function TerminalView({
     fitAddon.fit()
     termRef.current = term
 
-    let socket: WebSocket | null = null
+    let connection: ReturnType<typeof openTerminalSocket> | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
     let attempt = 0
+    let disposed = false
 
     function connect() {
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
       const query = inviteToken ? `?inviteToken=${encodeURIComponent(inviteToken)}` : ''
-      socket = new WebSocket(
-        `${protocol}//${window.location.host}/ws/terminal/${sessionId}${query}`,
-      )
+      connection = openTerminalSocket(term, `/ws/terminal/${sessionId}${query}`)
+      const { socket } = connection
 
-      socket.onopen = () => {
+      socket.addEventListener('open', () => {
         attempt = 0
         setReconnectAttempt(0)
         setIsConnected(true)
-        term.writeln(`\x1b[1;32m${i18n.t('session.connected')}\x1b[0m\r`)
-      }
+        // tmux redraws the screen on attach
+        term.reset()
+      })
 
-      socket.onmessage = (event) => {
-        const data =
-          typeof event.data === 'string'
-            ? event.data
-            : new TextDecoder().decode(event.data as ArrayBuffer)
-        term.write(data)
-      }
-
-      socket.onclose = () => {
+      socket.addEventListener('close', (event) => {
+        if (disposed) return
+        connection?.dispose()
         setIsConnected(false)
+        // 4001/4003/4004: retrying cannot help
+        if (event.code >= 4000 && event.code < 5000) {
+          term.writeln(`\r\n\x1b[1;31m${event.reason}\x1b[0m\r`)
+          return
+        }
         attempt++
         setReconnectAttempt(attempt)
-        const delay = Math.min(1000 * 2 ** (attempt - 1), 30_000)
-        term.writeln(
-          `\r\n\x1b[1;33mReconnecting... (attempt ${attempt}, ${Math.round(delay / 1000)}s)\x1b[0m\r`,
-        )
-        reconnectTimer = setTimeout(connect, delay)
-      }
-
-      socket.onerror = () => {
-        socket?.close()
-      }
+        reconnectTimer = setTimeout(connect, Math.min(1000 * 2 ** (attempt - 1), 30_000))
+      })
     }
 
     connect()
-
-    term.onData((data) => {
-      if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(data)
-      }
-    })
 
     term.onSelectionChange(() => {
       const sel = term.getSelection()
@@ -140,23 +125,14 @@ export function TerminalView({
     })
 
     term.attachCustomKeyEventHandler((e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'v') {
+      const modifier = e.ctrlKey || e.metaKey
+      // Returning false without preventDefault leaves paste to the browser; xterm then applies
+      // bracketed paste only when the application asked for it
+      if (modifier && e.key.toLowerCase() === 'v') return false
+      // Plain Ctrl+F belongs to the shell
+      if (modifier && (e.metaKey || e.shiftKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault()
-        navigator.clipboard
-          .readText()
-          .then((text) => {
-            if (socket?.readyState === WebSocket.OPEN) {
-              socket.send(`\x1b[200~${text}\x1b[201~`)
-            }
-          })
-          .catch(() => {
-            // ignore clipboard read errors
-          })
-        return false
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
-        e.preventDefault()
-        setShowSearch((prev) => !prev)
+        if (e.type === 'keydown') setShowSearch((prev) => !prev)
         return false
       }
       return true
@@ -169,8 +145,9 @@ export function TerminalView({
 
     return () => {
       resizeObserver.disconnect()
+      disposed = true
       if (reconnectTimer) clearTimeout(reconnectTimer)
-      socket?.close()
+      connection?.dispose()
       term.dispose()
     }
   }, [sessionId, inviteToken, theme, fontFamily, fontSize, cursorStyle])

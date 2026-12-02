@@ -29,7 +29,6 @@ export interface Session {
   notes: string | null
   tool: string
   tmuxSession: string
-  ttydPort: number | null
   lastSeenAt: string | null
   createdAt: string
 }

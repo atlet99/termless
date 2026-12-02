@@ -37,7 +37,6 @@ export function WorkspaceManager() {
   const [cloneUrl, setCloneUrl] = useState('')
   const [cloneName, setCloneName] = useState('')
   const [newName, setNewName] = useState('')
-  const [newPath, setNewPath] = useState('')
 
   const { data: workspaces, isLoading } = useQuery<Workspace[]>({
     queryKey: ['workspaces'],
@@ -45,12 +44,10 @@ export function WorkspaceManager() {
   })
 
   const createWorkspace = useMutation({
-    mutationFn: ({ name, path }: { name: string; path: string }) =>
-      api.post('/api/v1/workspaces', { name, path }),
+    mutationFn: (name: string) => api.post('/api/v1/workspaces', { name }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       setNewName('')
-      setNewPath('')
     },
     onError: (err: Error) => {
       toast.error(err.message)
@@ -98,21 +95,12 @@ export function WorkspaceManager() {
             className="flex-1 rounded-md px-3 py-2 text-sm outline-none"
             style={inputStyle}
           />
-          <input
-            placeholder={t('workspaces.pathPlaceholder')}
-            value={newPath}
-            onChange={(e) => {
-              setNewPath(e.target.value)
-            }}
-            className="flex-1 rounded-md px-3 py-2 text-sm outline-none font-mono"
-            style={inputStyle}
-          />
         </div>
         <button
           type="button"
-          disabled={!newName.trim() || !newPath.trim() || createWorkspace.isPending}
+          disabled={!newName.trim() || createWorkspace.isPending}
           onClick={() => {
-            createWorkspace.mutate({ name: newName.trim(), path: newPath.trim() })
+            createWorkspace.mutate(newName.trim())
           }}
           className="rounded-md px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
           style={{
