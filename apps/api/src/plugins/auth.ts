@@ -13,28 +13,13 @@
  */
 
 import cookie from '@fastify/cookie'
-import session from '@fastify/session'
 import crypto from 'node:crypto'
 import type { AuthenticatedUser } from '@termless/shared'
 import { getSession } from '@termless/auth'
 import fp from 'fastify-plugin'
 
 export const register = fp(async (fastify) => {
-  const sessionSecret = process.env.SESSION_SECRET
-  if (!sessionSecret) {
-    throw new Error('SESSION_SECRET environment variable is required')
-  }
-
   await fastify.register(cookie)
-  await fastify.register(session, {
-    secret: sessionSecret,
-    cookie: {
-      secure: process.env.NODE_ENV === 'production',
-      httpOnly: true,
-      sameSite: 'lax',
-      maxAge: 8 * 60 * 60 * 1000,
-    },
-  })
 
   fastify.decorateRequest('user', undefined as unknown as AuthenticatedUser)
 

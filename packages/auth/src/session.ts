@@ -55,7 +55,9 @@ export async function createSession(
   const client = await getRedisClient(redisUrl)
   const token = crypto.randomUUID()
   const key = `termless:session:${token}`
-  await client.set(key, JSON.stringify({ ...user }), { EX: ttlSeconds })
+  await client.set(key, JSON.stringify({ ...user }), {
+    expiration: { type: 'EX', value: ttlSeconds },
+  })
   return token
 }
 

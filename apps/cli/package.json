@@ -20,7 +20,7 @@
     "@termless/eslint-config": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",
-    "tsup": "^8.0.0",
+    "tsup": "^8.5.1",
     "typescript": "catalog:"
   }
 }

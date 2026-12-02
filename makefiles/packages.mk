@@ -169,7 +169,7 @@ packages-update-catalog:  ## Update catalog versions in pnpm-workspace.yaml
 	$(call log_step, "Updating catalog versions")
 	@printf "  $(CYAN)→$(RESET) Checking catalog packages...\n"
 	@CATALOG_UPDATED=0; \
-	for pkg in typescript eslint typescript-eslint zod fastify pino prom-client vitest; do \
+	for pkg in typescript eslint typescript-eslint zod fastify pino @prometheus-io/client vitest; do \
 		CURRENT=$$(grep "$$pkg:" pnpm-workspace.yaml | head -1 | sed 's/.*: //'); \
 		if [ -n "$$CURRENT" ]; then \
 			LATEST=$$(pnpm view "$$pkg" version 2>/dev/null); \

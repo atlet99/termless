@@ -12,7 +12,7 @@
  * limitations under the License.
  */
 
-import { Counter, Gauge, Histogram, collectDefaultMetrics } from 'prom-client'
+import { Counter, Gauge, Histogram, collectDefaultMetrics } from '@prometheus-io/client'
 
 collectDefaultMetrics({ prefix: 'termless_' })
 
@@ -137,4 +137,4 @@ export const recordingsStorageBytes = new Gauge({
   help: 'Total recordings storage size in bytes',
 })
 
-export { register } from 'prom-client'
+export { register } from '@prometheus-io/client'

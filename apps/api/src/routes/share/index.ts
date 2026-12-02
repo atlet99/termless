@@ -78,7 +78,7 @@ export async function registerShareRoutes(fastify: FastifyInstance) {
           userId: user.id,
           createdAt: Date.now(),
         }),
-        { EX: ttl },
+        { expiration: { type: 'EX', value: ttl } },
       )
 
       void fastify.audit(user.id, 'session.share_created', { sessionId: id }, request.ip)
@@ -169,7 +169,7 @@ export async function registerShareRoutes(fastify: FastifyInstance) {
           userId: user.id,
           createdAt: Date.now(),
         }),
-        { EX: ttl },
+        { expiration: { type: 'EX', value: ttl } },
       )
 
       void fastify.audit(

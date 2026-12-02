@@ -74,7 +74,7 @@ export async function registerInviteRoutes(fastify: FastifyInstance) {
           inviterId: user.id,
           createdAt: Date.now(),
         }),
-        { EX: ttl },
+        { expiration: { type: 'EX', value: ttl } },
       )
 
       void fastify.audit(user.id, 'session.invite_sent', { sessionId: id }, request.ip)

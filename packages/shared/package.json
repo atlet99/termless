@@ -33,12 +33,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "prom-client": "catalog:",
+    "@prometheus-io/client": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@termless/eslint-config": "workspace:*",
-    "@types/node": "^25.9.1",
+    "@types/node": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",

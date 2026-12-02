@@ -184,7 +184,7 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
           const { getRedisClient } = await import('@termless/auth')
           const redis = await getRedisClient(redisUrl)
           await redis.set(`termless:oidc:${state}`, JSON.stringify({ codeVerifier, nonce }), {
-            EX: 300,
+            expiration: { type: 'EX', value: 300 },
           })
         }
 
