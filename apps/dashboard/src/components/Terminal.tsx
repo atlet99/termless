@@ -23,6 +23,7 @@ import { TERMINAL_THEMES } from '../lib/terminal-themes'
 
 interface TerminalViewProps {
   sessionId: string
+  inviteToken?: string
   theme?: string
   fontFamily?: string
   fontSize?: number
@@ -31,6 +32,7 @@ interface TerminalViewProps {
 
 export function TerminalView({
   sessionId,
+  inviteToken,
   theme = 'tokyo-night',
   fontFamily = 'JetBrains Mono',
   fontSize = 15,
@@ -83,10 +85,11 @@ export function TerminalView({
     let attempt = 0
 
     function connect() {
-      const token = localStorage.getItem('termless_token')
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-      const wsUrl = `${protocol}//${window.location.host}/ws/terminal/${sessionId}`
-      socket = new WebSocket(wsUrl, ['bearer', token ?? ''].join('.'))
+      const query = inviteToken ? `?inviteToken=${encodeURIComponent(inviteToken)}` : ''
+      socket = new WebSocket(
+        `${protocol}//${window.location.host}/ws/terminal/${sessionId}${query}`,
+      )
 
       socket.onopen = () => {
         attempt = 0
@@ -170,7 +173,7 @@ export function TerminalView({
       socket?.close()
       term.dispose()
     }
-  }, [sessionId, theme, fontFamily, fontSize, cursorStyle])
+  }, [sessionId, inviteToken, theme, fontFamily, fontSize, cursorStyle])
 
   return (
     <div className="relative h-full w-full">

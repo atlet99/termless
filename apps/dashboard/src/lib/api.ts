@@ -74,19 +74,28 @@ export interface ShareResponse {
   url: string
 }
 
+export class ApiError extends Error {
+  readonly status: number
+  readonly body: Record<string, string>
+
+  constructor(status: number, body: Record<string, string>) {
+    super(body.message ?? body.error ?? `HTTP ${status}`)
+    this.status = status
+    this.body = body
+  }
+}
+
+// Auth is the HttpOnly session cookie, which the browser attaches to same-origin requests
 async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
-  const token = localStorage.getItem('termless_token')
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options?.body ? { 'Content-Type': 'application/json' } : {}),
       ...options?.headers,
     },
   })
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    throw new Error(body.message ?? body.error ?? `HTTP ${res.status}`)
+    throw new ApiError(res.status, await res.json().catch(() => ({})))
   }
   return res.json()
 }
@@ -114,11 +123,15 @@ export const api = {
 
   delete: <T>(path: string) => fetchApi<T>(path, { method: 'DELETE' }),
 
-  login: (email: string, password: string) =>
+  login: (email: string, password: string, totpCode?: string) =>
     fetchApi<LoginResponse>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ...(totpCode ? { totpCode } : {}) }),
     }),
+
+  logout: () => fetchApi<{ ok: boolean }>('/auth/logout', { method: 'POST' }),
+
+  getAuthConfig: () => fetchApi<{ oidc: boolean }>('/auth/config'),
 
   getMe: () => fetchApi<{ user: User }>('/auth/me'),
 

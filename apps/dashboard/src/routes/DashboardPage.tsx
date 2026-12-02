@@ -65,14 +65,13 @@ export function DashboardPage() {
   const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
-  const token = useAuthStore((s) => s.token)
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showPalette, setShowPalette] = useState(false)
   const [activeNav, setActiveNav] = useState<NavItem>('sessions')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [isDark, setIsDark] = useState(true)
-  const { events: notifications, connected } = useNotifications(token)
+  const { events: notifications, connected } = useNotifications(user?.id ?? null)
   const prevNotifCountRef = useRef(0)
 
   // Show toast for new SSE notifications
@@ -222,7 +221,9 @@ export function DashboardPage() {
           onToggleTheme={() => {
             setIsDark((d) => !d)
           }}
-          onLogout={logout}
+          onLogout={() => {
+            void logout()
+          }}
           userEmail={user?.email}
         />
         <div className="flex-1">
@@ -265,7 +266,9 @@ export function DashboardPage() {
   return (
     <div className="h-screen flex flex-col bg-[var(--color-bg)]">
       <TopBar
-        onLogout={logout}
+        onLogout={() => {
+          void logout()
+        }}
         connectionStatus={connectionStatus}
         onOpenPalette={() => {
           setShowPalette(true)

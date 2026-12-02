@@ -67,7 +67,7 @@ export function InviteAccept({ inviteToken }: InviteAcceptProps) {
         </span>
       </div>
       <div className="flex-1">
-        <TerminalView sessionId={invite.sessionId} />
+        <TerminalView sessionId={invite.sessionId} inviteToken={inviteToken} />
       </div>
     </div>
   )

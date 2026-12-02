@@ -30,15 +30,14 @@ function getRoute(): { page: string; param?: string } {
 }
 
 export function App() {
-  const token = useAuthStore((s) => s.token)
+  const user = useAuthStore((s) => s.user)
+  const ready = useAuthStore((s) => s.ready)
   const hydrate = useAuthStore((s) => s.hydrate)
   const [route, setRoute] = useState(getRoute)
 
   useEffect(() => {
-    if (token) {
-      void hydrate()
-    }
-  }, [token, hydrate])
+    void hydrate()
+  }, [hydrate])
 
   useEffect(() => {
     const handler = () => {
@@ -58,7 +57,9 @@ export function App() {
     return <InviteAccept inviteToken={route.param} />
   }
 
-  if (!token) {
+  if (!ready) return null
+
+  if (!user) {
     return <LoginPage />
   }
 

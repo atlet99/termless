@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import { revokeUserSessions } from '@termless/auth'
 import { ROLE_NAMES, updateUserRoleSchema } from '@termless/shared'
 import { z } from 'zod'
 import type { FastifyInstance } from 'fastify'
@@ -82,6 +83,8 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
         where: { id },
         data: { role },
       })
+      // The role is cached in the Redis session
+      if (process.env.REDIS_URL) await revokeUserSessions(process.env.REDIS_URL, id)
       void fastify.audit(adminUser.id, 'admin.user.updateRole', { userId: id, role }, request.ip)
       return { id: user.id, role: user.role }
     },
@@ -157,20 +160,7 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
 
       await prisma.session.deleteMany({ where: { userId: id } })
 
-      if (redisUrl) {
-        const { getRedisClient } = await import('@termless/auth')
-        const client = await getRedisClient(redisUrl)
-        const keys = await client.keys('termless:session:*')
-        for (const key of keys) {
-          const data = await client.get(key)
-          if (data) {
-            const sessionUser = JSON.parse(data) as { id?: string }
-            if (sessionUser.id === id) {
-              await client.del(key)
-            }
-          }
-        }
-      }
+      if (redisUrl) await revokeUserSessions(redisUrl, id)
 
       void fastify.audit(adminUser.id, 'admin.user.force_logout', { userId: id }, request.ip)
       return { ok: true, revokedSessions: sessions.length }

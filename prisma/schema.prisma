@@ -13,6 +13,8 @@ model User {
   passwordHash     String?
   totpSecret       String?
   totpVerified     Boolean          @default(false)
+  oidcIssuer       String?
+  oidcSubject      String?
   role             Role             @default(DEVELOPER)
   systemUid        Int?             @unique
   createdAt        DateTime         @default(now())
@@ -27,6 +29,8 @@ model User {
   envVars          UserEnvVar[]
   sessionTemplates SessionTemplate[]
   webhooks         Webhook[]
+
+  @@unique([oidcIssuer, oidcSubject])
 }
 
 model Session {

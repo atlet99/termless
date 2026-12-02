@@ -13,6 +13,7 @@
  */
 
 import crypto from 'node:crypto'
+import { hasRole } from '@termless/shared'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { eventBus } from '../../lib/event-bus.js'
@@ -53,7 +54,7 @@ export async function registerInviteRoutes(fastify: FastifyInstance) {
 
       const session = await fastify.prisma.session.findUnique({ where: { id } })
       if (!session) return reply.code(404).send({ error: 'Session not found' })
-      if (session.userId !== user.id && user.role !== 'ADMIN') {
+      if (session.userId !== user.id) {
         return reply.code(403).send({ error: 'Forbidden' })
       }
 
@@ -100,6 +101,7 @@ export async function registerInviteRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const user = request.user
       if (!user) return reply.code(401).send({ error: 'Unauthorized' })
+      if (!hasRole(user.role, 'DEVELOPER')) return reply.code(403).send({ error: 'Forbidden' })
 
       const { token } = request.params as { token: string }
 

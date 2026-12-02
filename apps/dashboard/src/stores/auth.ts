@@ -23,33 +23,31 @@ interface AuthUser {
 }
 
 interface AuthState {
-  token: string | null
   user: AuthUser | null
-  setAuth: (token: string, user: AuthUser) => void
+  ready: boolean
+  setUser: (user: AuthUser) => void
   hydrate: () => Promise<void>
-  logout: () => void
+  logout: () => Promise<void>
 }
 
-export const useAuthStore = create<AuthState>((set, get) => ({
-  token: localStorage.getItem('termless_token'),
+export const useAuthStore = create<AuthState>((set) => ({
   user: null,
-  setAuth: (token, user) => {
-    localStorage.setItem('termless_token', token)
-    set({ token, user })
+  ready: false,
+  setUser: (user) => {
+    set({ user })
   },
   hydrate: async () => {
-    const { token } = get()
-    if (!token) return
     try {
       const { user } = await api.getMe()
-      set({ user })
+      set({ user, ready: true })
     } catch {
-      localStorage.removeItem('termless_token')
-      set({ token: null, user: null })
+      set({ user: null, ready: true })
     }
   },
-  logout: () => {
-    localStorage.removeItem('termless_token')
-    set({ token: null, user: null })
+  logout: async () => {
+    await api.logout().catch(() => {
+      // the local state is cleared anyway
+    })
+    set({ user: null })
   },
 }))

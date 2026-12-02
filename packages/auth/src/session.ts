@@ -47,6 +47,9 @@ export async function getRedisClient(redisUrl: string): Promise<RedisClientType>
  * @param ttlSeconds - Session time-to-live in seconds
  * @returns Session token string
  */
+const sessionKey = (token: string) => `termless:session:${token}`
+const userSessionsKey = (userId: string) => `termless:user:${userId}:sessions`
+
 export async function createSession(
   redisUrl: string,
   user: AuthenticatedUser,
@@ -54,46 +57,40 @@ export async function createSession(
 ): Promise<string> {
   const client = await getRedisClient(redisUrl)
   const token = crypto.randomUUID()
-  const key = `termless:session:${token}`
-  await client.set(key, JSON.stringify({ ...user }), {
+  await client.set(sessionKey(token), JSON.stringify({ ...user }), {
     expiration: { type: 'EX', value: ttlSeconds },
   })
+  await client.sAdd(userSessionsKey(user.id), token)
+  await client.expire(userSessionsKey(user.id), ttlSeconds)
   return token
 }
 
-/**
- * Retrieve an authenticated session from Redis.
- * Optionally extends the session TTL on access.
- *
- * @param redisUrl - Redis connection URL
- * @param token - Session token to look up
- * @param ttlSeconds - Optional TTL to extend session on access
- * @returns Authenticated user data or null if session expired/missing
- */
 export async function getSession(
   redisUrl: string,
   token: string,
   ttlSeconds?: number,
 ): Promise<AuthenticatedUser | null> {
   const client = await getRedisClient(redisUrl)
-  const key = `termless:session:${token}`
-  const data = await client.get(key)
+  const data = await client.get(sessionKey(token))
   if (!data) return null
 
+  const user = JSON.parse(data) as AuthenticatedUser
   if (ttlSeconds) {
-    await client.expire(key, ttlSeconds)
+    await client.expire(sessionKey(token), ttlSeconds)
+    await client.expire(userSessionsKey(user.id), ttlSeconds)
   }
 
-  return JSON.parse(data) as AuthenticatedUser
+  return user
 }
 
-/**
- * Destroy an authenticated session in Redis.
- *
- * @param redisUrl - Redis connection URL
- * @param token - Session token to destroy
- */
 export async function destroySession(redisUrl: string, token: string): Promise<void> {
   const client = await getRedisClient(redisUrl)
-  await client.del(`termless:session:${token}`)
+  await client.del(sessionKey(token))
+}
+
+export async function revokeUserSessions(redisUrl: string, userId: string): Promise<void> {
+  const client = await getRedisClient(redisUrl)
+  const tokens = await client.sMembers(userSessionsKey(userId))
+  await Promise.all(tokens.map((token) => client.del(sessionKey(token))))
+  await client.del(userSessionsKey(userId))
 }

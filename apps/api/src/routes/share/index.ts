@@ -57,7 +57,7 @@ export async function registerShareRoutes(fastify: FastifyInstance) {
 
       const session = await fastify.prisma.session.findUnique({ where: { id } })
       if (!session) return reply.code(404).send({ error: 'Session not found' })
-      if (session.userId !== user.id && user.role !== 'ADMIN') {
+      if (session.userId !== user.id) {
         return reply.code(403).send({ error: 'Forbidden' })
       }
 
@@ -147,7 +147,7 @@ export async function registerShareRoutes(fastify: FastifyInstance) {
         include: { session: true },
       })
       if (!recording) return reply.code(404).send({ error: 'Recording not found' })
-      if (recording.userId !== user.id && user.role !== 'ADMIN') {
+      if (recording.userId !== user.id) {
         return reply.code(403).send({ error: 'Forbidden' })
       }
 

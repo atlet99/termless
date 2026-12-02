@@ -87,14 +87,28 @@ async function login(): Promise<void> {
   const email = await prompt('Email: ')
   const password = await prompt('Password: ')
 
-  try {
-    const result = await fetchApi<{
-      token: string
-      user: { id: string; email: string; role: string }
-    }>('/auth/login', {
+  const attempt = (totpCode?: string): Promise<Response> =>
+    fetch(`${apiUrl}/auth/login`, {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password, ...(totpCode ? { totpCode } : {}) }),
     })
+
+  try {
+    let response = await attempt()
+    let body = (await response.json()) as Record<string, string>
+    if (body.code === 'TOTP_SETUP_REQUIRED') {
+      console.log(`Add this key to your authenticator app: ${body.secret}`)
+    }
+    if (body.code === 'TOTP_REQUIRED' || body.code === 'TOTP_SETUP_REQUIRED') {
+      response = await attempt(await prompt('Authenticator code: '))
+      body = (await response.json()) as Record<string, string>
+    }
+    if (!response.ok) {
+      console.error(`Login failed: ${body.error}`)
+      process.exit(1)
+    }
+    const result = body as unknown as { token: string; user: { email: string; role: string } }
     saveConfig({ apiUrl, token: result.token })
     console.log(`Logged in as ${result.user.email} (${result.user.role})`)
   } catch {

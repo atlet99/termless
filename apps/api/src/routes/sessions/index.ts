@@ -116,7 +116,11 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
         return reply.code(429).send({ error: 'Session limit reached' })
       }
 
-      let systemUid = user.systemUid
+      const account = await prisma.user.findUnique({
+        where: { id: user.id },
+        select: { systemUid: true },
+      })
+      let systemUid = account?.systemUid
 
       if (!systemUid) {
         /* eslint-disable @typescript-eslint/naming-convention -- Prisma aggregate API */
@@ -286,7 +290,7 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
       const prisma = fastify.prisma
       const session = await prisma.session.findUnique({ where: { id } })
       if (!session) return reply.code(404).send({ error: 'Session not found' })
-      if (session.userId !== user.id && user.role !== 'ADMIN') {
+      if (session.userId !== user.id) {
         return reply.code(403).send({ error: 'Forbidden' })
       }
 

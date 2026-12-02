@@ -12,8 +12,9 @@
  * limitations under the License.
  */
 
-import { getRedisClient, getSession } from '@termless/auth'
-import { terminalConnectionsTotal, terminalDuration } from '@termless/shared'
+import { getRedisClient } from '@termless/auth'
+import { hasRole, terminalConnectionsTotal, terminalDuration } from '@termless/shared'
+import type { Role } from '@termless/shared'
 import { startRecording } from '@termless/worker'
 import type { RecordingSession } from '@termless/worker'
 import { eventBus } from '../lib/event-bus.js'
@@ -44,29 +45,14 @@ async function checkAndPauseIdleSessions(fastify: FastifyInstance): Promise<void
   }
 }
 
-async function authenticateUser(request: any, redisUrl: string | undefined) {
-  const user = request.user
-  if (user) return user
-  if (!redisUrl) return null
-
-  const subprotocol = request.headers['sec-websocket-protocol']
-  if (!subprotocol?.startsWith('bearer.')) return null
-
-  const token = subprotocol.slice(7)
-  return token ? getSession(redisUrl, token) : null
-}
-
-async function hasSessionAccess(
+/** Not even ADMIN joins another user's terminal without the owner's invite. */
+async function hasInvite(
   sessionId: string,
-  _userId: string,
-  role: string,
+  role: Role,
   inviteToken: string | undefined,
   redisUrl: string | undefined,
 ): Promise<boolean> {
-  if (role === 'ADMIN') return true
-
-  if (!inviteToken) return false
-  if (!redisUrl) return false
+  if (!inviteToken || !redisUrl || !hasRole(role, 'DEVELOPER')) return false
 
   const client = await getRedisClient(redisUrl)
   const inviteData = await client.get(`termless:invite:${inviteToken}`)
@@ -90,7 +76,7 @@ export async function registerTerminalWs(fastify: FastifyInstance) {
     '/ws/terminal/:sessionId',
     { websocket: true } as never,
     async (socket: any, request: any) => {
-      const user = await authenticateUser(request, redisUrl)
+      const user = request.user
       if (!user) {
         socket.close(4001, 'Unauthorized')
         return
@@ -104,19 +90,10 @@ export async function registerTerminalWs(fastify: FastifyInstance) {
       }
 
       const isOwner = session.userId === user.id
-      if (!isOwner) {
-        const inviteToken = request.query.inviteToken as string | undefined
-        const hasAccess = await hasSessionAccess(
-          sessionId,
-          user.id,
-          user.role,
-          inviteToken,
-          redisUrl,
-        )
-        if (!hasAccess) {
-          socket.close(4003, 'Forbidden')
-          return
-        }
+      const inviteToken = request.query.inviteToken as string | undefined
+      if (!isOwner && !(await hasInvite(sessionId, user.role, inviteToken, redisUrl))) {
+        socket.close(4003, 'Forbidden')
+        return
       }
 
       if (!session.ttydPort) {

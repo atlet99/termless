@@ -20,7 +20,7 @@ export interface NotificationEvent {
   data: Record<string, unknown>
 }
 
-export function useNotifications(token: string | null) {
+export function useNotifications(userId: string | null) {
   const [events, setEvents] = useState<NotificationEvent[]>([])
   const [connected, setConnected] = useState(false)
   const sourceRef = useRef<EventSource | null>(null)
@@ -28,7 +28,7 @@ export function useNotifications(token: string | null) {
   const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    if (!token) return
+    if (!userId) return
 
     function connect() {
       const url = `/api/v1/events`
@@ -75,7 +75,7 @@ export function useNotifications(token: string | null) {
         sourceRef.current = null
       }
     }
-  }, [token])
+  }, [userId])
 
   return { events, connected }
 }

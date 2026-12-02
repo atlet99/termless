@@ -7,7 +7,10 @@
     "signingIn": "Signing in...",
     "email": "Email",
     "password": "Password",
-    "loginFailed": "Login failed"
+    "loginFailed": "Login failed",
+    "totpCode": "Authenticator code",
+    "totpSetup": "Add this key to your authenticator app, then enter the code:",
+    "signInOidc": "Sign in with SSO"
   },
   "dashboard": {
     "activeSessions": "Active Sessions",

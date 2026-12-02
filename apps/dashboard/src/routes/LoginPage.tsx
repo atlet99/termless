@@ -12,9 +12,9 @@
  * limitations under the License.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api } from '../lib/api'
+import { api, ApiError } from '../lib/api'
 import { useAuthStore } from '../stores/auth'
 
 import type { SyntheticEvent } from 'react'
@@ -25,16 +25,36 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const setAuth = useAuthStore((s) => s.setAuth)
+  const [totpCode, setTotpCode] = useState('')
+  const [totp, setTotp] = useState<{ secret?: string; uri?: string } | null>(null)
+  const [oidc, setOidc] = useState(false)
+  const setUser = useAuthStore((s) => s.setUser)
+
+  useEffect(() => {
+    api
+      .getAuthConfig()
+      .then((config) => {
+        setOidc(config.oidc)
+      })
+      .catch(() => {
+        // local login stays available
+      })
+  }, [])
 
   const handleSubmit = async (e: SyntheticEvent) => {
     e.preventDefault()
     setError('')
     setLoading(true)
     try {
-      const data = await api.login(email, password)
-      setAuth(data.token, data.user)
+      const data = await api.login(email, password, totpCode)
+      setUser(data.user)
     } catch (err: unknown) {
+      const body = err instanceof ApiError ? err.body : {}
+      if (body.code === 'TOTP_SETUP_REQUIRED' || body.code === 'TOTP_REQUIRED') {
+        const firstPrompt = !totp
+        setTotp({ ...totp, ...body })
+        if (firstPrompt) return
+      }
       setError(err instanceof Error ? err.message : t('auth.loginFailed'))
     } finally {
       setLoading(false)
@@ -104,6 +124,39 @@ export function LoginPage() {
               required
             />
           </div>
+          {totp && (
+            <div>
+              {totp.secret && (
+                <p className="mb-2 text-sm text-[var(--color-text-dim)]">
+                  {t('auth.totpSetup')}{' '}
+                  <a href={totp.uri} className="break-all font-mono text-[var(--color-accent)]">
+                    {totp.secret}
+                  </a>
+                </p>
+              )}
+              <label htmlFor="totp" className="block text-sm text-[var(--color-text-dim)] mb-1">
+                {t('auth.totpCode')}
+              </label>
+              <input
+                id="totp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                value={totpCode}
+                onChange={(e) => {
+                  setTotpCode(e.target.value)
+                }}
+                className="w-full px-3 py-2 rounded-lg text-sm outline-none focus:ring-2"
+                style={{
+                  background: 'var(--color-surface-2)',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+                required
+              />
+            </div>
+          )}
           {error && (
             <p className="text-[var(--color-red)] text-sm" role="alert" aria-live="polite">
               {error}
@@ -121,6 +174,14 @@ export function LoginPage() {
             {loading ? t('auth.signingIn') : t('auth.signIn')}
           </button>
         </form>
+        {oidc && (
+          <a
+            href="/auth/oidc/start"
+            className="mt-4 block text-center text-sm text-[var(--color-accent)]"
+          >
+            {t('auth.signInOidc')}
+          </a>
+        )}
       </div>
     </div>
   )
