@@ -1,0 +1,77 @@
+# Agent Guidelines for Termless
+
+## Toolchain
+
+- **Node.js**: 24.x (via `.nvmrc` + Makefile auto-switch)
+- **pnpm**: 11.2.1 (via corepack)
+- **Biome 2.x**: formatter + linter
+- **ESLint 10**: specialized rules only
+
+## Essential Make Commands
+
+### Setup & Environment
+```bash
+make setup          # Full initial project setup (install + db + license)
+make install          # Install dependencies
+make check-env        # Verify required ENV variables
+make version          # Show tool versions
+```
+
+### Code Quality
+```bash
+make check-all      # Run ALL checks: lint, typecheck, i18n, license, peers
+make fix-all        # Auto-fix all fixable issues (lint-fix + license-fix)
+make lint           # ESLint + Biome check
+make lint-fix       # Auto-fix ESLint + Biome
+make typecheck      # TypeScript type checking
+make biome          # Biome check only
+make format         # Biome format only
+make peers-check    # Check peer dependency issues
+make i18n-check     # Check i18n locale key integrity
+make license-check  # Check license headers
+make license-fix    # Fix license headers to canonical form
+```
+
+### Development
+```bash
+make dev            # Start dev servers (API + Dashboard)
+make up             # Start services (production mode)
+make up-dev         # Start services (dev mode with hot reload)
+make down           # Stop all services
+make logs           # Follow logs
+```
+
+### Database
+```bash
+make db-migrate     # Apply Prisma migrations
+make db-generate    # Regenerate Prisma Client
+make db-seed        # Seed database
+make db-studio      # Open Prisma Studio
+make db-reset       # Reset database (deletes all data)
+```
+
+### CI Pipeline
+```bash
+make ci             # Full CI: lint, typecheck, test, openapi-ci
+make test           # Run unit tests
+make test-e2e        # Run E2E tests
+make openapi-ci     # OpenAPI validation
+```
+
+## Daily Workflow
+
+1. `make check-all` — before commits
+2. `make fix-all` — to auto-fix issues
+3. `make dev` — during development
+
+## Node Version
+
+Makefile automatically switches to the version in `.nvmrc` via nvm. No manual `nvm use` needed.
+
+## pnpm Overrides
+
+All `@typescript-eslint/*` packages are forced to v8 for ESLint 10 compatibility via `.npmrc`.
+
+## External Dependencies
+
+- **dust** — Fast disk usage utility used for disk quota checking (`dust -o m --skip-total <path>`)
