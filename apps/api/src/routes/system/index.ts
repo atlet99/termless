@@ -12,7 +12,7 @@
  * limitations under the License.
  */
 
-import { execFileSync } from 'node:child_process'
+import { statfs } from 'node:fs/promises'
 import type { FastifyInstance } from 'fastify'
 
 const startTime = Date.now()
@@ -67,10 +67,8 @@ export async function registerSystemRoutes(fastify: FastifyInstance) {
 
       try {
         const workspaceRoot = process.env.WORKSPACE_ROOT ?? '/workspace'
-        // eslint-disable-next-line sonarjs/no-os-command-from-path -- df is a standard system utility
-        const df = execFileSync('df', ['-BG', workspaceRoot], { encoding: 'utf8' })
-        const parts = df.trim().split(/\s+/)
-        const freeGb = Number.parseFloat(parts[3]?.replace('G', '') ?? '0')
+        const { bavail, bsize } = await statfs(workspaceRoot)
+        const freeGb = Math.floor((bavail * bsize) / 1024 ** 3)
         checks.disk = { status: freeGb > 1 ? 'ok' : 'degraded', freeGb }
         if (freeGb <= 1) overallStatus = overallStatus === 'down' ? 'down' : 'degraded'
       } catch {

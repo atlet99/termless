@@ -21,20 +21,25 @@ define generate_env
 	echo "  Generating .env from .env.example with random secrets..."; \
 	_pg_pass=$$(openssl rand -hex 32) && \
 	_redis_pass=$$(openssl rand -hex 32) && \
-	cp .env.example .env && \
-	sed -i '' \
-		-e "s/^SESSION_SECRET=.*/SESSION_SECRET=$$(openssl rand -hex 32)/" \
+	sed \
+		-e "s/^ENCRYPTION_KEY=.*/ENCRYPTION_KEY=$$(openssl rand -hex 32)/" \
+		-e "s/^INITIAL_ADMIN_PASSWORD=.*/INITIAL_ADMIN_PASSWORD=$$(openssl rand -hex 16)/" \
 		-e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$$_pg_pass/" \
 		-e "s/^REDIS_PASSWORD=.*/REDIS_PASSWORD=$$_redis_pass/" \
 		-e "s|^DATABASE_URL=.*|DATABASE_URL=postgresql://termless:$$_pg_pass@postgres:5432/termless|" \
 		-e "s|^REDIS_URL=.*|REDIS_URL=redis://:$$_redis_pass@redis:6379|" \
 		-e "s|^WORKSPACE_ROOT=.*|WORKSPACE_ROOT=/workspace|" \
-		.env; \
-	echo "  .env created. Edit it to set ANTHROPIC_API_KEY etc."; \
+		.env.example > .env; \
+	echo "  .env created. Initial admin password is in INITIAL_ADMIN_PASSWORD."; \
 fi
 endef
 
 ##@ Docker
+
+env:  ## Create .env with random secrets if missing
+	$(generate_env)
+
+.PHONY: env
 
 up:  ## Start all services (production mode)
 	$(call log_step, "Starting Termless services")
@@ -43,7 +48,7 @@ up:  ## Start all services (production mode)
 	@$(COMPOSE) up -d
 	$(call log_ok, "Services started. Run 'make logs' to follow output")
 
-up-dev:  ## Start in dev mode (with hot reload)
+up-dev:  ## Start containers with service ports exposed (hot reload: make dev)
 	$(call log_step, "Starting Termless in dev mode")
 	$(generate_env)
 	@mkdir -p $(VOLUMES_DIR)/{workspace,postgres,redis}

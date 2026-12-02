@@ -1,7 +1,10 @@
+import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient, Role } from '@prisma/client'
 import { hashPassword } from '@termless/auth'
 
-const prisma = new PrismaClient()
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+})
 
 async function main() {
   const adminEmail = process.env.INITIAL_ADMIN_EMAIL ?? 'admin@example.com'

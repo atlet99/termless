@@ -1,20 +1,13 @@
 # ── Stage 1: Dependencies ────────────────────────────────────────────────────
 FROM node:24-alpine AS base
-RUN corepack enable && corepack prepare pnpm@latest --activate
-
-FROM base AS deps
-WORKDIR /app
-COPY pnpm-workspace.yaml pnpm-lock.yaml ./
-COPY apps/dashboard/package.json apps/dashboard/
-COPY packages/shared/package.json packages/shared/
-RUN pnpm install --frozen-lockfile --filter=@termless/dashboard...
+ENV CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable
 
 # ── Stage 2: Build ──────────────────────────────────────────────────────────
 FROM base AS build
 WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN pnpm turbo run build --filter=@termless/dashboard...
+RUN pnpm install --frozen-lockfile && pnpm turbo run build --filter=@termless/dashboard...
 
 # ── Stage 3: Serve ──────────────────────────────────────────────────────────
 FROM nginx:alpine AS runtime
@@ -44,4 +37,4 @@ EOF
 
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD wget -qO- http://localhost:80/ || exit 1
+  CMD wget -qO- http://127.0.0.1:80/ || exit 1

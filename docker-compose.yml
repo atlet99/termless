@@ -7,11 +7,6 @@ services:
     env_file: .env
     volumes:
       - workspace:/workspace
-      - /etc/sudoers.d:/etc/sudoers.d:ro
-    cap_add:
-      - SYS_ADMIN
-    security_opt:
-      - no-new-privileges:false
     depends_on:
       postgres:
         condition: service_healthy
@@ -31,6 +26,8 @@ services:
   caddy:
     image: caddy:2.9-alpine
     restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     ports:
       - "80:80"
       - "443:443"

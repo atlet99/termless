@@ -3,22 +3,10 @@
 
 services:
   api:
-    build:
-      context: .
-      dockerfile: infra/docker/api.Dockerfile
-    env_file: .env
-    environment:
-      - NODE_ENV=development
-    volumes:
-      - ./apps/api/src:/app/apps/api/src:ro
-      - ./packages:/app/packages:ro
     ports:
       - "3000:3000"
 
   dashboard:
-    build:
-      context: .
-      dockerfile: infra/docker/dashboard.Dockerfile
     ports:
       - "5173:80"
 
