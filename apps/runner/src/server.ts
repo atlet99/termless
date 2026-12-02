@@ -1,0 +1,131 @@
+/**
+ * Copyright 2026 Abdurakhman Rakhmankulov
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import websocket from '@fastify/websocket'
+import Fastify from 'fastify'
+import crypto from 'node:crypto'
+import { z, ZodError } from 'zod'
+
+import { attach } from './attach.js'
+import {
+  createWorkspace,
+  ensureSession,
+  gitStatus,
+  killSession,
+  listFiles,
+  RunnerError,
+  sendCommand,
+} from './docker.js'
+
+import type { FastifyServerOptions } from 'fastify'
+
+const userId = z.string().regex(/^[\da-z]{1,64}$/i)
+const sessionName = z.string().regex(/^[\w-]{1,100}$/)
+const workspaceName = z.string().regex(/^[\w-]{1,100}$/)
+const sessionParameters = z.object({ userId, name: sessionName })
+const workspaceParameters = z.object({ userId, workspace: workspaceName })
+
+const sessionBody = z.object({
+  tool: z.enum(['BASH', 'CLAUDE', 'OPENCODE']),
+  env: z.record(z.string().regex(/^[A-Z_a-z]\w*$/), z.string()).default({}),
+  workspace: workspaceName.optional(),
+})
+
+const cloneBody = z.object({
+  cloneUrl: z
+    .string()
+    .regex(/^(https?:\/\/|git@)\S+$/)
+    .optional(),
+})
+
+const attachQuery = z.object({
+  cols: z.coerce.number().int().min(1).max(1000).default(80),
+  rows: z.coerce.number().int().min(1).max(1000).default(24),
+  readonly: z.enum(['0', '1']).default('0'),
+})
+
+/** Only the API holds the token. The runner owns the Docker socket, so it accepts nothing else. */
+export async function buildServer(token: string, logger: FastifyServerOptions['logger'] = false) {
+  const app = Fastify({ logger })
+  const expected = Buffer.from(`Bearer ${token}`)
+
+  app.addHook('onRequest', async (request, reply) => {
+    if (request.url === '/health') return
+    const given = Buffer.from(request.headers.authorization ?? '')
+    if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+      return reply.code(401).send({ error: 'Unauthorized' })
+    }
+  })
+
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ZodError) return reply.code(400).send({ error: 'Invalid request' })
+    if (error instanceof RunnerError) {
+      request.log.warn({ error: error.message }, 'Runner operation failed')
+      return reply.code(error.statusCode).send({ error: error.message })
+    }
+    return reply.send(error)
+  })
+
+  await app.register(websocket)
+
+  app.get('/health', async () => ({ status: 'ok' }))
+
+  app.put('/users/:userId/sessions/:name', async (request) => {
+    const parameters = sessionParameters.parse(request.params)
+    await ensureSession(parameters.userId, parameters.name, sessionBody.parse(request.body))
+    return { ok: true }
+  })
+
+  app.delete('/users/:userId/sessions/:name', async (request) => {
+    const parameters = sessionParameters.parse(request.params)
+    await killSession(parameters.userId, parameters.name)
+    return { ok: true }
+  })
+
+  app.post('/users/:userId/sessions/:name/command', async (request) => {
+    const parameters = sessionParameters.parse(request.params)
+    const { command } = z.object({ command: z.string().min(1).max(10_000) }).parse(request.body)
+    await sendCommand(parameters.userId, parameters.name, command)
+    return { ok: true }
+  })
+
+  app.get('/users/:userId/sessions/:name/attach', { websocket: true }, (socket, request) => {
+    const parameters = sessionParameters.safeParse(request.params)
+    const query = attachQuery.safeParse(request.query)
+    if (!parameters.success || !query.success) {
+      socket.close(4000, 'Invalid request')
+      return
+    }
+    attach(socket, { ...parameters.data, ...query.data, readonly: query.data.readonly === '1' })
+  })
+
+  app.put('/users/:userId/workspaces/:workspace', async (request) => {
+    const parameters = workspaceParameters.parse(request.params)
+    const { cloneUrl } = cloneBody.parse(request.body ?? {})
+    await createWorkspace(parameters.userId, parameters.workspace, cloneUrl)
+    return { ok: true }
+  })
+
+  app.get('/users/:userId/workspaces/:workspace/git-status', async (request) => {
+    const parameters = workspaceParameters.parse(request.params)
+    return gitStatus(parameters.userId, parameters.workspace)
+  })
+
+  app.get('/users/:userId/workspaces/:workspace/files', async (request) => {
+    const parameters = workspaceParameters.parse(request.params)
+    return { entries: await listFiles(parameters.userId, parameters.workspace) }
+  })
+
+  return app
+}

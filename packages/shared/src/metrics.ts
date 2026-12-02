@@ -54,12 +54,6 @@ export const terminalDuration = new Histogram({
   buckets: [60, 300, 600, 1800, 3600, 7200, 14_400],
 })
 
-export const workerProcessesTotal = new Gauge({
-  name: 'termless_worker_processes_total',
-  help: 'Total worker processes (ttyd instances)',
-  labelNames: ['tool'],
-})
-
 export const dbConnectionPoolSize = new Gauge({
   name: 'termless_db_connection_pool_size',
   help: 'PostgreSQL connection pool active connections',

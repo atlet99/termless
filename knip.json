@@ -31,7 +31,7 @@
       "entry": ["src/index.ts"],
       "project": ["src/**/*.ts"]
     },
-    "packages/worker": {
+    "apps/runner": {
       "entry": ["src/index.ts"],
       "project": ["src/**/*.ts"]
     }

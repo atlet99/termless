@@ -14,6 +14,7 @@
 
 import { statfs } from 'node:fs/promises'
 import type { FastifyInstance } from 'fastify'
+import { runner } from '../../lib/runner.js'
 
 const startTime = Date.now()
 
@@ -38,6 +39,7 @@ export async function registerSystemRoutes(fastify: FastifyInstance) {
     {
       schema: { tags: ['system'], description: 'Readiness probe' },
     },
+    // eslint-disable-next-line sonarjs/cognitive-complexity -- a flat list of independent probes
     async (_request, reply) => {
       const checks: Record<string, { status: string; latencyMs?: number; freeGb?: number }> = {}
       let overallStatus: 'ok' | 'degraded' | 'down' = 'ok'
@@ -66,8 +68,15 @@ export async function registerSystemRoutes(fastify: FastifyInstance) {
       }
 
       try {
-        const workspaceRoot = process.env.WORKSPACE_ROOT ?? '/workspace'
-        const { bavail, bsize } = await statfs(workspaceRoot)
+        await runner('GET', '/health')
+        checks.runner = { status: 'ok' }
+      } catch {
+        checks.runner = { status: 'down' }
+        overallStatus = overallStatus === 'down' ? 'down' : 'degraded'
+      }
+
+      try {
+        const { bavail, bsize } = await statfs(process.env.RECORDINGS_DIR ?? '/tmp')
         const freeGb = Math.floor((bavail * bsize) / 1024 ** 3)
         checks.disk = { status: freeGb > 1 ? 'ok' : 'degraded', freeGb }
         if (freeGb <= 1) overallStatus = overallStatus === 'down' ? 'down' : 'degraded'

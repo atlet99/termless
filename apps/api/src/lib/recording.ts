@@ -15,11 +15,11 @@
 import { createWriteStream, mkdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
-import { createLogger } from './logger.js'
+import pino from 'pino'
 
 import type { Writable } from 'node:stream'
 
-const logger = createLogger('worker:recording')
+const logger = pino({ name: 'recording', level: process.env.LOG_LEVEL ?? 'info' })
 
 // eslint-disable-next-line sonarjs/publicly-writable-directories -- recordings are per-user, not public
 const RECORDINGS_DIR = process.env.RECORDINGS_DIR ?? '/tmp/termless-recordings'

@@ -31,7 +31,6 @@ export const sessionSchema = z.object({
   notes: z.string().nullable(),
   tool: toolSchema,
   tmuxSession: z.string(),
-  ttydPort: z.number().nullable(),
   lastSeenAt: z.string().nullable(),
   createdAt: z.string(),
 })

@@ -1,31 +1,31 @@
 {
-  "name": "@termless/worker",
+  "name": "@termless/runner",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "type": "module",
-  "exports": {
-    ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
-    }
-  },
   "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
   "scripts": {
     "build": "tsc",
+    "dev": "tsx watch src/index.ts",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix --max-warnings=0",
+    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper 2>/dev/null || true",
+    "start": "node dist/index.js",
     "test": "vitest run",
-    "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@termless/shared": "workspace:*",
-    "pino": "catalog:"
+    "@fastify/websocket": "^11.3.8",
+    "fastify": "catalog:",
+    "node-pty": "^1.1.0",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@termless/eslint-config": "workspace:*",
     "@types/node": "catalog:",
+    "@types/ws": "^8.18.1",
     "eslint": "catalog:",
+    "tsx": "^4.22.3",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
     "vitest": "catalog:"

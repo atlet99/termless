@@ -22,13 +22,13 @@ define generate_env
 	_pg_pass=$$(openssl rand -hex 32) && \
 	_redis_pass=$$(openssl rand -hex 32) && \
 	sed \
+		-e "s/^RUNNER_TOKEN=.*/RUNNER_TOKEN=$$(openssl rand -hex 32)/" \
 		-e "s/^ENCRYPTION_KEY=.*/ENCRYPTION_KEY=$$(openssl rand -hex 32)/" \
 		-e "s/^INITIAL_ADMIN_PASSWORD=.*/INITIAL_ADMIN_PASSWORD=$$(openssl rand -hex 16)/" \
 		-e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$$_pg_pass/" \
 		-e "s/^REDIS_PASSWORD=.*/REDIS_PASSWORD=$$_redis_pass/" \
 		-e "s|^DATABASE_URL=.*|DATABASE_URL=postgresql://termless:$$_pg_pass@postgres:5432/termless|" \
 		-e "s|^REDIS_URL=.*|REDIS_URL=redis://:$$_redis_pass@redis:6379|" \
-		-e "s|^WORKSPACE_ROOT=.*|WORKSPACE_ROOT=/workspace|" \
 		.env.example > .env; \
 	echo "  .env created. Initial admin password is in INITIAL_ADMIN_PASSWORD."; \
 fi
@@ -44,14 +44,14 @@ env:  ## Create .env with random secrets if missing
 up:  ## Start all services (production mode)
 	$(call log_step, "Starting Termless services")
 	$(generate_env)
-	@mkdir -p $(VOLUMES_DIR)/{workspace,postgres,redis}
+	@mkdir -p $(VOLUMES_DIR)/{postgres,redis}
 	@$(COMPOSE) up -d
 	$(call log_ok, "Services started. Run 'make logs' to follow output")
 
 up-dev:  ## Start containers with service ports exposed (hot reload: make dev)
 	$(call log_step, "Starting Termless in dev mode")
 	$(generate_env)
-	@mkdir -p $(VOLUMES_DIR)/{workspace,postgres,redis}
+	@mkdir -p $(VOLUMES_DIR)/{postgres,redis}
 	@$(COMPOSE_DEV) up -d
 	$(call log_ok, "Dev services started — http://localhost:80")
 
@@ -63,6 +63,7 @@ quickstart: build up-dev  ## Build images and start dev environment in one go
 
 down:  ## Stop all services
 	$(call log_step, "Stopping services")
+	@docker ps -q --filter label=termless.user | xargs -r docker stop
 	@$(COMPOSE) down
 	$(call log_ok, "Services stopped")
 

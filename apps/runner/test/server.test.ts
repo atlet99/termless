@@ -1,0 +1,63 @@
+/**
+ * Copyright 2026 Abdurakhman Rakhmankulov
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/* eslint-disable @typescript-eslint/naming-convention -- invalid names are the fixtures */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { containerRunCommand as runArguments } from '../src/docker.js'
+import { buildServer } from '../src/server.js'
+
+const TOKEN = 't'.repeat(32)
+let app: Awaited<ReturnType<typeof buildServer>>
+
+beforeAll(async () => {
+  app = await buildServer(TOKEN)
+})
+
+afterAll(async () => {
+  await app.close()
+})
+
+describe('runner', () => {
+  it('rejects callers without the token', async () => {
+    const response = await app.inject({ method: 'DELETE', url: '/users/u1/sessions/s1' })
+    expect(response.statusCode).toBe(401)
+  })
+
+  it.each([
+    ['/users/..%2Fx/sessions/s1', { tool: 'BASH' }],
+    ['/users/u1/sessions/a%3Ab', { tool: 'BASH' }],
+    ['/users/u1/sessions/s1', { tool: 'sh' }],
+    ['/users/u1/sessions/s1', { tool: 'BASH', workspace: '../etc' }],
+    ['/users/u1/sessions/s1', { tool: 'BASH', env: { 'A=B': 'x' } }],
+    ['/users/u1/workspaces/w', { cloneUrl: '--upload-pack=id' }],
+  ])('rejects unsafe input %s', async (url, payload) => {
+    const response = await app.inject({
+      method: 'PUT',
+      url,
+      headers: { authorization: `Bearer ${TOKEN}` },
+      payload,
+    })
+    expect(response.statusCode).toBe(400)
+  })
+
+  it('starts containers unprivileged, limited and with a per-user volume', () => {
+    const command = runArguments('u1').join(' ')
+    expect(command).toContain('--cap-drop ALL')
+    expect(command).toContain('--security-opt no-new-privileges')
+    expect(command).toContain('--pids-limit 512')
+    expect(command).toContain('termless-home-u1:/home/node')
+    expect(command).not.toContain('docker.sock')
+  })
+})

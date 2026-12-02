@@ -25,6 +25,7 @@ import { ZodError } from 'zod'
 import type { PrismaClient } from '@prisma/client'
 import type { FastifyServerOptions } from 'fastify'
 import { trace } from '@opentelemetry/api'
+import { RunnerError } from './lib/runner.js'
 import { register as registerAudit } from './plugins/audit.js'
 import { register as registerAuth } from './plugins/auth.js'
 import { register as registerHelmet } from './plugins/helmet.js'
@@ -78,6 +79,9 @@ export async function buildApp(
   fastify.setErrorHandler((error, _request, reply) => {
     if (error instanceof ZodError) {
       return reply.code(400).send({ error: 'Invalid request', issues: error.issues })
+    }
+    if (error instanceof RunnerError) {
+      return reply.code(error.statusCode).send({ error: error.message })
     }
     return reply.send(error)
   })

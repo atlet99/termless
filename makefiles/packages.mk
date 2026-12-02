@@ -18,7 +18,7 @@ packages-outdated:  ## Show outdated packages across all workspaces
 	$(call log_step, "Checking outdated packages")
 	@printf "$(BWHITE)  %-40s %-15s %-15s %-10s$(RESET)\n" "Package" "Current" "Latest" "Type"
 	@printf "  %-40s %-15s %-15s %-10s\n" "────────────────────────────────────────" "───────────────" "───────────────" "─────────"
-	@for dir in apps/dashboard apps/api apps/cli packages/auth packages/shared packages/worker; do \
+	@for dir in apps/dashboard apps/api apps/cli packages/auth packages/shared apps/runner; do \
 		if [ -f "$$dir/package.json" ]; then \
 			cd "$$dir" && pnpm outdated 2>/dev/null | grep "│" | grep -v "Package" | grep -v "───" | while IFS='│' read -r _ pkg current latest _; do \
 				pkg=$$(echo "$$pkg" | xargs); \
@@ -42,7 +42,7 @@ packages-update-safe:  ## Update minor/patch packages only (safe updates)
 	$(call log_step, "Updating safe packages (minor/patch)")
 	@UPDATED=0; \
 	FAILED=0; \
-	for dir in apps/dashboard apps/api apps/cli packages/auth packages/shared packages/worker; do \
+	for dir in apps/dashboard apps/api apps/cli packages/auth packages/shared apps/runner; do \
 		if [ -f "$$dir/package.json" ]; then \
 			printf "\n$(BCYAN)  Updating: $$dir$(RESET)\n"; \
 			cd "$$dir"; \
@@ -81,7 +81,7 @@ packages-update-all:  ## Update all packages with compatibility check (reverts o
 	@UPDATED=0; \
 	REVERTED=0; \
 	FAILED=0; \
-	for dir in apps/dashboard apps/api apps/cli packages/auth packages/shared packages/worker; do \
+	for dir in apps/dashboard apps/api apps/cli packages/auth packages/shared apps/runner; do \
 		if [ -f "$$dir/package.json" ]; then \
 			printf "\n$(BCYAN)  Processing: $$dir$(RESET)\n"; \
 			cd "$$dir"; \
@@ -125,7 +125,7 @@ packages-update-all:  ## Update all packages with compatibility check (reverts o
 
 packages-update-interactive:  ## Interactively choose which packages to update
 	$(call log_step, "Interactive package update")
-	@for dir in apps/dashboard apps/api apps/cli packages/auth packages/shared packages/worker; do \
+	@for dir in apps/dashboard apps/api apps/cli packages/auth packages/shared apps/runner; do \
 		if [ -f "$$dir/package.json" ]; then \
 			printf "\n$(BCYAN)  $$(basename $$(dirname $$dir))/$$(basename $$dir)$(RESET)\n"; \
 			cd "$$dir"; \

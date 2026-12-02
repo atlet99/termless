@@ -6,20 +6,13 @@ RUN corepack enable
 FROM base AS build
 WORKDIR /app
 COPY . .
-RUN pnpm install --frozen-lockfile && pnpm turbo run build --filter=@termless/api...
+# node-pty (runner only) needs a compiler this image does not have
+RUN pnpm install --frozen-lockfile --filter='!@termless/runner' && pnpm turbo run build --filter=@termless/api...
 
 # ── Stage 2: Runtime ────────────────────────────────────────────────────────
 FROM base AS runtime
 
-RUN apk add --no-cache tmux sudo util-linux curl git bash
-
-# Install ttyd
-RUN curl -fsSL "https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.$(uname -m)" \
-    -o /usr/local/bin/ttyd && chmod +x /usr/local/bin/ttyd
-
-# Install opencode and claude code
-RUN npm install -g @anthropic-ai/claude-code 2>/dev/null || true && \
-    curl -fsSL https://opencode.ai/install | bash 2>/dev/null || true
+RUN apk add --no-cache curl bash
 
 WORKDIR /app
 
@@ -29,7 +22,7 @@ ENV PATH=/app/node_modules/.bin:$PATH
 
 RUN addgroup -g 1001 termless-api && \
     adduser -D -u 1001 -G termless-api termless-api && \
-    mkdir -p /workspace && chown termless-api:termless-api /workspace
+    mkdir -p /data/recordings && chown -R termless-api:termless-api /data
 
 USER termless-api
 EXPOSE 3000

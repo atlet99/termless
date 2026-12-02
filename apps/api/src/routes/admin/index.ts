@@ -16,6 +16,7 @@ import { revokeUserSessions } from '@termless/auth'
 import { ROLE_NAMES, updateUserRoleSchema } from '@termless/shared'
 import { z } from 'zod'
 import type { FastifyInstance } from 'fastify'
+import { runner, sessionPath } from '../../lib/runner.js'
 import { requireAdminIpAllowlist, requireRole } from '../../plugins/rbac.js'
 
 const createUserSchema = z.object({
@@ -152,10 +153,7 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
       const sessions = await prisma.session.findMany({ where: { userId: id } })
 
       for (const session of sessions) {
-        if (session.ttydPort) {
-          const { stopTtyd } = await import('@termless/worker')
-          stopTtyd(session.ttydPort)
-        }
+        await runner('DELETE', sessionPath(session))
       }
 
       await prisma.session.deleteMany({ where: { userId: id } })

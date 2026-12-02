@@ -7,7 +7,7 @@ RUN corepack enable
 FROM base AS build
 WORKDIR /app
 COPY . .
-RUN pnpm install --frozen-lockfile && pnpm turbo run build --filter=@termless/dashboard...
+RUN pnpm install --frozen-lockfile --filter='!@termless/runner' && pnpm turbo run build --filter=@termless/dashboard...
 
 # ── Stage 3: Serve ──────────────────────────────────────────────────────────
 FROM nginx:alpine AS runtime

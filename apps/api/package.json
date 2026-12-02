@@ -33,12 +33,12 @@
     "@scalar/fastify-api-reference": "^1.86.1",
     "@termless/auth": "workspace:*",
     "@termless/shared": "workspace:*",
-    "@termless/worker": "workspace:*",
     "fastify": "catalog:",
     "fastify-plugin": "^5.1.0",
     "openid-client": "^6.9.1",
     "pg": "^8.23.1",
     "pino": "catalog:",
+    "ws": "^8.23.1",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -51,7 +51,6 @@
     "tsx": "^4.23.15",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
-    "vitest": "catalog:",
-    "ws": "^8.23.1"
+    "vitest": "catalog:"
   }
 }

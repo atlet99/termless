@@ -21,6 +21,7 @@ allowBuilds:
   '@biomejs/biome': true
   '@prisma/engines': true
   argon2: true
+  node-pty: true
   core-js: true
   esbuild: true
   lefthook: true

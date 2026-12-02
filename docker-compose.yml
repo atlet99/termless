@@ -8,8 +8,10 @@ services:
     environment:
       # Caddy reaches the API over the private compose network
       TRUST_PROXY: ${TRUST_PROXY:-uniquelocal}
+      RUNNER_URL: http://runner:3001
+      RECORDINGS_DIR: /data/recordings
     volumes:
-      - workspace:/workspace
+      - recordings:/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -17,6 +19,39 @@ services:
         condition: service_healthy
     networks:
       - termless
+      - runner
+
+  # Owns the Docker socket (root on the host): reachable by the API only
+  runner:
+    build:
+      context: .
+      dockerfile: infra/docker/runner.Dockerfile
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      RUNNER_TOKEN: ${RUNNER_TOKEN:?run make env}
+      WORKSPACE_IMAGE: termless-workspace:latest
+      WORKSPACE_NETWORK: ${COMPOSE_PROJECT_NAME}_workspaces
+      DISK_QUOTA_MB: ${DISK_QUOTA_MB:-1024}
+      WORKSPACE_MEMORY: ${WORKSPACE_MEMORY:-2g}
+      WORKSPACE_CPUS: ${WORKSPACE_CPUS:-2}
+      WORKSPACE_PIDS: ${WORKSPACE_PIDS:-512}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      workspace-image:
+        condition: service_completed_successfully
+    networks:
+      - runner
+
+  # Only builds the image the runner starts per user
+  workspace-image:
+    build:
+      context: .
+      dockerfile: infra/docker/workspace.Dockerfile
+    image: termless-workspace:latest
+    command: ["true"]
+    network_mode: none
 
   dashboard:
     build:
@@ -74,7 +109,7 @@ services:
       - termless
 
 volumes:
-  workspace:
+  recordings:
     driver: local
   pgdata:
     driver: local
@@ -87,4 +122,6 @@ volumes:
 
 networks:
   termless:
+    driver: bridge
+  runner:
     driver: bridge

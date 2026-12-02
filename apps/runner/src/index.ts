@@ -12,13 +12,22 @@
  * limitations under the License.
  */
 
-import pino from 'pino'
+import { buildServer } from './server.js'
 
-const LOG_LEVEL = process.env.LOG_LEVEL ?? 'info'
+const token = process.env.RUNNER_TOKEN
+if (!token || token.length < 32) {
+  throw new Error('RUNNER_TOKEN of at least 32 characters is required (make token)')
+}
 
-export function createLogger(name: string): pino.Logger {
-  return pino({
-    name,
-    level: LOG_LEVEL,
+const app = await buildServer(token, { level: process.env.LOG_LEVEL ?? 'info' })
+// Loopback by default; compose sets HOST so the API can reach it over the private network
+await app.listen({
+  port: Number(process.env.RUNNER_PORT) || 3001,
+  host: process.env.HOST ?? '127.0.0.1',
+})
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void app.close()
   })
 }

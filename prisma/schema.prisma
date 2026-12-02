@@ -16,7 +16,6 @@ model User {
   oidcIssuer       String?
   oidcSubject      String?
   role             Role             @default(DEVELOPER)
-  systemUid        Int?             @unique
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
   sessions         Session[]
@@ -41,7 +40,7 @@ model Session {
   notes       String?
   tool        Tool
   tmuxSession String      @unique
-  ttydPort    Int?
+  workspace   String?
   lastSeenAt  DateTime?
   recordings  Recording[]
   createdAt   DateTime    @default(now())

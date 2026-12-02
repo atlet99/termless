@@ -164,7 +164,7 @@ export default defineConfig([
   },
   {
     name: 'termless/node',
-    files: ['apps/api/**/*.ts', 'packages/worker/**/*.ts', 'packages/auth/**/*.ts'],
+    files: ['apps/api/**/*.ts', 'apps/runner/**/*.ts', 'packages/auth/**/*.ts'],
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
