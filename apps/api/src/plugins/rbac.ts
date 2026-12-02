@@ -16,6 +16,7 @@ import type { Role } from '@termless/shared'
 import { hasRole } from '@termless/shared'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import fp from 'fastify-plugin'
+import { ipMatcher } from '../lib/net.js'
 
 // eslint-disable-next-line unicorn/prefer-export-from -- hasRole is used locally
 export { hasRole }
@@ -36,26 +37,14 @@ export function requireRole(role: Role) {
 }
 
 export function requireAdminIpAllowlist() {
-  const ADMIN_IP_ALLOWLIST =
+  const entries =
     process.env.ADMIN_IP_ALLOWLIST?.split(',')
       .map((ip) => ip.trim())
       .filter(Boolean) ?? []
+  const isAllowed = ipMatcher(entries)
 
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    if (ADMIN_IP_ALLOWLIST.length === 0) {
-      return
-    }
-
-    const forwarded = request.headers['x-forwarded-for']
-    let clientIp: string
-    if (typeof forwarded === 'string' && forwarded.length > 0) {
-      const parts = forwarded.split(',')
-      clientIp = parts[0]?.trim() ?? 'unknown'
-    } else {
-      clientIp = request.ip ?? 'unknown'
-    }
-
-    if (!ADMIN_IP_ALLOWLIST.includes(clientIp)) {
+    if (entries.length > 0 && !isAllowed(request.ip)) {
       return reply
         .code(403)
         .send({ error: 'Forbidden', message: 'IP not allowed for admin access', statusCode: 403 })

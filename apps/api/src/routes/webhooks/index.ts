@@ -15,38 +15,7 @@
 import crypto from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-
-function isInternalOrPrivateUrl(urlString: string): boolean {
-  try {
-    const url = new URL(urlString)
-    const hostname = url.hostname
-
-    // Block localhost
-    if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1') return true
-
-    // Block private IP ranges
-    const ipv4Match = /^(\d{1,3})\.(\d{1,3})(?:\.\d{1,3}){2}$/.exec(hostname)
-    if (ipv4Match) {
-      const a = Number(ipv4Match[1])
-      const b = Number(ipv4Match[2])
-      // 10.0.0.0/8
-      if (a === 10) return true
-      // 172.16.0.0/12
-      if (a === 172 && b >= 16 && b <= 31) return true
-      // 192.168.0.0/16
-      if (a === 192 && b === 168) return true
-      // 169.254.0.0/16 (link-local / cloud metadata)
-      if (a === 169 && b === 254) return true
-    }
-
-    // Block IPv6 private ranges
-    if (hostname.startsWith('fd') || hostname.startsWith('fc') || hostname === '::1') return true
-
-    return false
-  } catch {
-    return true // Invalid URL = block
-  }
-}
+import { isForbiddenUrl, postToPublicUrl } from '../../lib/net.js'
 
 const webhookEventSchema = z.enum([
   'session.created',
@@ -95,7 +64,7 @@ export async function registerWebhookRoutes(fastify: FastifyInstance) {
       const body = createWebhookSchema.parse(request.body)
 
       // SSRF protection: block internal/private URLs
-      if (isInternalOrPrivateUrl(body.url)) {
+      if (isForbiddenUrl(body.url)) {
         return reply
           .code(400)
           .send({ error: 'Webhook URL cannot target internal or private addresses' })
@@ -139,6 +108,12 @@ export async function registerWebhookRoutes(fastify: FastifyInstance) {
       const existing = await fastify.prisma.webhook.findUnique({ where: { id } })
       if (!existing || existing.userId !== user.id) {
         return reply.code(404).send({ error: 'Webhook not found' })
+      }
+
+      if (body.url !== undefined && isForbiddenUrl(body.url)) {
+        return reply
+          .code(400)
+          .send({ error: 'Webhook URL cannot target internal or private addresses' })
       }
 
       const data: Record<string, unknown> = {}
@@ -197,24 +172,21 @@ export async function triggerWebhook(
   })
 
   for (const webhook of webhooks) {
-    // SSRF protection: skip internal/private URLs
-    if (isInternalOrPrivateUrl(webhook.url)) continue
-
     const body = JSON.stringify({ event, payload, timestamp: Date.now() })
     const signature = `sha256=${crypto.createHmac('sha256', webhook.secret).update(body).digest('hex')}`
 
-    await fetch(webhook.url, {
-      method: 'POST',
+    await postToPublicUrl(
+      webhook.url,
       /* eslint-disable @typescript-eslint/naming-convention -- HTTP headers must be lowercase */
-      headers: {
+      {
         'content-type': 'application/json',
         'x-termless-signature': signature,
         'x-termless-event': event,
       },
       /* eslint-enable @typescript-eslint/naming-convention */
       body,
-    }).catch(() => {
-      // Ignore webhook errors - they are fire-and-forget
+    ).catch((error: unknown) => {
+      fastify.log.warn({ error, webhookId: webhook.id }, 'Webhook delivery failed')
     })
   }
 }

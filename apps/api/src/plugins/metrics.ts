@@ -14,20 +14,7 @@
 
 import { httpRequestDuration, httpRequestsTotal, register as promRegister } from '@termless/shared'
 import fp from 'fastify-plugin'
-
-function isInternalIP(ip: string): boolean {
-  return (
-    ip === '127.0.0.1' ||
-    ip === '::1' ||
-    ip.startsWith('10.') ||
-    (ip.startsWith('172.') &&
-      (() => {
-        const second = Number(ip.split('.')[1])
-        return second >= 16 && second <= 31
-      })()) ||
-    ip.startsWith('192.168.')
-  )
-}
+import { isNonPublicIP } from '../lib/net.js'
 
 export const register = fp(async (fastify) => {
   fastify.addHook('onResponse', (request, reply, done) => {
@@ -48,7 +35,7 @@ export const register = fp(async (fastify) => {
       config: { rateLimit: false },
     },
     async (request, reply) => {
-      if (!isInternalIP(request.ip)) {
+      if (!isNonPublicIP(request.ip)) {
         return reply.code(403).send('Forbidden')
       }
       reply.header('Content-Type', promRegister.contentType)
@@ -56,5 +43,3 @@ export const register = fp(async (fastify) => {
     },
   )
 })
-
-export { isInternalIP }

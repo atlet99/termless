@@ -5,6 +5,9 @@ services:
       dockerfile: infra/docker/api.Dockerfile
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Caddy reaches the API over the private compose network
+      TRUST_PROXY: ${TRUST_PROXY:-uniquelocal}
     volumes:
       - workspace:/workspace
     depends_on:
