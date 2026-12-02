@@ -24,7 +24,7 @@ type Row = Record<string, any>
 
 const PASSWORD = 'correct-horse-battery'
 const users: Row[] = []
-const sessions: Row[] = [{ id: 's1', userId: 'dev', tool: 'BASH', ttydPort: null }]
+const sessions: Row[] = [{ id: 's1', userId: 'dev', tool: 'BASH', tmuxSession: 'termless-s1' }]
 
 function matches(row: Row, where: Row): boolean {
   const flat: Row = where.oidcIssuer_oidcSubject ?? where
@@ -99,6 +99,7 @@ beforeAll(async () => {
   ]) {
     users.push({ id, role, email: `${id}@example.com`, displayName: null, passwordHash })
   }
+  process.env.RUNNER_URL = 'http://127.0.0.1:1'
   app = await buildApp(prisma)
   await app.ready()
 })
@@ -168,8 +169,8 @@ describe("another user's session", () => {
       payload: { expiresIn: '1h' },
     })
     const path = `/ws/terminal/s1?inviteToken=${invite.json().inviteToken}`
-    // 4005: access granted, the fixture session just has no running terminal
-    expect(await closeCode(await cookieFor('other'), path)).toBe(4005)
+    // 1011: access granted, there is just no runner behind this test
+    expect(await closeCode(await cookieFor('other'), path)).toBe(1011)
     expect(await closeCode(await cookieFor('viewer'), path)).toBe(4003)
   })
 })

@@ -88,21 +88,11 @@ describe('updateUserRoleSchema', () => {
 })
 
 describe('createWorkspaceSchema', () => {
-  it('should accept valid workspace', () => {
-    const result = createWorkspaceSchema.safeParse({
-      name: 'My Workspace',
-      path: '/workspace/my-project',
-    })
-    expect(result.success).toBe(true)
+  it('should accept a plain name', () => {
+    expect(createWorkspaceSchema.safeParse({ name: 'my-project_1' }).success).toBe(true)
   })
 
-  it('should reject missing name', () => {
-    const result = createWorkspaceSchema.safeParse({ path: '/workspace/test' })
-    expect(result.success).toBe(false)
-  })
-
-  it('should reject missing path', () => {
-    const result = createWorkspaceSchema.safeParse({ name: 'Test' })
-    expect(result.success).toBe(false)
+  it.each(['', '../etc', 'a/b', 'two words'])('should reject %j', (name) => {
+    expect(createWorkspaceSchema.safeParse({ name }).success).toBe(false)
   })
 })

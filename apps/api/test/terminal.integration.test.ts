@@ -1,0 +1,97 @@
+/**
+ * Copyright 2026 Abdurakhman Rakhmankulov
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/require-await, @typescript-eslint/restrict-template-expressions -- test doubles */
+import { createServer } from 'node:http'
+
+import { createSession } from '@termless/auth'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { WebSocketServer } from 'ws'
+
+import { buildApp } from '../src/app.js'
+
+import type { AddressInfo } from 'node:net'
+
+const calls: string[] = []
+const frames: [string, boolean][] = []
+
+// A stand-in runner: records REST calls and echoes terminal frames
+const server = createServer((request, response) => {
+  calls.push(`${request.method} ${request.url}`)
+  response.setHeader('content-type', 'application/json')
+  response.end('{"ok":true}')
+})
+new WebSocketServer({ server }).on('connection', (socket, request) => {
+  calls.push(`WS ${request.url} ${request.headers.authorization}`)
+  socket.on('message', (data: Buffer, isBinary: boolean) => {
+    frames.push([data.toString(), isBinary])
+    socket.send(data, { binary: isBinary })
+  })
+})
+
+const session = { id: 's1', userId: 'dev', tool: 'BASH', tmuxSession: 'termless-s1' }
+const prisma: any = {
+  session: { findUnique: async () => session, update: async () => session },
+  userEnvVar: { findMany: async () => [] },
+  apiToken: { findUnique: async () => null },
+  auditLog: { create: async () => ({}) },
+}
+
+let app: Awaited<ReturnType<typeof buildApp>>
+
+beforeAll(async () => {
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  process.env.RUNNER_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  process.env.RUNNER_TOKEN = 'secret'
+  app = await buildApp(prisma)
+  await app.ready()
+})
+
+afterAll(async () => {
+  await app.close()
+  server.close()
+})
+
+describe('terminal bridge', () => {
+  it('delivers keystrokes sent immediately, keeping frame types', async () => {
+    const token = await createSession(
+      'redis://fake',
+      { id: 'dev', email: 'dev@example.com', displayName: null, role: 'DEVELOPER' },
+      60,
+    )
+    const echoed: [string, boolean][] = []
+    const socket: any = await app.injectWS(
+      '/ws/terminal/s1',
+      { headers: { cookie: `termless_session=${token}` } },
+      {
+        onInit: (ws: any) => {
+          ws.on('message', (data: Buffer, isBinary: boolean) => {
+            echoed.push([data.toString(), isBinary])
+          })
+        },
+      },
+    )
+    socket.send(Buffer.from('ls\r'))
+    socket.send('{"type":"resize","cols":90,"rows":20}')
+
+    await expect.poll(() => echoed.length).toBe(2)
+    expect(frames).toEqual([
+      ['ls\r', true],
+      ['{"type":"resize","cols":90,"rows":20}', false],
+    ])
+    expect(calls[0]).toBe('PUT /users/dev/sessions/termless-s1')
+    expect(calls[1]).toBe('WS /users/dev/sessions/termless-s1/attach?readonly=0 Bearer secret')
+    socket.terminate()
+  })
+})
