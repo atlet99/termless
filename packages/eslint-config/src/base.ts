@@ -52,6 +52,7 @@ export default defineConfig([
             'vite.config.ts',
             'vitest.config.ts',
             'test/*.test.ts',
+            'test/fake-redis.ts',
           ],
         },
       },

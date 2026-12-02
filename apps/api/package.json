@@ -46,6 +46,7 @@
     "@types/node": "catalog:",
     "@types/ws": "^8.18.2",
     "eslint": "catalog:",
+    "otpauth": "^9.3.0",
     "prisma": "^7.10.1",
     "tsx": "^4.23.15",
     "typescript": "catalog:",
