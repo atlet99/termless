@@ -13,9 +13,12 @@
  */
 
 /* eslint-disable @typescript-eslint/naming-convention, unicorn/import-style */
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { chmodSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { Writable } from 'node:stream'
+
+import { parseTool, workspaceNameFromUrl } from './input.js'
 
 const CONFIG_DIR = join(homedir(), '.termless')
 const CONFIG_FILE = join(CONFIG_DIR, 'config.json')
@@ -36,19 +39,25 @@ function loadConfig(): Config {
 
 function saveConfig(config: Config): void {
   if (!existsSync(CONFIG_DIR)) {
-    mkdirSync(CONFIG_DIR, { recursive: true })
+    mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 })
   }
-  writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2))
+  // The file holds a login token; mode applies only when the file is created
+  writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), { mode: 0o600 })
+  chmodSync(CONFIG_FILE, 0o600)
+}
+
+function environment(name: 'API_URL' | 'TOKEN'): string | undefined {
+  return process.env[`TERMLESS_${name}`] ?? process.env[`TERMLNESS_${name}`]
 }
 
 function getApiUrl(): string {
   const config = loadConfig()
-  return config.apiUrl ?? process.env.TERMLNESS_API_URL ?? 'http://localhost:3000'
+  return config.apiUrl ?? environment('API_URL') ?? 'http://localhost:3000'
 }
 
 function getToken(): string {
   const config = loadConfig()
-  return config.token ?? process.env.TERMLNESS_TOKEN ?? ''
+  return config.token ?? environment('TOKEN') ?? ''
 }
 
 async function fetchApi<T>(urlPath: string, init: RequestInit = {}): Promise<T> {
@@ -76,16 +85,36 @@ async function prompt(message: string): Promise<string> {
   return result
 }
 
+/** Reads a line without echoing it. */
+async function promptSecret(message: string): Promise<string> {
+  const { createInterface } = await import('node:readline/promises')
+  const muted = new Writable({
+    write: (_chunk, _encoding, done) => {
+      done()
+    },
+  })
+  process.stdout.write(message)
+  const reader = createInterface({
+    input: process.stdin,
+    output: muted,
+    terminal: process.stdin.isTTY,
+  })
+  const result = await reader.question('')
+  reader.close()
+  process.stdout.write('\n')
+  return result
+}
+
 async function login(): Promise<void> {
   const defaultUrl = 'http://localhost:3000'
-  const envUrl = process.env.TERMLNESS_API_URL
+  const envUrl = environment('API_URL')
   const apiUrl =
     envUrl !== undefined && envUrl !== ''
       ? envUrl
       : (await prompt(`API URL (default: ${defaultUrl}): `)) || defaultUrl
 
   const email = await prompt('Email: ')
-  const password = await prompt('Password: ')
+  const password = await promptSecret('Password: ')
 
   const attempt = (totpCode?: string): Promise<Response> =>
     fetch(`${apiUrl}/auth/login`, {
@@ -124,7 +153,11 @@ async function sessionsList(): Promise<void> {
 }
 
 async function sessionsCreate(): Promise<void> {
-  const tool = (await prompt('Tool (opencode/claude/bash): ')) || 'bash'
+  const tool = parseTool(await prompt('Tool (opencode/claude/bash): '))
+  if (!tool) {
+    console.error('Unknown tool')
+    process.exit(1)
+  }
   const name = await prompt('Session name (optional): ')
 
   try {
@@ -140,8 +173,8 @@ async function sessionsCreate(): Promise<void> {
 }
 
 async function sessionsExec(): Promise<void> {
-  const sessionId = process.argv[3]
-  const command = process.argv.slice(4).join(' ')
+  const [sessionId, ...words] = process.argv.slice(4)
+  const command = words.join(' ')
   if (!sessionId || !command) {
     console.error('Usage: termless sessions exec <sessionId> <command>')
     process.exit(1)
@@ -165,12 +198,12 @@ async function workspacesList(): Promise<void> {
 
 async function workspacesClone(): Promise<void> {
   const url = await prompt('Git URL: ')
-  const name = await prompt('Workspace name (optional): ')
+  const name = (await prompt('Workspace name (optional): ')) || workspaceNameFromUrl(url)
 
   try {
     const workspace = await fetchApi<{ id: string; name: string }>('/api/v1/workspaces/clone', {
       method: 'POST',
-      body: JSON.stringify({ url, name: name || undefined }),
+      body: JSON.stringify({ url, name }),
     })
     console.log(`Workspace cloned: ${workspace.name}`)
   } catch {
@@ -185,20 +218,22 @@ async function snippetsList(): Promise<void> {
 }
 
 async function snippetsRun(): Promise<void> {
-  const snippetId = process.argv[3]
-  if (!snippetId) {
-    console.error('Usage: termless snippets run <snippetId>')
+  const [snippetId, sessionId] = process.argv.slice(4)
+  if (!snippetId || !sessionId) {
+    console.error('Usage: termless snippets run <snippetId> <sessionId>')
     process.exit(1)
   }
-  try {
-    const snippet = await fetchApi<{ id: string; name: string; command: string }>(
-      `/api/v1/snippets/${snippetId}`,
-    )
-    console.log(`Running snippet: ${snippet.name}`)
-    console.log(`Command: ${snippet.command}`)
-  } catch {
+  const snippets = await fetchApi<{ id: string; command: string }[]>('/api/v1/snippets')
+  const snippet = snippets.find((item) => item.id === snippetId)
+  if (!snippet) {
     console.error('Snippet not found')
+    process.exit(1)
   }
+  await fetchApi(`/api/v1/sessions/${sessionId}/exec`, {
+    method: 'POST',
+    body: JSON.stringify({ command: snippet.command }),
+  })
+  console.log('Command sent.')
 }
 
 function printUsage(): void {
@@ -212,7 +247,7 @@ Usage:
   termless workspaces list           — list workspaces
   termless workspaces clone            — clone git repository
   termless snippets list             — list command snippets
-  termless snippets run <id>          — run snippet
+  termless snippets run <id> <session> — run snippet in a session
 `)
 }
 
@@ -240,7 +275,7 @@ async function main(): Promise<void> {
           break
         }
         case 'exec': {
-          sessionsExec()
+          await sessionsExec()
           break
         }
         default: {
@@ -274,7 +309,7 @@ async function main(): Promise<void> {
           break
         }
         case 'run': {
-          snippetsRun()
+          await snippetsRun()
           break
         }
         default: {
@@ -292,6 +327,7 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch(() => {
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error)
   process.exit(1)
 })
