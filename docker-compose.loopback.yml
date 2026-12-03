@@ -1,0 +1,7 @@
+# For a test server reached through an SSH tunnel: nothing is published to the network.
+# Docker-published ports bypass ufw, so a firewall rule alone does not hide them.
+#   docker compose -f docker-compose.yml -f docker-compose.loopback.yml up -d
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:8080:80"
