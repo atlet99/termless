@@ -12,7 +12,9 @@
  * limitations under the License.
  */
 
+import { useState } from 'react'
 import { Group, Panel, Separator } from 'react-resizable-panels'
+import { SessionActions } from './SessionActions'
 import { TerminalView } from './Terminal'
 
 interface EmbeddedTerminalLayoutProps {
@@ -28,6 +30,8 @@ export function EmbeddedTerminalLayout({
   onSelectSession,
   onClose,
 }: EmbeddedTerminalLayoutProps) {
+  const [recordingId, setRecordingId] = useState<string | null>(null)
+
   return (
     <Group orientation="horizontal" className="h-full">
       <Panel defaultSize={25} minSize={15} maxSize={40}>
@@ -57,6 +61,7 @@ export function EmbeddedTerminalLayout({
                 key={session.id}
                 type="button"
                 onClick={() => {
+                  setRecordingId(null)
                   onSelectSession(session.id)
                 }}
                 className="w-full text-left px-3 py-2 text-sm transition-colors"
@@ -94,7 +99,26 @@ export function EmbeddedTerminalLayout({
       <Panel defaultSize={75} minSize={30}>
         <div className="h-full">
           {activeSessionId ? (
-            <TerminalView sessionId={activeSessionId} />
+            <div className="h-full flex flex-col">
+              <div
+                className="h-10 flex-shrink-0 flex items-center justify-end gap-1 px-2"
+                style={{ borderBottom: '1px solid var(--color-border)' }}
+              >
+                <SessionActions
+                  sessionId={activeSessionId}
+                  recording={recordingId === activeSessionId}
+                  onToggleRecording={() => {
+                    setRecordingId((id) => (id === activeSessionId ? null : activeSessionId))
+                  }}
+                />
+              </div>
+              <div className="flex-1 min-h-0">
+                <TerminalView
+                  sessionId={activeSessionId}
+                  record={recordingId === activeSessionId}
+                />
+              </div>
+            </div>
           ) : (
             <div className="h-full flex items-center justify-center text-[var(--color-text-dim)]">
               Select a session from the sidebar

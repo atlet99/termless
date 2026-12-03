@@ -142,5 +142,14 @@
   "toast": {
     "sessionCreated": "Session created",
     "sessionDeleted": "Session deleted"
+  },
+  "system": {
+    "title": "System",
+    "uptime": "Uptime",
+    "memory": "Memory",
+    "processes": "Processes",
+    "serverDisk": "Server disk",
+    "free": "free",
+    "stopped": "Container is not running"
   }
 }

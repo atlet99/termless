@@ -101,17 +101,24 @@ describe('TerminalTabBar', () => {
     expect(onClose).toHaveBeenCalledWith('1')
   })
 
-  it('renders share and record buttons', () => {
+  it('renders the given actions and goes back without closing a session', async () => {
+    const onBack = vi.fn()
+    const onClose = vi.fn()
+    const user = userEvent.setup()
     render(
       <TerminalTabBar
         tabs={mockTabs}
         activeId="1"
         onSelect={vi.fn()}
-        onClose={vi.fn()}
+        onClose={onClose}
         onAdd={vi.fn()}
+        onBack={onBack}
+        actions={<span>extra</span>}
       />,
     )
-    expect(screen.getByLabelText('Share session')).toBeInTheDocument()
-    expect(screen.getByLabelText('Record session')).toBeInTheDocument()
+    expect(screen.getByText('extra')).toBeInTheDocument()
+    await user.click(screen.getByText(/back/i))
+    expect(onBack).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

@@ -12,21 +12,35 @@
  * limitations under the License.
  */
 
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Area, AreaChart, ResponsiveContainer } from 'recharts'
 import { api } from '../lib/api'
 
 interface HealthData {
-  status: string
   uptime: number
   version: string
-  timestamp: string
 }
 
 interface ReadyData {
   status: string
   checks: Record<string, { status: string; latencyMs?: number; freeGb?: number }>
 }
+
+interface Stats {
+  running: boolean
+  cpuPercent: number
+  memoryPercent: number
+  memory: string
+  processes: number
+}
+
+const POLL_MS = 10_000
+const HISTORY = 30
+const LABEL = 'text-[10px] text-[var(--color-text-dim)]'
+const VALUE = 'text-[10px] text-[var(--color-text)] font-mono'
+const CELL = { borderRight: '1px solid var(--color-border-muted)' }
 
 function Sparkline({
   data,
@@ -80,44 +94,33 @@ function formatUptime(seconds: number): string {
 }
 
 export function SystemPanel() {
-  const [health, setHealth] = useState<HealthData | null>(null)
-  const [ready, setReady] = useState<ReadyData | null>(null)
-  const [cpuHistory] = useState<number[]>(() =>
-    Array.from({ length: 30 }, () => Math.random() * 30 + 10),
-  )
-  const [netHistory] = useState<number[]>(() => Array.from({ length: 30 }, () => Math.random() * 5))
+  const { t } = useTranslation()
+  const [cpuHistory, setCpuHistory] = useState<number[]>([])
 
-  useEffect(() => {
-    const fetchHealth = async () => {
-      try {
-        const data = await api.get<HealthData>('/health')
-        setHealth(data)
-      } catch {
-        // ignore
-      }
-    }
-    const fetchReady = async () => {
-      try {
-        const data = await api.get<ReadyData>('/ready')
-        setReady(data)
-      } catch {
-        // ignore
-      }
-    }
-    void fetchHealth()
-    void fetchReady()
-    const interval = setInterval(() => {
-      void fetchHealth()
-      void fetchReady()
-    }, 10_000)
-    return () => {
-      clearInterval(interval)
-    }
-  }, [])
+  const { data: health } = useQuery({
+    queryKey: ['health'],
+    queryFn: () => api.get<HealthData>('/health'),
+    refetchInterval: POLL_MS,
+  })
+  const { data: ready } = useQuery({
+    queryKey: ['ready'],
+    queryFn: () => api.get<ReadyData>('/ready'),
+    refetchInterval: POLL_MS,
+  })
+  const { data: stats } = useQuery({
+    queryKey: ['stats'],
+    queryFn: async () => {
+      const next = await api.get<Stats>('/api/v1/me/stats')
+      setCpuHistory((history) => [...history, next.cpuPercent].slice(-HISTORY))
+      return next
+    },
+    refetchInterval: POLL_MS,
+  })
 
   const dbCheck = ready?.checks.database
   const redisCheck = ready?.checks.redis
-  const diskCheck = ready?.checks.disk
+  const freeGb = ready?.checks.disk?.freeGb
+  const running = stats?.running === true
 
   return (
     <div
@@ -130,110 +133,39 @@ export function SystemPanel() {
         style={{ borderBottom: '1px solid var(--color-border-muted)' }}
       >
         <span className="text-[10px] text-[var(--color-text-dim)] uppercase tracking-widest font-medium">
-          System
+          {t('system.title')}
         </span>
-        <div className="flex items-center gap-3">
-          {health && (
-            <span className="text-[10px] text-[var(--color-text-dim)] font-mono">
-              Uptime:{' '}
-              <span className="text-[var(--color-text)]">{formatUptime(health.uptime)}</span>
-            </span>
-          )}
-          {health && (
-            <span className="text-[10px] text-[var(--color-text-dim)] font-mono">
-              v{health.version}
-            </span>
-          )}
-        </div>
+        {health && (
+          <span className={LABEL}>
+            {t('system.uptime')} <span className={VALUE}>{formatUptime(health.uptime)}</span> · v
+            {health.version}
+          </span>
+        )}
       </div>
 
-      {/* Metrics grid */}
-      <div
-        className="flex-1 grid grid-cols-4 overflow-hidden"
-        style={{ borderRight: '1px solid var(--color-border-muted)' }}
-      >
-        {/* CPU */}
-        <div className="p-3" style={{ borderRight: '1px solid var(--color-border-muted)' }}>
+      {/* The user's own container, and free space on the server */}
+      <div className="flex-1 grid grid-cols-4 overflow-hidden">
+        <div className="p-3" style={CELL}>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] text-[var(--color-text-dim)]">CPU</span>
-            <span className="text-[10px] text-[var(--color-accent)] font-mono">
-              {cpuHistory[cpuHistory.length - 1]?.toFixed(0)}%
-            </span>
+            <span className={LABEL}>CPU</span>
+            <span className={VALUE}>{running ? `${stats.cpuPercent.toFixed(0)}%` : '—'}</span>
           </div>
-          <Sparkline data={cpuHistory} color="#7aa2f7" height={80} />
+          <Sparkline data={cpuHistory} color="#7aa2f7" height={60} />
         </div>
-
-        {/* Memory */}
-        <div className="p-3" style={{ borderRight: '1px solid var(--color-border-muted)' }}>
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[10px] text-[var(--color-text-dim)]">Memory</span>
-            <span className="text-[10px] text-[var(--color-green)] font-mono">
-              {dbCheck?.status === 'ok' ? '52%' : '—'}
-            </span>
-          </div>
-          <div className="space-y-3">
-            <div>
-              <div className="flex justify-between mb-1">
-                <span className="text-[9px] text-[var(--color-text-dim)] font-mono">RAM</span>
-                <span className="text-[9px] text-[var(--color-text-dim)] font-mono">
-                  4.2 / 8.0 GB
-                </span>
-              </div>
-              <StatusBar pct={52} color="var(--color-green)" />
-            </div>
-            <div>
-              <div className="flex justify-between mb-1">
-                <span className="text-[9px] text-[var(--color-text-dim)] font-mono">Swap</span>
-                <span className="text-[9px] text-[var(--color-text-dim)] font-mono">
-                  0.1 / 2.0 GB
-                </span>
-              </div>
-              <StatusBar pct={5} color="var(--color-green)" />
-            </div>
-          </div>
+        <div className="p-3 flex flex-col gap-2" style={CELL}>
+          <span className={LABEL}>{t('system.memory')}</span>
+          <span className={VALUE}>{running ? stats.memory : t('system.stopped')}</span>
+          <StatusBar pct={stats?.memoryPercent ?? 0} color="var(--color-green)" />
         </div>
-
-        {/* Disk */}
-        <div className="p-3" style={{ borderRight: '1px solid var(--color-border-muted)' }}>
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-[10px] text-[var(--color-text-dim)]">Disk</span>
-            <span className="text-[10px] text-[var(--color-green)] font-mono">
-              {diskCheck?.freeGb ? `${diskCheck.freeGb}GB free` : '—'}
-            </span>
-          </div>
-          <div className="space-y-3">
-            <div>
-              <div className="flex justify-between mb-1">
-                <span className="text-[9px] text-[var(--color-text-dim)] font-mono">/</span>
-                <span className="text-[9px] text-[var(--color-text-dim)] font-mono">
-                  18.4 / 100 GB
-                </span>
-              </div>
-              <StatusBar pct={18} color="var(--color-green)" />
-            </div>
-            <div>
-              <div className="flex justify-between mb-1">
-                <span className="text-[9px] text-[var(--color-text-dim)] font-mono">
-                  /workspace
-                </span>
-                <span className="text-[9px] text-[var(--color-text-dim)] font-mono">
-                  3.2 / 50 GB
-                </span>
-              </div>
-              <StatusBar pct={6} color="var(--color-green)" />
-            </div>
-          </div>
+        <div className="p-3 flex flex-col gap-2" style={CELL}>
+          <span className={LABEL}>{t('system.processes')}</span>
+          <span className={VALUE}>{running ? stats.processes : '—'}</span>
         </div>
-
-        {/* Network */}
-        <div className="p-3">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] text-[var(--color-text-dim)]">Network</span>
-            <span className="text-[10px] text-[var(--color-cyan)] font-mono">
-              ↓{netHistory[netHistory.length - 1]?.toFixed(1)} MB/s
-            </span>
-          </div>
-          <Sparkline data={netHistory} color="#7dcfff" height={80} />
+        <div className="p-3 flex flex-col gap-2">
+          <span className={LABEL}>{t('system.serverDisk')}</span>
+          <span className={VALUE}>
+            {freeGb === undefined ? '—' : `${freeGb} GB ${t('system.free')}`}
+          </span>
         </div>
       </div>
 

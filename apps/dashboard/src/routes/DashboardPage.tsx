@@ -24,7 +24,7 @@ import { LogsPage } from '../components/LogsPage'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { ProcessesPage } from '../components/ProcessesPage'
 import { RecordingsList } from '../components/RecordingsList'
-import { ShareDialog } from '../components/ShareDialog'
+import { SessionActions } from '../components/SessionActions'
 import { SettingsPanel } from '../components/SettingsPanel'
 import { type NavItem, Sidebar } from '../components/Sidebar'
 import { SnippetManager } from '../components/SnippetManager'
@@ -68,7 +68,7 @@ export function DashboardPage() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showPalette, setShowPalette] = useState(false)
-  const [showShare, setShowShare] = useState(false)
+  const [showSystem, setShowSystem] = useState(false)
   const [recordingId, setRecordingId] = useState<string | null>(null)
   const [activeNav, setActiveNav] = useState<NavItem>('sessions')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -172,13 +172,20 @@ export function DashboardPage() {
     return (
       <div className="relative h-screen flex flex-col bg-[var(--color-bg)]">
         <TerminalTabBar
-          recording={recordingId === activeSessionId}
-          onToggleRecording={() => {
-            setRecordingId((id) => (id === activeSessionId ? null : activeSessionId))
+          onBack={() => {
+            setRecordingId(null)
+            setActiveSessionId(null)
+            setActiveNav('sessions')
           }}
-          onShare={() => {
-            setShowShare((v) => !v)
-          }}
+          actions={
+            <SessionActions
+              sessionId={activeSessionId}
+              recording={recordingId === activeSessionId}
+              onToggleRecording={() => {
+                setRecordingId((id) => (id === activeSessionId ? null : activeSessionId))
+              }}
+            />
+          }
           tabs={terminalTabs}
           activeId={activeSessionId}
           onSelect={(id) => {
@@ -192,16 +199,7 @@ export function DashboardPage() {
             handleNewSession('OPENCODE')
           }}
         />
-        {showShare && (
-          <ShareDialog
-            key={activeSessionId}
-            sessionId={activeSessionId}
-            onClose={() => {
-              setShowShare(false)
-            }}
-          />
-        )}
-        <div className="flex-1">
+        <div className="flex-1 min-h-0">
           <TerminalView
             record={recordingId === activeSessionId}
             sessionId={activeSessionId}
@@ -212,13 +210,20 @@ export function DashboardPage() {
           />
         </div>
         <TerminalStatusBar
+          onToggleSystem={() => {
+            setShowSystem((v) => !v)
+          }}
           tool={activeSession?.tool}
           onKill={() => {
             deleteSession.mutate(activeSessionId)
             setActiveSessionId(null)
           }}
         />
-        <SystemPanel />
+        {showSystem && (
+          <div className="h-48 flex-shrink-0">
+            <SystemPanel />
+          </div>
+        )}
         {showSettings && preferences && (
           <SettingsPanel
             preferences={preferences}

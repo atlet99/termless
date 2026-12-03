@@ -20,6 +20,7 @@ interface TerminalStatusBarProps {
   cols?: number
   rows?: number
   onKill?: () => void
+  onToggleSystem?: () => void
 }
 
 export function TerminalStatusBar({
@@ -28,32 +29,37 @@ export function TerminalStatusBar({
   cols,
   rows,
   onKill,
+  onToggleSystem,
 }: TerminalStatusBarProps) {
   return (
     <div className="h-7 flex-shrink-0 bg-[var(--color-surface)] border-t border-[var(--color-border)] flex items-center px-3 gap-3">
-      {/* System panel toggle */}
-      <button
-        type="button"
-        className="w-5 h-5 flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"
-        title="Toggle system panel"
-        aria-label="Toggle system panel"
-      >
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.35"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3 6l5 5 5-5" />
-        </svg>
-      </button>
-
-      <span className="w-px h-3.5 bg-[var(--color-border)]" />
+      {onToggleSystem && (
+        <>
+          {/* System panel toggle */}
+          <button
+            type="button"
+            onClick={onToggleSystem}
+            className="w-5 h-5 flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"
+            title="Toggle system panel"
+            aria-label="Toggle system panel"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.35"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 6l5 5 5-5" />
+            </svg>
+          </button>
+          <span className="w-px h-3.5 bg-[var(--color-border)]" />
+        </>
+      )}
 
       {/* Tool badge */}
       {tool && <ToolBadge tool={tool} />}
@@ -83,18 +89,6 @@ export function TerminalStatusBar({
 
       {/* Right actions */}
       <div className="flex items-center gap-1">
-        <button
-          type="button"
-          className="px-2 py-0.5 text-[10px] border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors"
-        >
-          Search
-        </button>
-        <button
-          type="button"
-          className="px-2 py-0.5 text-[10px] border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors"
-        >
-          End
-        </button>
         {onKill && (
           <button
             type="button"

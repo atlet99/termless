@@ -142,5 +142,14 @@
   "toast": {
     "sessionCreated": "Сессия создана",
     "sessionDeleted": "Сессия удалена"
+  },
+  "system": {
+    "title": "Система",
+    "uptime": "Работает",
+    "memory": "Память",
+    "processes": "Процессы",
+    "serverDisk": "Диск сервера",
+    "free": "свободно",
+    "stopped": "Контейнер не запущен"
   }
 }

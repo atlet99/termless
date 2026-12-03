@@ -12,6 +12,9 @@
  * limitations under the License.
  */
 
+import { useTranslation } from 'react-i18next'
+import type { ReactNode } from 'react'
+
 interface TerminalTab {
   id: string
   name: string
@@ -24,9 +27,8 @@ interface TerminalTabBarProps {
   onSelect: (id: string) => void
   onClose: (id: string) => void
   onAdd: () => void
-  onShare: () => void
-  recording: boolean
-  onToggleRecording: () => void
+  onBack?: () => void
+  actions?: ReactNode
 }
 
 function getToolColor(tool: string): string {
@@ -48,12 +50,22 @@ export function TerminalTabBar({
   onSelect,
   onClose,
   onAdd,
-  onShare,
-  recording,
-  onToggleRecording,
+  onBack,
+  actions,
 }: TerminalTabBarProps) {
+  const { t } = useTranslation()
   return (
     <div className="h-12 flex-shrink-0 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex items-stretch overflow-hidden">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="px-3 flex-shrink-0 text-xs text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
+          style={{ borderRight: '1px solid var(--color-border)' }}
+        >
+          {t('dashboard.back')}
+        </button>
+      )}
       {tabs.map((tab) => (
         <div
           key={tab.id}
@@ -154,53 +166,7 @@ export function TerminalTabBar({
       <span className="flex-1" />
 
       {/* Right actions */}
-      <div className="flex items-center gap-1 px-2">
-        <button
-          type="button"
-          className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
-          title="Share session"
-          aria-label="Share session"
-          onClick={onShare}
-        >
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M11 3.5a1.5 1.5 0 110 .01M4.5 8a1.5 1.5 0 110 .01M11 12.5a1.5 1.5 0 110 .01M5.9 7.1l4.2-2.6M5.9 9l4.2 2.6" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
-          title={recording ? 'Stop recording' : 'Record session'}
-          aria-label={recording ? 'Stop recording' : 'Record session'}
-          aria-pressed={recording}
-          onClick={onToggleRecording}
-          style={recording ? { color: 'var(--color-red)' } : undefined}
-        >
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="8" cy="8" r="5.5" />
-            <circle cx="8" cy="8" r="3" fill="currentColor" stroke="none" />
-          </svg>
-        </button>
-      </div>
+      <div className="flex items-center gap-1 px-2">{actions}</div>
     </div>
   )
 }

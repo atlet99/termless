@@ -64,7 +64,7 @@ export function ShareDialog({ sessionId, onClose }: ShareDialogProps) {
     <div
       role="dialog"
       aria-label={t('share.title')}
-      className="absolute right-2 top-14 z-20 w-96 p-4 rounded-xl flex flex-col gap-3"
+      className="fixed right-2 top-28 z-20 w-96 p-4 rounded-xl flex flex-col gap-3"
       style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
     >
       <div className="flex items-center justify-between">
