@@ -30,6 +30,7 @@ import {
   RunnerError,
   sendCommand,
 } from './docker.js'
+import { applyTool, listTools } from './tools.js'
 
 import type { FastifyServerOptions } from 'fastify'
 
@@ -49,6 +50,11 @@ const sessionBody = z.object({
     .max(200)
     .refine((path) => path.split('/').every((part) => /^[\w-][\w.-]*$/.test(part)))
     .optional(),
+})
+
+const toolBody = z.object({
+  tool: z.enum(['claude', 'opencode']),
+  version: z.string().regex(/^(image|latest|(?:\d{1,5}\.){2}\d{1,5})$/),
 })
 
 const cloneBody = z.object({
@@ -103,6 +109,15 @@ export async function buildServer(token: string, logger: FastifyServerOptions['l
   app.delete('/users/:userId/container', async (request) => {
     await removeContainer(z.object({ userId }).parse(request.params).userId)
     return { ok: true }
+  })
+
+  app.get('/users/:userId/tools', async (request) =>
+    listTools(z.object({ userId }).parse(request.params).userId),
+  )
+
+  app.put('/users/:userId/tools', async (request) => {
+    const body = toolBody.parse(request.body)
+    return applyTool(z.object({ userId }).parse(request.params).userId, body.tool, body.version)
   })
 
   app.put('/users/:userId/sessions/:name', async (request) => {

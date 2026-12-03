@@ -16,6 +16,12 @@ import { z } from 'zod'
 
 export const toolSchema = z.enum(['OPENCODE', 'CLAUDE', 'BASH'])
 
+/** `image`: what the terminal image carries; otherwise a release the user chose. */
+export const toolVersionSchema = z.object({
+  tool: z.enum(['claude', 'opencode']),
+  version: z.string().regex(/^(image|latest|(?:\d{1,5}\.){2}\d{1,5})$/, 'Unknown version'),
+})
+
 export const createSessionSchema = z.object({
   tool: toolSchema,
   name: z.string().max(100).optional(),

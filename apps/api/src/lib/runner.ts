@@ -34,6 +34,7 @@ export async function runner<T = { ok: boolean }>(
   method: 'GET' | 'PUT' | 'POST' | 'DELETE',
   path: string,
   body?: unknown,
+  timeoutMs = 180_000,
 ): Promise<T> {
   const response = await fetch(`${runnerUrl()}${path}`, {
     method,
@@ -43,7 +44,7 @@ export async function runner<T = { ok: boolean }>(
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout(180_000),
+    signal: AbortSignal.timeout(timeoutMs),
   }).catch(() => {
     throw new RunnerError(502, 'Terminal runner is unavailable')
   })

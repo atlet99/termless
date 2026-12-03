@@ -44,6 +44,19 @@ function parseControl(text: string): Control {
   }
 }
 
+// A key sequence no keyboard produces: written by us to detach, instead of a tmux prefix key
+const DETACH = '\u001B[999~'
+
+// Applied at every attach, so containers of older images behave the same. Without a prefix key
+// every shortcut, Ctrl+B included, reaches the program; tabs replace tmux windows
+const TMUX_SETUP = [
+  ['set', '-g', 'prefix', 'None'],
+  ['set', '-s', 'escape-time', '10'],
+  ['set', '-g', 'set-clipboard', 'on'],
+  ['set', '-s', 'user-keys[0]', DETACH],
+  ['bind', '-n', 'User0', 'detach-client'],
+].flatMap((command) => [...command, ';'])
+
 /**
  * Binary frames are terminal bytes both ways, text frames are JSON control messages. The client
  * acknowledges rendered bytes; the PTY pauses while too many are in flight.
@@ -59,6 +72,7 @@ export function attach(socket: WebSocket, options: AttachOptions): void {
       'TERM=xterm-256color',
       containerName(userId),
       'tmux',
+      ...TMUX_SETUP,
       'attach-session',
       '-t',
       `=${name}`,
@@ -102,8 +116,8 @@ export function attach(socket: WebSocket, options: AttachOptions): void {
   })
 
   socket.on('close', () => {
-    // C-b d detaches cleanly: killing `docker exec` alone leaves the tmux client in the container
-    terminal.write('\u0002d')
+    // Detaching is clean: killing `docker exec` alone leaves the tmux client in the container
+    terminal.write(DETACH)
     setTimeout(() => {
       terminal.kill()
     }, 1000).unref()

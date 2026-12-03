@@ -40,6 +40,16 @@ describe('runner', () => {
     expect(command).toContain(`${before ?? ''}:runsc`)
   })
 
+  it.each(['1.2.3; id', '$(id)', '../x', 'v1'])('refuses the tool version %s', async (version) => {
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/users/u1/tools',
+      headers: { authorization: `Bearer ${TOKEN}` },
+      payload: { tool: 'claude', version },
+    })
+    expect(response.statusCode).toBe(400)
+  })
+
   it('rejects callers without the token', async () => {
     const response = await app.inject({ method: 'DELETE', url: SESSION_URL })
     expect(response.statusCode).toBe(401)

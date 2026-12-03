@@ -103,14 +103,16 @@ enum Tool {
 }
 
 model UserPreference {
-  userId        String   @id
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  terminalTheme String   @default("tokyo-night")
-  terminalFont  String   @default("JetBrains Mono")
-  terminalSize  Int      @default(15)
-  cursorStyle   String   @default("block")
-  layoutMode    String   @default("popup")
-  updatedAt     DateTime @updatedAt
+  userId          String   @id
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  terminalTheme   String   @default("tokyo-night")
+  terminalFont    String   @default("JetBrains Mono")
+  terminalSize    Int      @default(15)
+  cursorStyle     String   @default("block")
+  layoutMode      String   @default("popup")
+  claudeVersion   String   @default("image")
+  opencodeVersion String   @default("image")
+  updatedAt       DateTime @updatedAt
 }
 
 model Snippet {

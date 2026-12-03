@@ -23,7 +23,7 @@ const execFileAsync = promisify(execFile)
 
 const IMAGE = process.env.WORKSPACE_IMAGE ?? 'termless-workspace:latest'
 const NETWORK = process.env.WORKSPACE_NETWORK ?? 'termless_workspaces'
-const DISK_QUOTA_MB = Number(process.env.DISK_QUOTA_MB) || 1024
+const DISK_QUOTA_MB = Number(process.env.DISK_QUOTA_MB) || 2048
 const SUBNET_PREFIX = process.env.WORKSPACE_SUBNET_PREFIX ?? '10.213'
 // eslint-disable-next-line sonarjs/no-clear-text-protocols -- forward proxy on a private network
 const PROXY_URL = 'http://egress:3128'
@@ -166,11 +166,11 @@ export const cpuLimit = (wanted = '2', available = availableParallelism()) =>
   String(Math.min(Number(wanted) || 2, available))
 
 /** Errors carry only docker's stderr: the command line may contain the user's secrets. */
-async function docker(arguments_: string[]): Promise<string> {
+async function docker(arguments_: string[], timeout = 120_000): Promise<string> {
   try {
     const { stdout } = await execFileAsync('docker', arguments_, {
       maxBuffer: 4 * 1024 * 1024,
-      timeout: 120_000,
+      timeout,
     })
     return stdout
   } catch (error) {
@@ -185,8 +185,8 @@ const succeeds = (arguments_: string[]) =>
     () => false,
   )
 
-export const exec = (userId: string, arguments_: string[]) =>
-  docker(['exec', containerName(userId), ...arguments_])
+export const exec = (userId: string, arguments_: string[], timeout?: number) =>
+  docker(['exec', containerName(userId), ...arguments_], timeout)
 
 const networkExists = (name: string) => succeeds(['network', 'inspect', name])
 
