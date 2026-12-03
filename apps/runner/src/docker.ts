@@ -19,6 +19,7 @@ import { availableParallelism } from 'node:os'
 import { promisify } from 'node:util'
 
 import { serialized } from './lock.js'
+import { scrollbackFile, sessionCommand, SNAPSHOT_SCRIPT, type Tool } from './recovery.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -30,7 +31,6 @@ const SUBNET_PREFIX = process.env.WORKSPACE_SUBNET_PREFIX ?? '10.213'
 const PROXY_URL = 'http://egress:3128'
 export const HOME = '/home/node'
 
-export type Tool = 'BASH' | 'CLAUDE' | 'OPENCODE'
 export type Profile = 'base' | 'packages'
 
 // What apt and dpkg need as root inside the container; sudo there is full root of that container
@@ -45,13 +45,6 @@ const PACKAGE_CAPABILITIES = [
   'SETGID',
   'SETUID',
 ]
-
-// The shell stays after the tool exits, so the session and its scrollback survive
-const TOOL_COMMANDS: Record<Tool, string[]> = {
-  BASH: ['bash', '-l'],
-  CLAUDE: ['bash', '-lc', 'claude; exec bash -l'],
-  OPENCODE: ['bash', '-lc', 'opencode; exec bash -l'],
-}
 
 export class RunnerError extends Error {
   readonly statusCode: number
@@ -147,6 +140,9 @@ export function containerRunCommand(
     `termless.spec=${containerSpec(userId, profile)}`,
     '--restart',
     'unless-stopped',
+    // Short of memory the host gives up a terminal before the database
+    '--oom-score-adj',
+    '500',
     ...(runtime ? ['--runtime', runtime] : []),
     '--user',
     'node',
@@ -399,7 +395,7 @@ export async function ensureSession(userId: string, name: string, spec: SessionS
     '-c',
     directory,
     ...environment,
-    ...TOOL_COMMANDS[spec.tool],
+    ...sessionCommand(spec.tool, name),
   ]).catch(async (error: unknown) => {
     if (!(await hasSession(userId, name))) throw error
   })
@@ -407,6 +403,18 @@ export async function ensureSession(userId: string, name: string, spec: SessionS
 
 export async function killSession(userId: string, name: string): Promise<void> {
   if (await hasSession(userId, name)) await exec(userId, ['tmux', 'kill-session', '-t', `=${name}`])
+  // A closed terminal leaves nothing behind; a stopped container has no way to be asked
+  await succeeds(['exec', containerName(userId), 'rm', '-f', scrollbackFile(HOME, name)])
+}
+
+/** Looks only at running containers: saving must never start one. */
+export async function snapshotTerminals(): Promise<void> {
+  const format = '{{.Names}}'
+  const list = await docker(['ps', '--filter', 'label=termless.user', '--format', format])
+  // One at a time: the server may have a single core
+  for (const name of list.split('\n').filter(Boolean)) {
+    await succeeds(['exec', name, 'bash', '-c', SNAPSHOT_SCRIPT])
+  }
 }
 
 export async function sendCommand(userId: string, name: string, command: string): Promise<void> {

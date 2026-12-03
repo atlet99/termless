@@ -12,7 +12,7 @@
  * limitations under the License.
  */
 
-import { restoreProxy } from './docker.js'
+import { restoreProxy, snapshotTerminals } from './docker.js'
 import { buildServer } from './server.js'
 
 const token = process.env.RUNNER_TOKEN
@@ -27,16 +27,23 @@ await app.listen({
   host: process.env.HOST ?? '127.0.0.1',
 })
 
-// Also catches a proxy that was replaced while the runner kept running
-async function watchProxy(): Promise<void> {
-  try {
-    await restoreProxy()
-  } catch (error) {
-    app.log.warn({ error: (error as Error).message }, 'Could not reconnect the egress proxy')
+/** Runs a task now and again after each pause; a failure is logged and tried again. */
+function repeat(task: () => Promise<void>, pause: number, failure: string): void {
+  const run = async () => {
+    try {
+      await task()
+    } catch (error) {
+      app.log.warn({ error: (error as Error).message }, failure)
+    }
+    setTimeout(() => void run(), pause).unref()
   }
-  setTimeout(() => void watchProxy(), 10_000).unref()
+  void run()
 }
-void watchProxy()
+
+// Also catches a proxy that was replaced while the runner kept running
+repeat(restoreProxy, 10_000, 'Could not reconnect the egress proxy')
+// What a crash or reboot may lose of a shell is the last minute
+repeat(snapshotTerminals, 60_000, 'Could not save terminal screens')
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
