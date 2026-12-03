@@ -88,11 +88,10 @@ build:  ## Build all Docker images
 	@$(COMPOSE) build --no-cache
 	$(call log_ok, "Build complete")
 
-build-push:  ## Build and push images to registry
+build-push:  ## Build and push images to registry (CI does this on every push)
 	$(call log_step, "Building and pushing images")
-	@$(COMPOSE) build
-	@docker push $(DOCKER_REGISTRY)/api:latest
-	@docker push $(DOCKER_REGISTRY)/dashboard:latest
+	@$(COMPOSE) -f docker-compose.yml -f docker-compose.registry.yml build
+	@$(COMPOSE) -f docker-compose.yml -f docker-compose.registry.yml push api runner workspace-image egress dashboard
 	$(call log_ok, "Images pushed to $(DOCKER_REGISTRY)")
 
 logs:  ## Follow logs of all services

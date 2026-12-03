@@ -1,0 +1,32 @@
+# Image names in the project's registry. CI builds and pushes with this file; a server pulls.
+#   TERMLESS_TAG=<commit> docker compose -f docker-compose.yml -f docker-compose.registry.yml pull
+x-labels: &labels
+  org.opencontainers.image.source: https://github.com/atlet99/termless
+
+services:
+  api:
+    image: ${TERMLESS_REGISTRY:-ghcr.io/atlet99/termless}/api:${TERMLESS_TAG:-latest}
+    build:
+      labels: *labels
+
+  runner:
+    image: ${TERMLESS_REGISTRY:-ghcr.io/atlet99/termless}/runner:${TERMLESS_TAG:-latest}
+    build:
+      labels: *labels
+    environment:
+      WORKSPACE_IMAGE: ${TERMLESS_REGISTRY:-ghcr.io/atlet99/termless}/workspace:${TERMLESS_TAG:-latest}
+
+  workspace-image:
+    image: ${TERMLESS_REGISTRY:-ghcr.io/atlet99/termless}/workspace:${TERMLESS_TAG:-latest}
+    build:
+      labels: *labels
+
+  egress:
+    image: ${TERMLESS_REGISTRY:-ghcr.io/atlet99/termless}/egress:${TERMLESS_TAG:-latest}
+    build:
+      labels: *labels
+
+  dashboard:
+    image: ${TERMLESS_REGISTRY:-ghcr.io/atlet99/termless}/dashboard:${TERMLESS_TAG:-latest}
+    build:
+      labels: *labels

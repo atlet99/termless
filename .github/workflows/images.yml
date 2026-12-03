@@ -1,0 +1,31 @@
+name: Images
+
+on:
+  push:
+    branches: [main, refactor/base]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      TERMLESS_TAG: ${{ github.sha }}
+      # Compose refuses to parse the file without it; nothing is started here
+      RUNNER_TOKEN: unused-during-build
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: touch .env
+      - run: docker compose -f docker-compose.yml -f docker-compose.registry.yml build
+      - run: docker compose -f docker-compose.yml -f docker-compose.registry.yml push api runner workspace-image egress dashboard
