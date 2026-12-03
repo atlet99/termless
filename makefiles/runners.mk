@@ -34,4 +34,21 @@ deploy-check: deploy-setup  ## Dry run against the server from .env
 deploy: deploy-setup  ## Deploy to the server from .env
 	$(IN_RUNNERS) ansible-playbook site.yml $(ARGS)
 
-.PHONY: deploy-setup deploy-lint deploy-check deploy
+admin-password:  ## Copy the server's administrator password to the clipboard
+	@echo 'grep ^INITIAL_ADMIN_EMAIL= /opt/termless/.env' | sh hack/remote.sh root
+	@echo 'grep ^INITIAL_ADMIN_PASSWORD= /opt/termless/.env | cut -d= -f2- | tr -d "\n"' \
+		| sh hack/remote.sh root | pbcopy
+	@echo "Password copied"
+
+ship:  ## Push, wait for the images of this commit, deploy
+	@test -z "$$(git status --porcelain)" || { echo "Commit first"; exit 1; }
+	@git push
+	@sha=$$(git rev-parse HEAD); id=''; \
+	for attempt in $$(seq 30); do \
+		id=$$(gh run list --workflow images.yml --commit $$sha --json databaseId -q '.[0].databaseId'); \
+		[ -n "$$id" ] && break; sleep 5; \
+	done; \
+	gh run watch $$id --exit-status --interval 20
+	@$(MAKE) deploy
+
+.PHONY: deploy-setup deploy-lint deploy-check deploy admin-password ship

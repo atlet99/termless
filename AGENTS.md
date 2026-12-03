@@ -55,8 +55,17 @@ make db-reset       # Reset database (deletes all data)
 ```bash
 make ci             # Full CI: lint, typecheck, test, openapi-ci
 make test           # Run unit tests
-make test-e2e        # Run E2E tests
+make e2e            # Browser checks on a throwaway stack
 make openapi-ci     # OpenAPI validation
+```
+
+### Local stack and server
+```bash
+make local-up        # Local stack on http://localhost:8080 (own .env.local)
+make local-password  # Its admin password, to the clipboard
+make local-down      # Stop it (local-reset removes data)
+make ship            # Push, wait for images, deploy to the server from .env
+make admin-password  # Server admin password, to the clipboard
 ```
 
 ## Daily Workflow

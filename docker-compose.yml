@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: infra/docker/api.Dockerfile
     restart: unless-stopped
-    env_file: .env
+    env_file: ${TERMLESS_ENV_FILE:-.env}
     environment:
       # Caddy reaches the API over the private compose network
       TRUST_PROXY: ${TRUST_PROXY:-uniquelocal}

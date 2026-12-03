@@ -24,7 +24,8 @@ ifeq ($(NVMRC),)
 endif
 
 # Ensure node from nvm is used - executed at Makefile parse time
-$(shell [ -s "$(NVM_DIR)/nvm.sh" ] && . "$(NVM_DIR)/nvm.sh" && nvm use --silent 2>/dev/null || nvm install --lts 2>/dev/null)
+# Anything printed here would be parsed as Makefile text
+$(shell { [ -s "$(NVM_DIR)/nvm.sh" ] && . "$(NVM_DIR)/nvm.sh" && nvm use --silent || nvm install --lts; } >/dev/null 2>&1)
 
 # Export PATH with nvm node for all recipe lines
 NVM_PATH := $(shell bash -lc '[ -s "$(NVM_DIR)/nvm.sh" ] && . "$(NVM_DIR)/nvm.sh" && nvm use --silent >/dev/null 2>&1 && echo $$PATH')
@@ -44,6 +45,7 @@ include makefiles/openapi.mk
 include makefiles/checks.mk
 include makefiles/packages.mk
 include makefiles/runners.mk
+include makefiles/local.mk
 
 ##@ Compound
 

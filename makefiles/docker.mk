@@ -16,9 +16,11 @@ PROJECT_NAME    := termless
 DOCKER_REGISTRY ?= ghcr.io/atlet99/termless
 VOLUMES_DIR     := test_results/volumes
 
+TERMLESS_ENV_FILE ?= .env
+
 define generate_env
-@if [ ! -f .env ]; then \
-	echo "  Generating .env from .env.example with random secrets..."; \
+@if [ ! -f $(TERMLESS_ENV_FILE) ]; then \
+	echo "  Generating $(TERMLESS_ENV_FILE) from .env.example with random secrets..."; \
 	umask 077; \
 	_pg_pass=$$(openssl rand -hex 32); \
 	_redis_pass=$$(openssl rand -hex 32); \
@@ -30,8 +32,8 @@ define generate_env
 		-e "s/^REDIS_PASSWORD=.*/REDIS_PASSWORD=$$_redis_pass/" \
 		-e "s|^DATABASE_URL=.*|DATABASE_URL=postgresql://termless:$$_pg_pass@postgres:5432/termless|" \
 		-e "s|^REDIS_URL=.*|REDIS_URL=redis://:$$_redis_pass@redis:6379|" \
-		.env.example > .env; \
-	echo "  .env created. Initial admin password is in INITIAL_ADMIN_PASSWORD."; \
+		.env.example > $(TERMLESS_ENV_FILE); \
+	echo "  $(TERMLESS_ENV_FILE) created. Initial admin password is in INITIAL_ADMIN_PASSWORD."; \
 fi
 endef
 

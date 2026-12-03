@@ -3,6 +3,20 @@
 `runners/` deploys Termless to one Ubuntu or Debian server. Images are built by GitHub Actions and
 pulled from `ghcr.io/atlet99/termless`; nothing is built on the server.
 
+## Everyday commands
+
+| Command | Effect |
+| --- | --- |
+| `make local-up` / `local-down` / `local-reset` | A stack on `http://localhost:8080` with its own `.env.local` |
+| `make local-password` | Local administrator password to the clipboard |
+| `make e2e` | Headless browser checks on a throwaway stack; closes and removes everything, also when interrupted |
+| `make ship` | Push, wait for the images of the commit, deploy |
+| `make admin-password` | Server administrator password to the clipboard |
+
+Local image builds share one package cache, so a package is downloaded once. CI keeps a layer cache
+in the registry. The tools in the terminal image (Claude Code, opencode) are therefore updated only
+when `workspace.Dockerfile` changes.
+
 ## Prerequisites
 
 - Control machine: macOS (credentials are read from the Keychain), Python 3.13 or newer, `make`.
@@ -21,6 +35,7 @@ read; the file is parsed, never executed.
 | `REMOTE_HOST`, `REMOTE_PORT` | yes | SSH address |
 | `REMOTE_KEYCHAIN_ITEM` | yes | Keychain item with the SSH credentials |
 | `REMOTE_DOMAIN` | yes | Public name; Caddy obtains its certificate over port 443 |
+| `REMOTE_GVISOR` | no | `true` runs user terminals under gVisor |
 | `REMOTE_IMAGE_TAG` | no | Commit to deploy; default is the local `HEAD` |
 | `REMOTE_REGISTRY_KEYCHAIN_ITEM` | no | Item with a `read:packages` token, for private images |
 | `REMOTE_APP_<NAME>` | no | Becomes `<NAME>` in the server's `.env` |
@@ -69,4 +84,5 @@ On the server, in `/opt/termless`, plain `docker compose ps|logs` and `make back
 The images of this public repository can be pulled anonymously. For private packages set
 `REMOTE_REGISTRY_KEYCHAIN_ITEM`.
 
-User namespace remapping and gVisor are not part of the role yet: see [isolation.md](isolation.md).
+gVisor is enabled with `REMOTE_GVISOR=true`. User namespace remapping is not part of the role yet: see
+[isolation.md](isolation.md).

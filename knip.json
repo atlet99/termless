@@ -1,9 +1,16 @@
 {
   "$schema": "https://unpkg.com/knip@latest/schema.json",
-  "entry": ["apps/*/src/index.ts", "apps/*/src/main.tsx", "packages/*/src/index.ts"],
+  "entry": [
+    "e2e/*.spec.ts",
+    "playwright.config.ts",
+    "apps/*/src/index.ts",
+    "apps/*/src/main.tsx",
+    "packages/*/src/index.ts"
+  ],
   "project": ["apps/*/src/**/*.ts", "apps/*/src/**/*.tsx", "packages/*/src/**/*.ts"],
   "ignore": [
     "**/dist/**",
+    "test_results/**",
     "**/coverage/**",
     "**/*.generated.ts",
     "**/*.d.ts",

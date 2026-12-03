@@ -45,9 +45,6 @@ test:  ## Run unit tests
 test-watch:  ## Run tests in watch mode
 	@pnpm turbo run test -- --watch
 
-test-e2e:  ## Run E2E tests (Playwright)
-	$(call log_step, "Running E2E tests")
-	@pnpm exec playwright test
-	$(call log_ok, "E2E tests passed")
+test-e2e: e2e  ## Run E2E tests (Playwright)
 
 .PHONY: install dev build-ts typecheck clean test test-watch test-e2e

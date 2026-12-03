@@ -1,0 +1,83 @@
+/**
+ * Copyright 2026 Abdurakhman Rakhmankulov
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * http://www.apache.org/licenses/LICENSE-2.0
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { createHmac } from 'node:crypto'
+
+import { expect, test } from '@playwright/test'
+
+/** RFC 6238 code for the base32 secret shown at enrolment. */
+function oneTimeCode(secret: string) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  const bits = [...secret].map((c) => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('')
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => Number.parseInt(byte, 2)))
+  const counter = Buffer.alloc(8)
+  counter.writeUInt32BE(Math.floor(Date.now() / 30_000), 4)
+  const hash = createHmac('sha1', key).update(counter).digest()
+  const offset = hash.readUInt8(19) & 15
+  return String((hash.readUInt32BE(offset) & 0x7f_ff_ff_ff) % 1_000_000).padStart(6, '0')
+}
+
+test('administrator enrols, uses a terminal and opens every section', async ({ page }) => {
+  const failures: string[] = []
+  page.on('pageerror', (error) => failures.push(error.message))
+  page.on('response', (response) => {
+    if (response.status() >= 500) failures.push(`${response.status()} ${response.url()}`)
+  })
+
+  await page.goto('/')
+  await page.locator('input[type=email]').fill(process.env.E2E_EMAIL ?? 'admin@example.com')
+  await page.locator('input[type=password]').fill(process.env.E2E_PASSWORD ?? '')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  const enrolment = page.getByText(/enter the code: [A-Z2-7]+/)
+  const secret = /code: ([A-Z2-7]+)/.exec(await enrolment.innerText())?.[1] ?? ''
+  await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible()
+  await page.getByLabel('Authenticator code').fill(oneTimeCode(secret))
+  await page.getByRole('button', { name: 'Sign in' }).click()
+
+  const bash = page.getByRole('button', { name: '+ Bash', exact: true })
+  await expect(bash).toBeVisible()
+
+  // The terminal draws on a canvas: its output is read from the WebSocket
+  let output = ''
+  page.on('websocket', (socket) => {
+    socket.on('framereceived', ({ payload }) => {
+      output += payload.toString()
+    })
+  })
+  await bash.click()
+  await expect.poll(() => output).toContain('$')
+  // The stream's own greeting is not a notification
+  await expect(page.getByText('{}', { exact: true })).toHaveCount(0)
+  await page.locator('.xterm').click()
+  await page.keyboard.type('ps --version >/dev/null && claude --version && echo e2e-$((6*7))\n')
+  await expect.poll(() => output).toContain('e2e-42')
+
+  await page.getByRole('button', { name: /Back/ }).click()
+  for (const section of [
+    'Workspaces',
+    'Templates',
+    'Recordings',
+    'Env Vars',
+    'Snippets',
+    'Webhooks',
+    'Processes',
+    'Logs',
+    'Admin',
+  ]) {
+    await page.getByRole('button', { name: section, exact: true }).click()
+    await page.waitForLoadState('domcontentloaded')
+  }
+  await expect(page.getByText('admin@example.com').first()).toBeVisible()
+  expect(failures).toEqual([])
+})

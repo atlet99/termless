@@ -13,6 +13,7 @@ coverage/
 # Environment
 .env
 .env.local
+.env.e2e
 .env.*.local
 
 # OS
@@ -46,8 +47,9 @@ pnpm-debug.log*
 # Misc
 *.local
 
-# Test results
+# Test results and downloaded sources
 test_results/
+.playwright-mcp/
 
 # Knip
 .knip/
