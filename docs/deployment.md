@@ -66,7 +66,7 @@ effect before the first start.
 On the server, in `/opt/termless`, plain `docker compose ps|logs` and `make backup` work.
 `.env` holds `ENCRYPTION_KEY`: keep a copy elsewhere, backups do not contain it.
 
-The registry creates new packages as private. Either make them public (repository → Packages →
-package settings) or set `REMOTE_REGISTRY_KEYCHAIN_ITEM`.
+The images of this public repository can be pulled anonymously. For private packages set
+`REMOTE_REGISTRY_KEYCHAIN_ITEM`.
 
 User namespace remapping and gVisor are not part of the role yet: see [isolation.md](isolation.md).

@@ -3,6 +3,8 @@
   hosts: localhost
   connection: local
   gather_facts: false
+  # The server must be known whatever --tags selects
+  tags: [always]
   vars:
     env_file: "{{ lookup('ansible.builtin.env', 'ENV_FILE') | default(playbook_dir ~ '/../.env', true) }}"
   tasks:
