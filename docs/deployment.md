@@ -73,6 +73,10 @@ The administrator is `INITIAL_ADMIN_EMAIL` (default `admin@example.com`) with
 echo 'grep ^INITIAL_ADMIN /opt/termless/.env' | sh hack/remote.sh root
 ```
 
+For a password of your own choosing set `REMOTE_APP_INITIAL_ADMIN_PASSWORD` and
+`REMOTE_APP_INITIAL_ADMIN_SYNC_PASSWORD=true` in the local `.env`: it is applied on every start.
+Locally the same keys without the `REMOTE_APP_` prefix go into `.env.local`.
+
 Administrators must set up a one-time code (TOTP) on the first login. `INITIAL_ADMIN_*` only take
 effect before the first start.
 
