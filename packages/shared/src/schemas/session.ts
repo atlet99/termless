@@ -48,11 +48,6 @@ export const recordingSchema = z.object({
   createdAt: z.string(),
 })
 
-export const createPlaybackShareSchema = z.object({
-  recordingId: z.string(),
-  expiresIn: z.enum(['1h', '24h', '7d']),
-})
-
 export const execCommandSchema = z.object({
   command: z.string().min(1).max(10_000),
 })
@@ -65,6 +60,5 @@ export const patchSessionSchema = z.object({
 export type CreateSessionInput = z.infer<typeof createSessionSchema>
 export type Session = z.infer<typeof sessionSchema>
 export type Recording = z.infer<typeof recordingSchema>
-export type CreatePlaybackShareInput = z.infer<typeof createPlaybackShareSchema>
 export type ExecCommandInput = z.infer<typeof execCommandSchema>
 export type PatchSessionInput = z.infer<typeof patchSessionSchema>
