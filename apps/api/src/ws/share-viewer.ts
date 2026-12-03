@@ -16,6 +16,7 @@ import { getRedisClient } from '@termless/auth'
 
 import { bridge } from '../lib/bridge.js'
 import { attachTerminal, ensureTerminal } from '../lib/runner.js'
+import { closeWhenRevoked, linkKey } from '../lib/share-links.js'
 
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { WebSocket } from 'ws'
@@ -31,7 +32,8 @@ async function handleViewer(
 
   const { shareToken } = request.params as { shareToken: string }
   const client = await getRedisClient(redisUrl)
-  const data = await client.get(`termless:share:${shareToken}`)
+  const key = linkKey('share', shareToken)
+  const data = await client.get(key)
   if (!data) {
     socket.close(4004, 'Share link not found or expired')
     return
@@ -44,6 +46,7 @@ async function handleViewer(
     return
   }
 
+  closeWhenRevoked(socket, redisUrl, key)
   await ensureTerminal(fastify, session)
   pipe.connect(attachTerminal(session, { readonly: true }))
 }

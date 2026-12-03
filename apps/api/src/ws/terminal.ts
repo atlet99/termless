@@ -20,6 +20,7 @@ import { bridge } from '../lib/bridge.js'
 import { eventBus } from '../lib/event-bus.js'
 import { startRecording } from '../lib/recording.js'
 import { attachTerminal, ensureTerminal } from '../lib/runner.js'
+import { closeWhenRevoked, linkKey } from '../lib/share-links.js'
 import { triggerWebhook } from '../routes/webhooks/index.js'
 
 import type { RecordingSession } from '../lib/recording.js'
@@ -37,7 +38,7 @@ async function hasInvite(
   if (!inviteToken || !redisUrl || !hasRole(role, 'DEVELOPER')) return false
 
   const client = await getRedisClient(redisUrl)
-  const inviteData = await client.get(`termless:invite:${inviteToken}`)
+  const inviteData = await client.get(linkKey('invite', inviteToken))
   if (!inviteData) return false
 
   const invite = JSON.parse(inviteData) as { sessionId: string }
@@ -85,9 +86,13 @@ async function handleTerminal(
   }
 
   const isOwner = session.userId === user.id
-  if (!isOwner && !(await hasInvite(sessionId, user.role, query.inviteToken))) {
-    socket.close(4003, 'Forbidden')
-    return
+  if (!isOwner) {
+    if (!(await hasInvite(sessionId, user.role, query.inviteToken))) {
+      socket.close(4003, 'Forbidden')
+      return
+    }
+    const redisUrl = process.env.REDIS_URL ?? ''
+    closeWhenRevoked(socket, redisUrl, linkKey('invite', query.inviteToken ?? ''))
   }
 
   try {

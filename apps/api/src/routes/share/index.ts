@@ -13,6 +13,7 @@
  */
 
 import crypto from 'node:crypto'
+import { createLink, LINK_TTL_SECONDS, revokeLinks } from '../../lib/share-links.js'
 import { triggerWebhook } from '../webhooks/index.js'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -21,26 +22,7 @@ const createShareSchema = z.object({
   expiresIn: z.enum(['1h', '24h', '7d']),
 })
 
-const createPlaybackShareSchema = z.object({
-  expiresIn: z.enum(['1h', '24h', '7d']),
-})
-
-function getExpiryTtl(expiresIn: string): number {
-  switch (expiresIn) {
-    case '1h': {
-      return 3600
-    }
-    case '24h': {
-      return 86_400
-    }
-    case '7d': {
-      return 604_800
-    }
-    default: {
-      return 3600
-    }
-  }
-}
+const createPlaybackShareSchema = createShareSchema
 
 export async function registerShareRoutes(fastify: FastifyInstance) {
   fastify.post(
@@ -64,21 +46,11 @@ export async function registerShareRoutes(fastify: FastifyInstance) {
       const redisUrl = process.env.REDIS_URL
       if (!redisUrl) return reply.code(500).send({ error: 'Redis not configured' })
 
-      const { getRedisClient } = await import('@termless/auth')
-      const client = await getRedisClient(redisUrl)
-
-      const token = crypto.randomBytes(32).toString('hex')
-      const key = `termless:share:${token}`
-      const ttl = getExpiryTtl(body.expiresIn)
-
-      await client.set(
-        key,
-        JSON.stringify({
-          sessionId: id,
-          userId: user.id,
-          createdAt: Date.now(),
-        }),
-        { expiration: { type: 'EX', value: ttl } },
+      const token = await createLink(
+        redisUrl,
+        'share',
+        { sessionId: id, userId: user.id },
+        LINK_TTL_SECONDS[body.expiresIn],
       )
 
       void fastify.audit(user.id, 'session.share_created', { sessionId: id }, request.ip)
@@ -87,7 +59,7 @@ export async function registerShareRoutes(fastify: FastifyInstance) {
       return reply.code(201).send({
         shareToken: token,
         expiresIn: body.expiresIn,
-        url: `/view/${token}`,
+        url: `/#/view/${token}`,
       })
     },
   )
@@ -95,34 +67,23 @@ export async function registerShareRoutes(fastify: FastifyInstance) {
   fastify.delete(
     '/api/v1/sessions/:id/share',
     {
-      schema: { tags: ['sharing'], description: 'Revoke share link' },
+      schema: { tags: ['sharing'], description: 'Revoke all view and invite links of a session' },
     },
     async (request, reply) => {
       const user = request.user
       if (!user) return reply.code(401).send({ error: 'Unauthorized' })
 
       const { id } = request.params as { id: string }
-      const { token } = request.query as { token?: string }
-
-      if (!token) return reply.code(400).send({ error: 'Token required' })
+      const session = await fastify.prisma.session.findUnique({ where: { id } })
+      if (!session) return reply.code(404).send({ error: 'Session not found' })
+      if (session.userId !== user.id && user.role !== 'ADMIN') {
+        return reply.code(403).send({ error: 'Forbidden' })
+      }
 
       const redisUrl = process.env.REDIS_URL
       if (!redisUrl) return reply.code(500).send({ error: 'Redis not configured' })
 
-      const { getRedisClient } = await import('@termless/auth')
-      const client = await getRedisClient(redisUrl)
-
-      const key = `termless:share:${token}`
-      const data = await client.get(key)
-      if (!data) return reply.code(404).send({ error: 'Share link not found or expired' })
-
-      const shareData = JSON.parse(data) as { sessionId: string; userId: string }
-      if (shareData.sessionId !== id) return reply.code(404).send({ error: 'Share link not found' })
-      if (shareData.userId !== user.id && user.role !== 'ADMIN') {
-        return reply.code(403).send({ error: 'Forbidden' })
-      }
-
-      await client.del(key)
+      await revokeLinks(redisUrl, id)
       void fastify.audit(user.id, 'session.share_revoked', { sessionId: id }, request.ip)
 
       return { ok: true }
@@ -159,7 +120,7 @@ export async function registerShareRoutes(fastify: FastifyInstance) {
 
       const token = crypto.randomBytes(32).toString('hex')
       const key = `termless:playback:${token}`
-      const ttl = getExpiryTtl(body.expiresIn)
+      const ttl = LINK_TTL_SECONDS[body.expiresIn]
 
       await client.set(
         key,
