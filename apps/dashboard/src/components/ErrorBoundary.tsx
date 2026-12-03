@@ -13,6 +13,7 @@
  */
 
 import { type ReactNode, Component } from 'react'
+import i18n from '../i18n'
 
 interface Props {
   children: ReactNode
@@ -41,7 +42,9 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="flex h-screen items-center justify-center bg-[var(--color-bg)]">
           <div className="max-w-md text-center">
-            <h1 className="text-2xl font-bold text-[var(--color-red)]">Something went wrong</h1>
+            <h1 className="text-2xl font-bold text-[var(--color-red)]">
+              {i18n.t('common.crashed')}
+            </h1>
             <p className="mt-2 text-[var(--color-text-dim)]">{this.state.error?.message}</p>
             <button
               type="button"
@@ -54,7 +57,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 color: 'var(--color-text-inverse)',
               }}
             >
-              Try again
+              {i18n.t('common.retry')}
             </button>
           </div>
         </div>

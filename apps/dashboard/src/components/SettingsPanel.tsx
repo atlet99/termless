@@ -58,7 +58,7 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
       style={{ background: 'var(--color-overlay)', backdropFilter: 'blur(4px)' }}
     >
       <div
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl p-6 shadow-2xl"
+        className="mx-3 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl p-6 shadow-2xl"
         style={{
           background: 'var(--color-surface)',
           border: '1px solid var(--color-border)',
@@ -71,7 +71,8 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
           <button
             type="button"
             onClick={onClose}
-            className="text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
+            aria-label={t('common.close')}
+            className="w-8 h-8 text-xl text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
           >
             &times;
           </button>
@@ -80,7 +81,7 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
         <div className="space-y-4">
           <div>
             <label htmlFor="theme" className="block text-sm text-[var(--color-text-dim)] mb-1">
-              Theme
+              {t('settings.theme')}
             </label>
             <select
               id="theme"
@@ -101,7 +102,7 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
 
           <div>
             <label htmlFor="font" className="block text-sm text-[var(--color-text-dim)] mb-1">
-              Font
+              {t('settings.font')}
             </label>
             <select
               id="font"
@@ -122,7 +123,7 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
 
           <div>
             <label htmlFor="fontSize" className="block text-sm text-[var(--color-text-dim)] mb-1">
-              Font Size: {preferences.terminalSize}px
+              {t('settings.fontSize', { size: preferences.terminalSize })}
             </label>
             <input
               id="fontSize"
@@ -139,7 +140,7 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
 
           <div>
             <label htmlFor="cursor" className="block text-sm text-[var(--color-text-dim)] mb-1">
-              Cursor Style
+              {t('settings.cursor')}
             </label>
             <select
               id="cursor"

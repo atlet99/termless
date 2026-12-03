@@ -38,17 +38,6 @@ function formatUptime(createdAt: string): string {
   return `${seconds}s`
 }
 
-function formatTimeAgo(dateStr: string | null): string {
-  if (!dateStr) return '—'
-  const ms = Date.now() - new Date(dateStr).getTime()
-  const seconds = Math.floor(ms / 1000)
-  const minutes = Math.floor(seconds / 60)
-  const hours = Math.floor(minutes / 60)
-  if (hours > 0) return `${hours}h ago`
-  if (minutes > 0) return `${minutes}m ago`
-  return `${seconds}s ago`
-}
-
 export function ProcessesPage() {
   const { t } = useTranslation()
 
@@ -63,7 +52,7 @@ export function ProcessesPage() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-lg font-semibold text-[var(--color-text)]">{t('sidebar.processes')}</h1>
         <span className="text-xs text-[var(--color-text-dim)] font-mono">
-          {sessions?.length ?? 0} active
+          {t('processes.active', { total: sessions?.length ?? 0 })}
         </span>
       </div>
 
@@ -71,7 +60,7 @@ export function ProcessesPage() {
         <p className="text-[var(--color-text-dim)] text-sm">{t('common.loading')}</p>
       ) : (
         <div
-          className="rounded-xl overflow-hidden"
+          className="rounded-xl overflow-x-auto"
           style={{
             background: 'var(--color-surface)',
             border: '1px solid var(--color-border)',
@@ -81,15 +70,15 @@ export function ProcessesPage() {
           <div
             className="grid gap-4 px-4 py-2.5 text-[10px] text-[var(--color-text-dim)] uppercase tracking-wider font-medium"
             style={{
-              gridTemplateColumns: '100px 1fr 100px 120px 100px',
+              gridTemplateColumns: '100px minmax(120px, 1fr) 100px 120px 100px',
               borderBottom: '1px solid var(--color-border)',
             }}
           >
-            <span>Tool</span>
-            <span>Name</span>
-            <span>Uptime</span>
-            <span>Last Seen</span>
-            <span>Status</span>
+            <span>{t('processes.tool')}</span>
+            <span>{t('processes.name')}</span>
+            <span>{t('processes.uptime')}</span>
+            <span>{t('processes.lastSeen')}</span>
+            <span>{t('processes.status')}</span>
           </div>
 
           {/* Table body */}
@@ -98,7 +87,7 @@ export function ProcessesPage() {
               key={session.id}
               className="grid gap-4 px-4 py-3 items-center transition-colors hover:bg-[var(--color-selection-hover)]"
               style={{
-                gridTemplateColumns: '100px 1fr 100px 120px 100px',
+                gridTemplateColumns: '100px minmax(120px, 1fr) 100px 120px 100px',
                 borderBottom: '1px solid var(--color-border-muted)',
               }}
             >
@@ -117,7 +106,9 @@ export function ProcessesPage() {
 
               {/* Last seen */}
               <span className="text-xs text-[var(--color-text-dim)] font-mono">
-                {formatTimeAgo(session.lastSeenAt)}
+                {session.lastSeenAt
+                  ? t('processes.ago', { time: formatUptime(session.lastSeenAt) })
+                  : '—'}
               </span>
 
               {/* Status */}
@@ -129,7 +120,7 @@ export function ProcessesPage() {
                   }}
                 />
                 <span className="text-xs text-[var(--color-text-dim)]">
-                  {session.lastSeenAt ? 'Running' : 'Idle'}
+                  {t(session.lastSeenAt ? 'processes.running' : 'processes.idle')}
                 </span>
               </span>
             </div>

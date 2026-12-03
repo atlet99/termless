@@ -29,8 +29,8 @@
 
   /* Text hierarchy */
   --color-text: #a9b1d6;
-  --color-text-dim: #565f89;
-  --color-text-muted: #3d4166;
+  --color-text-dim: #7f88b5;
+  --color-text-muted: #656d99;
   --color-text-inverse: #1a1b26;
 
   /* Accent (primary actions, links, focus) */
@@ -75,8 +75,8 @@
   --color-border-muted: #e0e3f0;
 
   --color-text: #1e2035;
-  --color-text-dim: #56618f;
-  --color-text-muted: #a0aac8;
+  --color-text-dim: #4a547f;
+  --color-text-muted: #6b7494;
   --color-text-inverse: #ffffff;
 
   --color-accent: #4062d0;
@@ -92,6 +92,10 @@
   --color-purple: #6b37b8;
   --color-purple-muted: rgba(107, 55, 184, 0.1);
   --color-cyan: #1266a8;
+
+  --color-tool-opencode: #3d7a10;
+  --color-tool-claude: #6b37b8;
+  --color-tool-bash: #8a6200;
 
   --color-selection-hover: rgba(64, 98, 208, 0.07);
   --color-selection-press: rgba(64, 98, 208, 0.12);

@@ -66,7 +66,7 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
     .locator('li')
     .first()
     .innerText()
-  await page.getByRole('button', { name: '×' }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('button', { name: 'Logout' }).click()
   await page.locator('input[type=email]').fill(email)
   await page.locator('input[type=password]').fill(replaced)
@@ -124,6 +124,11 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await page.keyboard.press('Enter')
   await expect.poll(() => output).toContain('prefix-2')
   await expect(page.getByPlaceholder(/command/i)).toHaveCount(0)
+  // With Shift it opens the palette over the terminal, and closing it gives the keyboard back
+  await page.keyboard.press('Control+Shift+K')
+  await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.xterm-helper-textarea')).toBeFocused()
 
   // Closing the active tab asks, ends that terminal and shows its neighbour
   page.once('dialog', (dialog) => void dialog.accept())
@@ -132,6 +137,12 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await expect(page.locator('.xterm')).toBeVisible()
 
   await page.getByRole('button', { name: /Back/ }).click()
+  // "Terminal" returns to the terminal used last
+  await page.getByRole('button', { name: 'Terminal', exact: true }).click()
+  await expect(page.locator('.xterm')).toBeVisible()
+  await page.getByRole('button', { name: /Back/ }).click()
+  await page.getByRole('button', { name: 'Switch to light theme' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   for (const section of [
     'Workspaces',
     'Templates',
@@ -147,5 +158,13 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
     await page.waitForLoadState('domcontentloaded')
   }
   await expect(page.getByText('admin@example.com').first()).toBeVisible()
+  // On a phone the navigation hides behind a button
+  await page.setViewportSize({ width: 390, height: 844 })
+  const sessions = page.getByRole('button', { name: 'Sessions', exact: true })
+  await expect(sessions).toBeHidden()
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await sessions.click()
+  await expect(sessions).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Active Sessions' })).toBeVisible()
   expect(failures).toEqual([])
 })

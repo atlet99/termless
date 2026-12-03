@@ -23,6 +23,8 @@ interface TopBarProps {
   onToggleTheme: () => void
   onLogout: () => void
   userEmail: string | undefined
+  /** Narrow screens keep the navigation behind a button. */
+  onOpenMenu?: () => void
 }
 
 export function TopBar({
@@ -32,8 +34,9 @@ export function TopBar({
   onToggleTheme,
   onLogout,
   userEmail,
+  onOpenMenu,
 }: TopBarProps) {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   const toggleLanguage = () => {
     const newLang = i18n.language === 'en' ? 'ru' : 'en'
@@ -50,20 +53,31 @@ export function TopBar({
     : '?'
 
   return (
-    <header className="h-16 flex-shrink-0 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex items-center px-4 gap-3 z-10">
+    <header className="h-16 flex-shrink-0 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex items-center px-3 md:px-4 gap-2 md:gap-3 z-10">
+      {onOpenMenu && (
+        <button
+          type="button"
+          onClick={onOpenMenu}
+          aria-label={t('topbar.menu')}
+          className="md:hidden w-9 h-9 flex-shrink-0 rounded text-lg text-[var(--color-text)] hover:bg-[var(--color-selection-hover)]"
+        >
+          ☰
+        </button>
+      )}
       {/* Logo */}
-      <span className="text-[17px] font-bold text-[var(--color-accent)] tracking-tight mr-3 font-mono">
+      <span className="text-[17px] font-bold text-[var(--color-accent)] tracking-tight md:mr-3 font-mono">
         termless
       </span>
 
       {/* Divider */}
-      <span className="w-px h-5 bg-[var(--color-border)]" />
+      <span className="hidden sm:block w-px h-5 bg-[var(--color-border)]" />
 
       {/* CmdK button */}
       <button
         type="button"
         onClick={onOpenPalette}
-        className="inline-flex items-center gap-2 px-4 h-10 rounded-full border border-[var(--color-border)] text-[var(--color-text-dim)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors text-sm"
+        aria-label={t('topbar.search')}
+        className="inline-flex items-center gap-2 px-3 md:px-4 h-10 rounded-full border border-[var(--color-border)] text-[var(--color-text-dim)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors text-sm"
       >
         <svg
           width="14"
@@ -80,8 +94,10 @@ export function TopBar({
           <circle cx="6.5" cy="6.5" r="4.5" />
           <path d="M10 10l3.5 3.5" />
         </svg>
-        <span className="text-xs text-[var(--color-text-muted)]">Search</span>
-        <kbd className="ml-1 text-[10px] text-[var(--color-text-muted)] border border-[var(--color-border)] rounded px-1.5 py-0.5 font-mono">
+        <span className="hidden sm:inline text-xs text-[var(--color-text-muted)]">
+          {t('topbar.search')}
+        </span>
+        <kbd className="hidden md:inline ml-1 text-[10px] text-[var(--color-text-muted)] border border-[var(--color-border)] rounded px-1.5 py-0.5 font-mono">
           Ctrl+K
         </kbd>
       </button>
@@ -90,7 +106,7 @@ export function TopBar({
       <span className="flex-1" />
 
       {/* Right section */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 md:gap-3">
         {/* Language toggle */}
         <div className="flex border border-[var(--color-border)] rounded-full overflow-hidden flex-shrink-0">
           {(['en', 'ru'] as const).map((lang) => (
@@ -112,21 +128,23 @@ export function TopBar({
         </div>
 
         {/* Status badge */}
-        <StatusBadge status={connectionStatus} />
+        <span className="hidden sm:inline-flex">
+          <StatusBadge status={connectionStatus} />
+        </span>
 
         {/* Divider */}
-        <span className="w-px h-5 bg-[var(--color-border)]" />
+        <span className="hidden sm:block w-px h-5 bg-[var(--color-border)]" />
 
         {/* Theme switch */}
         <ThemeSwitch isDark={isDark} onToggle={onToggleTheme} />
 
         {/* Divider */}
-        <span className="w-px h-5 bg-[var(--color-border)]" />
+        <span className="hidden sm:block w-px h-5 bg-[var(--color-border)]" />
 
         {/* User */}
-        <span className="text-xs text-[var(--color-text-dim)]">{userEmail}</span>
+        <span className="hidden lg:inline text-xs text-[var(--color-text-dim)]">{userEmail}</span>
         <span
-          className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold font-mono flex-shrink-0 cursor-pointer border-2"
+          className="hidden sm:flex w-9 h-9 rounded-full items-center justify-center text-xs font-bold font-mono flex-shrink-0 border-2"
           style={{
             background: 'var(--color-accent-hover)',
             color: 'var(--color-accent)',
@@ -140,7 +158,7 @@ export function TopBar({
           onClick={onLogout}
           className="text-xs text-[var(--color-text-dim)] hover:text-[var(--color-red)] transition-colors"
         >
-          Logout
+          {t('dashboard.logout')}
         </button>
       </div>
     </header>

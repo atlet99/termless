@@ -14,6 +14,7 @@
 
 import { sessionLabel } from '../lib/session-label'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Group, Panel, Separator } from 'react-resizable-panels'
 import { SessionActions } from './SessionActions'
 import { TerminalView } from './Terminal'
@@ -31,6 +32,7 @@ export function EmbeddedTerminalLayout({
   onSelectSession,
   onClose,
 }: EmbeddedTerminalLayoutProps) {
+  const { t } = useTranslation()
   const [recordingId, setRecordingId] = useState<string | null>(null)
 
   return (
@@ -48,13 +50,15 @@ export function EmbeddedTerminalLayout({
             className="p-3 flex items-center justify-between"
             style={{ borderBottom: '1px solid var(--color-border)' }}
           >
-            <span className="text-sm font-medium text-[var(--color-text)]">Sessions</span>
+            <span className="text-sm font-medium text-[var(--color-text)]">
+              {t('sidebar.sessions')}
+            </span>
             <button
               type="button"
               onClick={onClose}
               className="text-xs text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
             >
-              Back
+              {t('dashboard.back')}
             </button>
           </div>
           <div className="flex-1 overflow-y-auto">
@@ -92,7 +96,9 @@ export function EmbeddedTerminalLayout({
               </button>
             ))}
             {sessions.length === 0 && (
-              <p className="px-3 py-4 text-[var(--color-text-dim)] text-sm">No sessions</p>
+              <p className="px-3 py-4 text-[var(--color-text-dim)] text-sm">
+                {t('embedded.empty')}
+              </p>
             )}
           </div>
         </div>
@@ -123,7 +129,7 @@ export function EmbeddedTerminalLayout({
             </div>
           ) : (
             <div className="h-full flex items-center justify-center text-[var(--color-text-dim)]">
-              Select a session from the sidebar
+              {t('embedded.select')}
             </div>
           )}
         </div>

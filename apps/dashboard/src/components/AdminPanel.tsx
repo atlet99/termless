@@ -96,20 +96,20 @@ export function AdminPanel() {
           {users?.map((u) => (
             <div
               key={u.id}
-              className="flex items-center justify-between p-4 rounded-xl transition-colors hover:border-[var(--color-accent)]"
+              className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl transition-colors hover:border-[var(--color-accent)]"
               style={{
                 background: 'var(--color-surface)',
                 border: '1px solid var(--color-border)',
               }}
             >
-              <div className="flex-1">
+              <div className="flex-1 min-w-0 break-all">
                 <div className="text-sm text-[var(--color-text)]">{u.displayName ?? u.email}</div>
                 <div className="text-xs text-[var(--color-text-dim)]">{u.email}</div>
                 <div className="text-xs text-[var(--color-text-muted)] font-mono mt-1">
                   {u.id} · {new Date(u.createdAt).toLocaleDateString()}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={u.role}
                   onChange={(e) => {
@@ -131,7 +131,7 @@ export function AdminPanel() {
                   }}
                   className="text-xs border border-[var(--color-border)] rounded-full px-3 py-1 text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] transition-colors"
                 >
-                  Force Logout
+                  {t('admin.forceLogout')}
                 </button>
                 {u.totpVerified && (
                   <button
@@ -161,7 +161,7 @@ export function AdminPanel() {
             </div>
           ))}
           {(!users || users.length === 0) && (
-            <p className="text-[var(--color-text-dim)] text-sm">No users</p>
+            <p className="text-[var(--color-text-dim)] text-sm">{t('admin.empty')}</p>
           )}
         </div>
       )}

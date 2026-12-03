@@ -64,3 +64,10 @@ export async function toggleFullKeyboard(): Promise<void> {
   await document.documentElement.requestFullscreen()
   await keyboard?.lock?.()
 }
+
+/** Gives the keyboard back to the shown terminal, after a dialog took it. */
+export function focusTerminal() {
+  requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>('.xterm-helper-textarea')?.focus()
+  })
+}

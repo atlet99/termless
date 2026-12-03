@@ -37,7 +37,7 @@ interface SidebarProps {
   isAdmin: boolean
 }
 
-const NAV_ITEMS: { id: NavItem; labelKey: string; icon: string }[] = [
+export const NAV_ITEMS: { id: NavItem; labelKey: string; icon: string; admin?: true }[] = [
   { id: 'terminal', labelKey: 'sidebar.terminal', icon: 'terminal' },
   { id: 'sessions', labelKey: 'sidebar.sessions', icon: 'sessions' },
   { id: 'workspaces', labelKey: 'sidebar.workspaces', icon: 'files' },
@@ -47,7 +47,8 @@ const NAV_ITEMS: { id: NavItem; labelKey: string; icon: string }[] = [
   { id: 'snippets', labelKey: 'sidebar.snippets', icon: 'snippets' },
   { id: 'webhooks', labelKey: 'sidebar.webhooks', icon: 'logs' },
   { id: 'processes', labelKey: 'sidebar.processes', icon: 'processes' },
-  { id: 'logs', labelKey: 'sidebar.logs', icon: 'logs' },
+  { id: 'logs', labelKey: 'sidebar.logs', icon: 'logs', admin: true },
+  { id: 'admin', labelKey: 'sidebar.admin', icon: 'settings', admin: true },
 ]
 
 const TOOLS = [
@@ -140,21 +141,19 @@ export function Sidebar({
 }: SidebarProps) {
   const { t } = useTranslation()
 
-  const allItems = isAdmin
-    ? [...NAV_ITEMS, { id: 'admin' as NavItem, labelKey: 'sidebar.admin', icon: 'settings' }]
-    : NAV_ITEMS
+  const allItems = NAV_ITEMS.filter((item) => isAdmin || !item.admin)
 
   if (collapsed) {
     return (
       <nav
-        className="bg-[var(--color-surface)] border-r border-[var(--color-border)] flex flex-col items-center overflow-hidden flex-shrink-0 transition-all duration-300"
+        className="bg-[var(--color-surface)] border-r border-[var(--color-border)] flex flex-col items-center overflow-y-auto flex-shrink-0 transition-all duration-300"
         style={{ width: 80 }}
       >
         <button
           type="button"
           onClick={onToggle}
           className="mt-2 mb-1 w-10 h-10 rounded-full flex items-center justify-center text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
-          title="Expand sidebar"
+          title={t('sidebar.expand')}
         >
           <svg
             width="18"
@@ -177,7 +176,7 @@ export function Sidebar({
             onClick={() => {
               onNewSession('ASK')
             }}
-            title="New session"
+            title={t('sidebar.newSession')}
             className="w-14 h-14 rounded-2xl flex items-center justify-center cursor-pointer transition-all border-none"
             style={{
               background: 'var(--color-accent-hover)',
@@ -218,7 +217,7 @@ export function Sidebar({
               onNav(item.id)
             }}
             title={t(item.labelKey)}
-            className={`w-20 h-14 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors relative ${
+            className={`w-20 h-12 flex-shrink-0 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors relative ${
               active === item.id
                 ? 'text-[var(--color-accent)]'
                 : 'text-[var(--color-text-dim)] hover:text-[var(--color-text)]'
@@ -264,7 +263,7 @@ export function Sidebar({
       style={{ width: 240 }}
     >
       {/* Header */}
-      <div className="h-16 flex items-center px-5 flex-shrink-0">
+      <div className="h-11 flex items-center px-5 flex-shrink-0">
         <span className="flex-1 text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-widest">
           {t('sidebar.navigation')}
         </span>
@@ -272,7 +271,7 @@ export function Sidebar({
           type="button"
           onClick={onToggle}
           className="text-[var(--color-text-dim)] hover:text-[var(--color-text)] transition-colors"
-          title="Collapse sidebar"
+          title={t('sidebar.collapse')}
         >
           <svg
             width="18"
@@ -328,7 +327,7 @@ export function Sidebar({
             onClick={() => {
               onNav(item.id)
             }}
-            className={`w-full h-[52px] flex items-center gap-3 px-4 cursor-pointer transition-colors rounded-full mx-3 ${
+            className={`w-full h-10 flex items-center gap-3 px-4 cursor-pointer transition-colors rounded-full mx-3 ${
               active === item.id
                 ? 'text-[var(--color-accent)] bg-[var(--color-accent-hover)]'
                 : 'text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)]'
@@ -355,7 +354,7 @@ export function Sidebar({
             onClick={() => {
               onNewSession(tool.id)
             }}
-            className="w-full h-11 flex items-center gap-3 px-4 cursor-pointer transition-colors rounded-full"
+            className="w-full h-8 flex items-center gap-3 px-4 cursor-pointer transition-colors rounded-full"
             style={{ color: tool.color }}
           >
             <span
@@ -376,7 +375,7 @@ export function Sidebar({
           onClick={() => {
             onNav('settings')
           }}
-          className={`w-full h-[52px] flex items-center gap-3 px-4 cursor-pointer transition-colors rounded-full ${
+          className={`w-full h-10 flex items-center gap-3 px-4 cursor-pointer transition-colors rounded-full ${
             active === 'settings'
               ? 'text-[var(--color-accent)] bg-[var(--color-accent-hover)]'
               : 'text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)]'

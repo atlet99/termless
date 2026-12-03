@@ -100,7 +100,7 @@ export function AuditLog() {
             color: 'var(--color-text-inverse)',
           }}
         >
-          Export CSV
+          {t('audit.exportCsv')}
         </button>
       </div>
 
@@ -110,7 +110,7 @@ export function AuditLog() {
         style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
       >
         <input
-          placeholder="User ID"
+          placeholder={t('audit.userId')}
           value={userId}
           onChange={(e) => {
             setUserId(e.target.value)
@@ -164,11 +164,11 @@ export function AuditLog() {
                 className="text-[var(--color-text-dim)]"
                 style={{ borderBottom: '1px solid var(--color-border)' }}
               >
-                <th className="p-3">Time</th>
-                <th className="p-3">User</th>
-                <th className="p-3">Action</th>
-                <th className="p-3">Details</th>
-                <th className="p-3">IP</th>
+                <th className="p-3">{t('audit.time')}</th>
+                <th className="p-3">{t('audit.user')}</th>
+                <th className="p-3">{t('audit.action')}</th>
+                <th className="p-3">{t('audit.details')}</th>
+                <th className="p-3">{t('audit.ip')}</th>
               </tr>
             </thead>
             <tbody>

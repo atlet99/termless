@@ -12,16 +12,18 @@
  * limitations under the License.
  */
 
-import { useTranslation } from 'react-i18next'
-import { AuditLog } from './AuditLog'
+import { act, renderHook } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { savedDark, useTheme } from '../src/lib/theme'
 
-export function LogsPage() {
-  const { t } = useTranslation()
-
-  return (
-    <div>
-      <h1 className="text-lg font-semibold text-[var(--color-text)] mb-4">{t('sidebar.logs')}</h1>
-      <AuditLog />
-    </div>
-  )
-}
+describe('useTheme', () => {
+  it('paints the page and remembers the choice', () => {
+    const { result } = renderHook(() => useTheme())
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    act(() => {
+      result.current[1]()
+    })
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(savedDark()).toBe(false)
+  })
+})

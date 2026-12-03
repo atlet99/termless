@@ -12,7 +12,8 @@
  * limitations under the License.
  */
 
-import { isTerminalKey, useLeaveGuard } from '../lib/terminal-keys'
+import { focusTerminal, isTerminalKey, useLeaveGuard } from '../lib/terminal-keys'
+import { useTheme } from '../lib/theme'
 import { NewSessionDialog } from '../components/NewSessionDialog'
 import { sessionLabel } from '../lib/session-label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -23,7 +24,7 @@ import { AdminPanel } from '../components/AdminPanel'
 import { CommandPalette } from '../components/CommandPalette'
 import { EmbeddedTerminalLayout } from '../components/EmbeddedTerminalLayout'
 import { EnvVarsManager } from '../components/EnvVarsManager'
-import { LogsPage } from '../components/LogsPage'
+import { AuditLog } from '../components/AuditLog'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { ProcessesPage } from '../components/ProcessesPage'
 import { RecordingsList } from '../components/RecordingsList'
@@ -35,6 +36,7 @@ import { SystemPanel } from '../components/SystemPanel'
 import { TemplatesManager } from '../components/TemplatesManager'
 import { TerminalView } from '../components/Terminal'
 import { TerminalStatusBar } from '../components/TerminalStatusBar'
+import { TabNameInput } from '../components/TabNameInput'
 import { TerminalTabBar } from '../components/TerminalTabBar'
 import { ToolBadge } from '../components/ToolBadge'
 import { TopBar } from '../components/TopBar'
@@ -78,7 +80,8 @@ export function DashboardPage() {
   const [recordingId, setRecordingId] = useState<string | null>(null)
   const [activeNav, setActiveNav] = useState<NavItem>('sessions')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [isDark, setIsDark] = useState(true)
+  const [isDark, toggleTheme] = useTheme()
+  const [menuOpen, setMenuOpen] = useState(false)
   const { events: notifications, connected } = useNotifications(user?.id ?? null)
   const lastToastedRef = useRef<NotificationEvent | undefined>(undefined)
 
@@ -87,7 +90,7 @@ export function DashboardPage() {
     const seen = lastToastedRef.current ? notifications.indexOf(lastToastedRef.current) : -1
     for (const n of notifications.slice(seen + 1)) {
       const message = n.type.replaceAll(/[._]/g, ' ')
-      toast.info(message, { description: JSON.stringify(n.data) })
+      toast.info(message)
     }
     lastToastedRef.current = notifications.at(-1)
   }, [notifications])
@@ -221,12 +224,6 @@ export function DashboardPage() {
     createSession.mutate({ tool: source.tool, ...(source.name && { name: source.name }) })
   }
 
-  const askName = (id: string) => {
-    const current = sessions?.find((s) => s.id === id)
-    const name = window.prompt(t('session.renamePrompt'), current ? sessionLabel(current) : '')
-    if (name?.trim()) renameSession.mutate({ id, name: name.trim().slice(0, 100) })
-  }
-
   /** Ends terminals; if the shown one goes, its nearest neighbour or the session list follows. */
   const closeTerminals = (ids: string[]) => {
     const open = sessions ?? []
@@ -255,7 +252,6 @@ export function DashboardPage() {
       }}
       onCreate={(tool, name) => {
         createSession.mutate({ tool, ...(name !== undefined && { name }) })
-        setActiveNav('terminal')
       }}
     />
   )
@@ -272,8 +268,76 @@ export function DashboardPage() {
       return
     }
     createSession.mutate({ tool, ...(templateId !== undefined && { templateId }) })
-    setActiveNav('terminal')
   }
+
+  const lastTerminal = useRef<string | null>(null)
+  if (activeSessionId) lastTerminal.current = activeSessionId
+
+  const openTerminal = (id: string) => {
+    setRecordingId(null)
+    setActiveSessionId(id)
+  }
+
+  /** Sections replace the terminal; settings and "Terminal" are places of their own. */
+  const navigate = (item: NavItem) => {
+    setShowPalette(false)
+    setMenuOpen(false)
+    if (item === 'settings') {
+      setShowSettings(true)
+      return
+    }
+    if (item === 'terminal') {
+      const open = sessions ?? []
+      const target = open.find((s) => s.id === lastTerminal.current) ?? open[0]
+      if (target) openTerminal(target.id)
+      else setAsking(true)
+      return
+    }
+    setRecordingId(null)
+    setActiveSessionId(null)
+    setActiveNav(item)
+  }
+
+  const palette = showPalette && (
+    <CommandPalette
+      snippets={snippets ?? []}
+      isAdmin={user?.role === 'ADMIN'}
+      onNavigate={navigate}
+      onNewSession={(tool) => {
+        setShowPalette(false)
+        handleNewSession(tool)
+      }}
+      onSelectSnippet={(command) => {
+        setShowPalette(false)
+        // Without a terminal in sight the command goes to the one used last
+        const target = activeSessionId ?? lastTerminal.current
+        if (!target) {
+          toast.error(t('palette.noTerminal'))
+          return
+        }
+        api.post(`/api/v1/sessions/${target}/exec`, { command }).then(
+          () => {
+            openTerminal(target)
+          },
+          (error: unknown) => toast.error(error instanceof Error ? error.message : String(error)),
+        )
+      }}
+      onClose={() => {
+        setShowPalette(false)
+        focusTerminal()
+      }}
+    />
+  )
+
+  const settings = showSettings && preferences && (
+    <SettingsPanel
+      preferences={preferences}
+      onClose={() => {
+        setShowSettings(false)
+        focusTerminal()
+      }}
+    />
+  )
 
   // Popup terminal mode — full screen terminal
   if (activeSessionId && layoutMode === 'popup') {
@@ -294,13 +358,27 @@ export function DashboardPage() {
             setActiveNav('sessions')
           }}
           actions={
-            <SessionActions
-              sessionId={activeSessionId}
-              recording={recordingId === activeSessionId}
-              onToggleRecording={() => {
-                setRecordingId((id) => (id === activeSessionId ? null : activeSessionId))
-              }}
-            />
+            <>
+              <SessionActions
+                sessionId={activeSessionId}
+                recording={recordingId === activeSessionId}
+                onToggleRecording={() => {
+                  setRecordingId((id) => (id === activeSessionId ? null : activeSessionId))
+                }}
+              />
+              <button
+                type="button"
+                title={t('dashboard.settings')}
+                aria-label={t('dashboard.settings')}
+                onClick={() => {
+                  setShowSettings(true)
+                }}
+                className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
+              >
+                {/* The selector keeps the sign a glyph, not an emoji */}
+                {'\u2699\uFE0E'}
+              </button>
+            </>
           }
           tabs={terminalTabs}
           activeId={activeSessionId}
@@ -347,8 +425,7 @@ export function DashboardPage() {
           }}
           tool={activeSession?.tool}
           onKill={() => {
-            deleteSession.mutate(activeSessionId)
-            setActiveSessionId(null)
+            closeTerminals([activeSessionId])
           }}
         />
         {showSystem && (
@@ -356,14 +433,8 @@ export function DashboardPage() {
             <SystemPanel />
           </div>
         )}
-        {showSettings && preferences && (
-          <SettingsPanel
-            preferences={preferences}
-            onClose={() => {
-              setShowSettings(false)
-            }}
-          />
-        )}
+        {settings}
+        {palette}
       </div>
     )
   }
@@ -378,9 +449,7 @@ export function DashboardPage() {
             setShowPalette(true)
           }}
           isDark={isDark}
-          onToggleTheme={() => {
-            setIsDark((d) => !d)
-          }}
+          onToggleTheme={toggleTheme}
           onLogout={() => {
             void logout()
           }}
@@ -396,28 +465,9 @@ export function DashboardPage() {
             }}
           />
         </div>
-        {showPalette && (
-          <CommandPalette
-            snippets={snippets ?? []}
-            onNavigate={(page) => {
-              setShowPalette(false)
-              setActiveNav(page)
-            }}
-            onNewSession={(tool) => {
-              setShowPalette(false)
-              handleNewSession(tool)
-            }}
-            onSelectSnippet={(command) => {
-              setShowPalette(false)
-              if (activeSessionId) {
-                void api.post(`/api/v1/sessions/${activeSessionId}/exec`, { command })
-              }
-            }}
-            onClose={() => {
-              setShowPalette(false)
-            }}
-          />
-        )}
+        {newSessionDialog}
+        {settings}
+        {palette}
       </div>
     )
   }
@@ -434,8 +484,9 @@ export function DashboardPage() {
           setShowPalette(true)
         }}
         isDark={isDark}
-        onToggleTheme={() => {
-          setIsDark((d) => !d)
+        onToggleTheme={toggleTheme}
+        onOpenMenu={() => {
+          setMenuOpen((open) => !open)
         }}
         userEmail={user?.email}
       />
@@ -443,21 +494,40 @@ export function DashboardPage() {
       <OfflineBanner status={connectionStatus} />
 
       <div className="flex flex-1 overflow-hidden">
-        <Sidebar
-          active={activeNav}
-          onNav={setActiveNav}
-          collapsed={sidebarCollapsed}
-          onToggle={() => {
-            setSidebarCollapsed((c) => !c)
-          }}
-          onNewSession={handleNewSession}
-          isAdmin={user?.role === 'ADMIN'}
-        />
+        {menuOpen && (
+          <button
+            type="button"
+            aria-label={t('common.close')}
+            onClick={() => {
+              setMenuOpen(false)
+            }}
+            className="fixed inset-x-0 bottom-0 top-16 z-30 md:hidden"
+            style={{ background: 'var(--color-overlay)' }}
+          />
+        )}
+        {/* On narrow screens the navigation is a drawer over the page */}
+        <div
+          className={`${menuOpen ? 'flex fixed left-0 bottom-0 top-16 z-40' : 'hidden'} md:static md:flex`}
+        >
+          <Sidebar
+            active={activeNav}
+            onNav={navigate}
+            collapsed={sidebarCollapsed}
+            onToggle={() => {
+              setSidebarCollapsed((c) => !c)
+            }}
+            onNewSession={(tool) => {
+              setMenuOpen(false)
+              handleNewSession(tool)
+            }}
+            isAdmin={user?.role === 'ADMIN'}
+          />
+        </div>
         {newSessionDialog}
 
         <main className="flex-1 overflow-y-auto">
           {/* Page content */}
-          <div className="p-6">
+          <div className="p-3 md:p-6">
             {activeNav === 'sessions' && (
               <SessionsView
                 sessions={sessions ?? []}
@@ -468,13 +538,13 @@ export function DashboardPage() {
                     ...(templateId !== undefined && { templateId }),
                   })
                 }}
-                onConnect={(id) => {
-                  setActiveSessionId(id)
-                }}
+                onConnect={openTerminal}
                 onDelete={(id) => {
-                  deleteSession.mutate(id)
+                  closeTerminals([id])
                 }}
-                onRename={askName}
+                onRename={(id, name) => {
+                  renameSession.mutate({ id, name })
+                }}
                 isPending={createSession.isPending}
               />
             )}
@@ -486,42 +556,14 @@ export function DashboardPage() {
             {activeNav === 'snippets' && <SnippetManager />}
             {activeNav === 'templates' && <TemplatesManager />}
             {activeNav === 'processes' && <ProcessesPage />}
-            {activeNav === 'logs' && <LogsPage />}
+            {activeNav === 'logs' && user?.role === 'ADMIN' && <AuditLog />}
             {activeNav === 'admin' && user?.role === 'ADMIN' && <AdminPanel />}
-            {activeNav === 'settings' && preferences && (
-              <SettingsPanel
-                preferences={preferences}
-                onClose={() => {
-                  setActiveNav('sessions')
-                }}
-              />
-            )}
           </div>
         </main>
       </div>
 
-      {showPalette && (
-        <CommandPalette
-          snippets={snippets ?? []}
-          onNavigate={(page) => {
-            setShowPalette(false)
-            setActiveNav(page)
-          }}
-          onNewSession={(tool) => {
-            setShowPalette(false)
-            handleNewSession(tool)
-          }}
-          onSelectSnippet={(command) => {
-            setShowPalette(false)
-            if (activeSessionId) {
-              void api.post(`/api/v1/sessions/${activeSessionId}/exec`, { command })
-            }
-          }}
-          onClose={() => {
-            setShowPalette(false)
-          }}
-        />
-      )}
+      {settings}
+      {palette}
     </div>
   )
 }
@@ -534,7 +576,7 @@ interface SessionsViewProps {
   onCreateSession: (tool: string, templateId?: string) => void
   onConnect: (id: string) => void
   onDelete: (id: string) => void
-  onRename: (id: string) => void
+  onRename: (id: string, name: string) => void
   isPending: boolean
 }
 
@@ -548,11 +590,12 @@ function SessionsView({
   isPending,
 }: SessionsViewProps) {
   const { t } = useTranslation()
+  const [editing, setEditing] = useState<string | null>(null)
 
   return (
     <div>
       {/* New session buttons */}
-      <div className="flex gap-3 mb-6">
+      <div className="flex flex-wrap gap-3 mb-6">
         {(['BASH', 'CLAUDE', 'OPENCODE'] as const).map((tool) => (
           <button
             key={tool}
@@ -571,7 +614,9 @@ function SessionsView({
       {/* Templates */}
       {templates && templates.length > 0 && (
         <div className="mb-6">
-          <h3 className="text-sm font-medium text-[var(--color-text-dim)] mb-2">From Template</h3>
+          <h3 className="text-sm font-medium text-[var(--color-text-dim)] mb-2">
+            {t('dashboard.fromTemplate')}
+          </h3>
           <div className="flex flex-wrap gap-2">
             {templates.map((tpl) => (
               <button
@@ -597,11 +642,22 @@ function SessionsView({
         {sessions.map((session) => (
           <div
             key={session.id}
-            className="flex items-center justify-between p-4 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl transition-colors hover:border-[var(--color-accent)]"
+            className="flex flex-wrap items-center justify-between gap-3 p-4 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl transition-colors hover:border-[var(--color-accent)]"
           >
             <div className="flex items-center gap-4">
               <ToolBadge tool={session.tool} />
-              <span className="text-sm text-[var(--color-text)]">{sessionLabel(session)}</span>
+              {editing === session.id ? (
+                <TabNameInput
+                  initial={sessionLabel(session)}
+                  label={t('session.renamePrompt')}
+                  onDone={(name) => {
+                    setEditing(null)
+                    if (name !== undefined) onRename(session.id, name)
+                  }}
+                />
+              ) : (
+                <span className="text-sm text-[var(--color-text)]">{sessionLabel(session)}</span>
+              )}
             </div>
             <div className="flex gap-2">
               <button
@@ -620,7 +676,7 @@ function SessionsView({
               <button
                 type="button"
                 onClick={() => {
-                  onRename(session.id)
+                  setEditing(session.id)
                 }}
                 className="px-3 py-1 text-sm border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] transition-colors"
               >

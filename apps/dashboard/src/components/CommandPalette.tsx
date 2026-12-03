@@ -13,7 +13,8 @@
  */
 
 import { useCallback, useMemo, useState } from 'react'
-import type { NavItem } from './Sidebar'
+import { useTranslation } from 'react-i18next'
+import { NAV_ITEMS, type NavItem } from './Sidebar'
 
 interface Snippet {
   id: string
@@ -37,6 +38,7 @@ interface CommandPaletteProps {
   onNewSession: (tool: string) => void
   onSelectSnippet: (command: string) => void
   onClose: () => void
+  isAdmin?: boolean
 }
 
 function CommandIcon({ icon }: { icon: string }) {
@@ -135,140 +137,49 @@ export function CommandPalette({
   onNewSession,
   onSelectSnippet,
   onClose,
+  isAdmin = false,
 }: CommandPaletteProps) {
+  const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
 
   const allItems = useMemo((): CommandItem[] => {
     const navigationItems: CommandItem[] = [
-      {
-        id: 'nav-terminal',
-        label: 'Terminal',
-        description: 'Go to terminal',
-        icon: 'terminal',
-        group: 'Navigate',
-        action: () => {
-          onNavigate('terminal')
-        },
+      ...NAV_ITEMS.filter((item) => isAdmin || !item.admin),
+      { id: 'settings' as const, labelKey: 'sidebar.settings', icon: 'settings' },
+    ].map((item) => ({
+      id: `nav-${item.id}`,
+      label: t(item.labelKey),
+      icon: item.icon,
+      group: t('palette.navigate'),
+      action: () => {
+        onNavigate(item.id)
       },
-      {
-        id: 'nav-sessions',
-        label: 'Sessions',
-        description: 'Manage sessions',
-        icon: 'sessions',
-        group: 'Navigate',
-        action: () => {
-          onNavigate('sessions')
-        },
-      },
-      {
-        id: 'nav-workspaces',
-        label: 'Workspaces',
-        description: 'Manage workspaces',
-        icon: 'files',
-        group: 'Navigate',
-        action: () => {
-          onNavigate('workspaces')
-        },
-      },
-      {
-        id: 'nav-templates',
-        label: 'Templates',
-        description: 'Session templates',
-        icon: 'snippets',
-        group: 'Navigate',
-        action: () => {
-          onNavigate('templates')
-        },
-      },
-      {
-        id: 'nav-processes',
-        label: 'Processes',
-        description: 'View running processes',
-        icon: 'sessions',
-        group: 'Navigate',
-        action: () => {
-          onNavigate('processes')
-        },
-      },
-      {
-        id: 'nav-snippets',
-        label: 'Snippets',
-        description: 'Manage snippets',
-        icon: 'snippets',
-        group: 'Navigate',
-        action: () => {
-          onNavigate('snippets')
-        },
-      },
-      {
-        id: 'nav-logs',
-        label: 'Logs',
-        description: 'View audit logs',
-        icon: 'logs',
-        group: 'Navigate',
-        action: () => {
-          onNavigate('logs')
-        },
-      },
-      {
-        id: 'nav-settings',
-        label: 'Settings',
-        description: 'Terminal settings',
-        icon: 'settings',
-        group: 'Navigate',
-        action: () => {
-          onNavigate('settings')
-        },
-      },
-    ]
+    }))
 
-    const sessionItems: CommandItem[] = [
-      {
-        id: 'new-opencode',
-        label: 'New opencode session',
-        description: 'Create a new opencode terminal',
-        icon: 'opencode',
-        group: 'Sessions',
-        action: () => {
-          onNewSession('OPENCODE')
-        },
+    const sessionItems: CommandItem[] = ['OPENCODE', 'CLAUDE', 'BASH'].map((tool) => ({
+      id: `new-${tool.toLowerCase()}`,
+      label: t('palette.newTool', { tool: tool.toLowerCase() }),
+      icon: tool.toLowerCase(),
+      group: t('sidebar.sessions'),
+      action: () => {
+        onNewSession(tool)
       },
-      {
-        id: 'new-claude',
-        label: 'New claude session',
-        description: 'Create a new claude code terminal',
-        icon: 'claude',
-        group: 'Sessions',
-        action: () => {
-          onNewSession('CLAUDE')
-        },
-      },
-      {
-        id: 'new-bash',
-        label: 'New bash session',
-        description: 'Create a new bash terminal',
-        icon: 'bash',
-        group: 'Sessions',
-        action: () => {
-          onNewSession('BASH')
-        },
-      },
-    ]
+    }))
 
     const snippetItems: CommandItem[] = snippets.map((s) => ({
       id: `snippet-${s.id}`,
       label: s.name,
       description: s.command,
       icon: 'snippet',
-      group: 'Snippets',
+      group: t('sidebar.snippets'),
       action: () => {
         onSelectSnippet(s.command)
       },
     }))
 
     return [...navigationItems, ...sessionItems, ...snippetItems]
-  }, [snippets, onNavigate, onNewSession, onSelectSnippet])
+  }, [snippets, isAdmin, onNavigate, onNewSession, onSelectSnippet, t])
 
   const filtered = useMemo(() => {
     if (!query) return allItems
@@ -330,10 +241,10 @@ export function CommandPalette({
       style={{ background: 'var(--color-overlay)', backdropFilter: 'blur(4px)' }}
       role="dialog"
       aria-modal="true"
-      aria-label="Command palette"
+      aria-label={t('palette.title')}
     >
       <div
-        className="w-full max-w-lg rounded-xl shadow-2xl overflow-hidden"
+        className="mx-3 w-full max-w-lg rounded-xl shadow-2xl overflow-hidden"
         style={{
           background: 'var(--color-surface)',
           border: '1px solid var(--color-border)',
@@ -349,10 +260,10 @@ export function CommandPalette({
               setSelectedIndex(0)
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Search commands, snippets, navigate..."
+            placeholder={t('palette.placeholder')}
             className="w-full bg-transparent outline-none text-sm"
             style={{ color: 'var(--color-text)' }}
-            aria-label="Search commands"
+            aria-label={t('palette.search')}
             ref={(input) => {
               if (input) input.focus()
             }}
@@ -422,7 +333,7 @@ export function CommandPalette({
 
           {filtered.length === 0 && (
             <p className="px-4 py-6 text-center text-sm" style={{ color: 'var(--color-text-dim)' }}>
-              No results found
+              {t('palette.empty')}
             </p>
           )}
         </div>
@@ -436,9 +347,9 @@ export function CommandPalette({
             background: 'var(--color-surface-2)',
           }}
         >
-          <span>↑↓ Navigate</span>
-          <span>↵ Select</span>
-          <span>Esc Close</span>
+          <span>↑↓ {t('palette.navigate')}</span>
+          <span>↵ {t('palette.select')}</span>
+          <span>Esc {t('common.close')}</span>
         </div>
       </div>
     </div>

@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import { useTranslation } from 'react-i18next'
 import { handleTerminalKey } from '../lib/terminal-keys'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
@@ -42,6 +43,7 @@ export function TerminalView({
   fontSize = 15,
   cursorStyle = 'block',
 }: TerminalViewProps) {
+  const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const searchAddonRef = useRef<SearchAddon | null>(null)
@@ -190,7 +192,7 @@ export function TerminalView({
                 setSearchQuery('')
               }
             }}
-            placeholder="Search..."
+            placeholder={t('terminal.search')}
             className="w-48 bg-transparent text-sm outline-none"
             style={{ color: 'var(--color-text)' }}
             ref={(input) => {

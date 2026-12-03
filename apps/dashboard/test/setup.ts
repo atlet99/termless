@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import '../src/i18n'
 import * as matchers from '@testing-library/jest-dom/matchers'
 import { expect } from 'vitest'
 

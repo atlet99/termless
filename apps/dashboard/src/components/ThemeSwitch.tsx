@@ -12,17 +12,20 @@
  * limitations under the License.
  */
 
+import { useTranslation } from 'react-i18next'
+
 interface ThemeSwitchProps {
   isDark: boolean
   onToggle: () => void
 }
 
 export function ThemeSwitch({ isDark, onToggle }: ThemeSwitchProps) {
+  const { t } = useTranslation()
   return (
     <button
       type="button"
       onClick={onToggle}
-      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      aria-label={t(isDark ? 'topbar.toLight' : 'topbar.toDark')}
       className="relative w-[52px] h-8 rounded-full cursor-pointer flex-shrink-0 transition-colors duration-300 border-2"
       style={{
         background: isDark ? 'var(--color-surface-3)' : 'var(--color-accent-muted)',

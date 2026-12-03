@@ -13,13 +13,11 @@
  */
 
 import { toggleFullKeyboard } from '../lib/terminal-keys'
+import { useTranslation } from 'react-i18next'
 import { ToolBadge } from './ToolBadge'
 
 interface TerminalStatusBarProps {
   tool: string | undefined
-  encoding?: string
-  cols?: number
-  rows?: number
   onKill?: () => void
   onToggleSystem?: () => void
   fontSize?: number
@@ -28,16 +26,14 @@ interface TerminalStatusBarProps {
 
 export function TerminalStatusBar({
   tool,
-  encoding = 'UTF-8',
-  cols,
-  rows,
   onKill,
   onToggleSystem,
   fontSize = 15,
   onFontSize,
 }: TerminalStatusBarProps) {
+  const { t } = useTranslation()
   return (
-    <div className="h-7 flex-shrink-0 bg-[var(--color-surface)] border-t border-[var(--color-border)] flex items-center px-3 gap-3">
+    <div className="h-7 flex-shrink-0 bg-[var(--color-surface)] border-t border-[var(--color-border)] flex items-center px-3 gap-3 whitespace-nowrap">
       {onToggleSystem && (
         <>
           {/* System panel toggle */}
@@ -45,8 +41,8 @@ export function TerminalStatusBar({
             type="button"
             onClick={onToggleSystem}
             className="w-5 h-5 flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"
-            title="Toggle system panel"
-            aria-label="Toggle system panel"
+            title={t('terminal.toggleSystem')}
+            aria-label={t('terminal.toggleSystem')}
           >
             <svg
               width="14"
@@ -69,26 +65,6 @@ export function TerminalStatusBar({
       {/* Tool badge */}
       {tool && <ToolBadge tool={tool} />}
 
-      <span className="w-px h-3.5 bg-[var(--color-border)]" />
-
-      {/* Encoding */}
-      <span className="text-[10px] text-[var(--color-text-dim)] font-mono">{encoding}</span>
-
-      <span className="w-px h-3.5 bg-[var(--color-border)]" />
-
-      {/* Dimensions */}
-      {cols !== undefined && rows !== undefined && (
-        <>
-          <span className="text-[10px] text-[var(--color-text-dim)] font-mono">
-            {cols}x{rows}
-          </span>
-          <span className="w-px h-3.5 bg-[var(--color-border)]" />
-        </>
-      )}
-
-      {/* Line ending */}
-      <span className="text-[10px] text-[var(--color-text-dim)] font-mono">LF</span>
-
       {/* Spacer */}
       <span className="flex-1" />
 
@@ -96,8 +72,8 @@ export function TerminalStatusBar({
       <div className="flex items-center gap-1">
         {onFontSize &&
           [
-            { step: -1, text: 'A−', label: 'Smaller font' },
-            { step: 1, text: 'A+', label: 'Larger font' },
+            { step: -1, text: 'A−', label: t('terminal.fontSmaller') },
+            { step: 1, text: 'A+', label: t('terminal.fontLarger') },
           ].map(({ step, text, label }) => (
             <button
               key={step}
@@ -120,10 +96,10 @@ export function TerminalStatusBar({
               // the browser refused full screen: nothing changes
             })
           }}
-          title="Full screen with all keyboard shortcuts (hold Esc to leave)"
+          title={t('terminal.fullKeysHint')}
           className="px-2 py-0.5 text-[11px] border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] transition-colors"
         >
-          ⛶ Keys
+          ⛶ {t('terminal.keys')}
         </button>
         {onKill && (
           <button
@@ -131,7 +107,7 @@ export function TerminalStatusBar({
             onClick={onKill}
             className="px-2 py-0.5 text-[10px] border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] transition-colors"
           >
-            Kill
+            {t('terminal.kill')}
           </button>
         )}
       </div>

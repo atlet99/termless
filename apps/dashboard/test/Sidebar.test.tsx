@@ -128,7 +128,7 @@ describe('Sidebar', () => {
         isAdmin={false}
       />,
     )
-    expect(screen.getByTitle('Expand sidebar')).toBeInTheDocument()
+    expect(screen.getByTitle('sidebar.expand')).toBeInTheDocument()
   })
 
   it('renders quick launch section', () => {

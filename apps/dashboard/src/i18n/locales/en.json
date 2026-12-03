@@ -20,7 +20,8 @@
     "back": "← Back",
     "logout": "Logout",
     "settings": "Settings",
-    "viewAuditLog": "View Audit Log"
+    "viewAuditLog": "View Audit Log",
+    "fromTemplate": "From Template"
   },
   "session": {
     "new": "New session",
@@ -51,7 +52,9 @@
     "settings": "Settings",
     "newSession": "New Session",
     "quickLaunch": "Quick Launch",
-    "webhooks": "Webhooks"
+    "webhooks": "Webhooks",
+    "expand": "Expand sidebar",
+    "collapse": "Collapse sidebar"
   },
   "workspaces": {
     "title": "Workspaces",
@@ -108,7 +111,9 @@
     "confirmDelete": "Delete {{email}} with all their files, recordings and settings? This cannot be undone.",
     "resetTotp": "Reset 2FA",
     "totpReset": "Two-factor authentication switched off",
-    "confirmTotpReset": "Switch off two-factor authentication for {{email}}? Their sessions end."
+    "confirmTotpReset": "Switch off two-factor authentication for {{email}}? Their sessions end.",
+    "forceLogout": "Force Logout",
+    "empty": "No users"
   },
   "invite": {
     "pairSession": "Pair Session",
@@ -133,7 +138,9 @@
     "cancel": "Cancel",
     "edit": "Edit",
     "delete": "Delete",
-    "close": "Close"
+    "close": "Close",
+    "crashed": "Something went wrong",
+    "retry": "Try again"
   },
   "templates": {
     "new": "New Template",
@@ -224,5 +231,59 @@
       "blue": "Blue",
       "purple": "Purple"
     }
+  },
+  "topbar": {
+    "search": "Search",
+    "menu": "Menu",
+    "toLight": "Switch to light theme",
+    "toDark": "Switch to dark theme"
+  },
+  "palette": {
+    "title": "Command palette",
+    "search": "Search commands",
+    "placeholder": "Search commands, snippets, navigate...",
+    "empty": "No results found",
+    "navigate": "Navigate",
+    "select": "Select",
+    "newTool": "New {{tool}} session",
+    "noTerminal": "Open a terminal first"
+  },
+  "processes": {
+    "active": "{{total}} active",
+    "tool": "Tool",
+    "name": "Name",
+    "uptime": "Uptime",
+    "lastSeen": "Last Seen",
+    "status": "Status",
+    "running": "Running",
+    "idle": "Idle",
+    "ago": "{{time}} ago"
+  },
+  "terminal": {
+    "toggleSystem": "Toggle system panel",
+    "fontSmaller": "Smaller font",
+    "fontLarger": "Larger font",
+    "fullKeysHint": "Full screen with all keyboard shortcuts (hold Esc to leave)",
+    "keys": "Keys",
+    "kill": "Kill",
+    "record": "Record session",
+    "stopRecording": "Stop recording",
+    "search": "Search..."
+  },
+  "embedded": {
+    "empty": "No sessions",
+    "select": "Select a session from the sidebar"
+  },
+  "settings": {
+    "theme": "Terminal theme",
+    "font": "Font",
+    "fontSize": "Font Size: {{size}}px",
+    "cursor": "Cursor Style"
+  },
+  "status": {
+    "connected": "Connected",
+    "degraded": "Degraded",
+    "reconnecting": "Reconnecting",
+    "offline": "Offline"
   }
 }

@@ -28,6 +28,10 @@ import '@fontsource/jetbrains-mono/400.css'
 import '@fontsource/jetbrains-mono/700.css'
 import '@xterm/xterm/css/xterm.css'
 import './main.css'
+import { applyTheme, savedDark } from './lib/theme'
+
+// Before the first paint, so the sign-in page has the chosen theme too
+applyTheme(savedDark())
 
 const queryClient = new QueryClient({
   defaultOptions: {

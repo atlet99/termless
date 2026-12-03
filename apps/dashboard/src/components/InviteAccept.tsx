@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { TerminalView } from './Terminal'
 import { api } from '../lib/api'
@@ -27,6 +28,7 @@ interface InviteData {
 }
 
 export function InviteAccept({ inviteToken }: InviteAcceptProps) {
+  const { t } = useTranslation()
   const {
     data: invite,
     isLoading,
@@ -39,7 +41,7 @@ export function InviteAccept({ inviteToken }: InviteAcceptProps) {
   if (isLoading) {
     return (
       <div className="h-screen flex items-center justify-center bg-[var(--color-bg)]">
-        <div className="text-[var(--color-text-dim)]">Loading invite...</div>
+        <div className="text-[var(--color-text-dim)]">{t('invite.loading')}</div>
       </div>
     )
   }
@@ -47,7 +49,7 @@ export function InviteAccept({ inviteToken }: InviteAcceptProps) {
   if (error || !invite) {
     return (
       <div className="h-screen flex items-center justify-center bg-[var(--color-bg)]">
-        <div className="text-[var(--color-red)]">Invalid or expired invite</div>
+        <div className="text-[var(--color-red)]">{t('invite.invalid')}</div>
       </div>
     )
   }
@@ -61,9 +63,9 @@ export function InviteAccept({ inviteToken }: InviteAcceptProps) {
           borderBottom: '1px solid var(--color-border)',
         }}
       >
-        <span className="text-sm text-[var(--color-accent)]">Pair Session</span>
+        <span className="text-sm text-[var(--color-accent)]">{t('invite.pairSession')}</span>
         <span className="text-sm text-[var(--color-text-dim)]">
-          {invite.tool} · Invited by {invite.inviterId.slice(0, 8)}
+          {invite.tool} · {t('invite.invitedBy')} {invite.inviterId.slice(0, 8)}
         </span>
       </div>
       <div className="flex-1">

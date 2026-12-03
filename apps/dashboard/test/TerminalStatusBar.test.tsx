@@ -18,45 +18,25 @@ import { describe, expect, it, vi } from 'vitest'
 import { TerminalStatusBar } from '../src/components/TerminalStatusBar'
 
 describe('TerminalStatusBar', () => {
-  it('renders encoding', () => {
-    render(<TerminalStatusBar />)
-    expect(screen.getByText('UTF-8')).toBeInTheDocument()
-  })
-
-  it('renders custom encoding', () => {
-    render(<TerminalStatusBar encoding="ASCII" />)
-    expect(screen.getByText('ASCII')).toBeInTheDocument()
-  })
-
-  it('renders dimensions when provided', () => {
-    render(<TerminalStatusBar cols={120} rows={40} />)
-    expect(screen.getByText('120x40')).toBeInTheDocument()
-  })
-
   it('renders tool badge when provided', () => {
     render(<TerminalStatusBar tool="OPENCODE" />)
     expect(screen.getByText('opencode')).toBeInTheDocument()
   })
 
-  it('renders LF line ending', () => {
-    render(<TerminalStatusBar />)
-    expect(screen.getByText('LF')).toBeInTheDocument()
-  })
-
   it('renders kill button when onKill provided', () => {
-    render(<TerminalStatusBar onKill={vi.fn()} />)
+    render(<TerminalStatusBar tool={undefined} onKill={vi.fn()} />)
     expect(screen.getByText('Kill')).toBeInTheDocument()
   })
 
   it('does not render kill button when onKill not provided', () => {
-    render(<TerminalStatusBar />)
+    render(<TerminalStatusBar tool={undefined} />)
     expect(screen.queryByText('Kill')).not.toBeInTheDocument()
   })
 
   it('calls onKill when kill button is clicked', async () => {
     const onKill = vi.fn()
     const user = userEvent.setup()
-    render(<TerminalStatusBar onKill={onKill} />)
+    render(<TerminalStatusBar tool={undefined} onKill={onKill} />)
     await user.click(screen.getByText('Kill'))
     expect(onKill).toHaveBeenCalledTimes(1)
   })

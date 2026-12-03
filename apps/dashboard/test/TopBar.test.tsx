@@ -41,7 +41,7 @@ describe('TopBar', () => {
 
   it('renders search button', () => {
     render(<TopBar {...defaultProps} />)
-    expect(screen.getByText('Search')).toBeInTheDocument()
+    expect(screen.getByText('topbar.search')).toBeInTheDocument()
   })
 
   it('renders user email', () => {
@@ -56,14 +56,14 @@ describe('TopBar', () => {
 
   it('renders logout button', () => {
     render(<TopBar {...defaultProps} />)
-    expect(screen.getByText('Logout')).toBeInTheDocument()
+    expect(screen.getByText('dashboard.logout')).toBeInTheDocument()
   })
 
   it('calls onOpenPalette when search button is clicked', async () => {
     const onOpenPalette = vi.fn()
     const user = userEvent.setup()
     render(<TopBar {...defaultProps} onOpenPalette={onOpenPalette} />)
-    await user.click(screen.getByText('Search'))
+    await user.click(screen.getByText('topbar.search'))
     expect(onOpenPalette).toHaveBeenCalledTimes(1)
   })
 
@@ -71,7 +71,7 @@ describe('TopBar', () => {
     const onLogout = vi.fn()
     const user = userEvent.setup()
     render(<TopBar {...defaultProps} onLogout={onLogout} />)
-    await user.click(screen.getByText('Logout'))
+    await user.click(screen.getByText('dashboard.logout'))
     expect(onLogout).toHaveBeenCalledTimes(1)
   })
 
@@ -83,11 +83,11 @@ describe('TopBar', () => {
 
   it('renders connected status badge', () => {
     render(<TopBar {...defaultProps} connectionStatus="connected" />)
-    expect(screen.getByText('Connected')).toBeInTheDocument()
+    expect(screen.getByText('status.connected')).toBeInTheDocument()
   })
 
   it('renders reconnecting status badge', () => {
     render(<TopBar {...defaultProps} connectionStatus="reconnecting" />)
-    expect(screen.getByText('Reconnecting')).toBeInTheDocument()
+    expect(screen.getByText('status.reconnecting')).toBeInTheDocument()
   })
 })

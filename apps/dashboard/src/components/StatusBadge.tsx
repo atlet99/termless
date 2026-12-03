@@ -12,6 +12,8 @@
  * limitations under the License.
  */
 
+import { useTranslation } from 'react-i18next'
+
 type ConnectionStatus = 'connected' | 'degraded' | 'reconnecting' | 'offline'
 
 interface StatusBadgeProps {
@@ -23,33 +25,34 @@ const statusConfig = {
     dotClass: 'bg-[var(--color-green)]',
     bgClass: 'bg-[var(--color-green-muted)]',
     textClass: 'text-[var(--color-green)]',
-    label: 'Connected',
+    label: 'status.connected',
     pulse: false,
   },
   degraded: {
     dotClass: 'bg-[var(--color-yellow)]',
     bgClass: 'bg-[var(--color-yellow-muted)]',
     textClass: 'text-[var(--color-yellow)]',
-    label: 'Degraded',
+    label: 'status.degraded',
     pulse: false,
   },
   reconnecting: {
     dotClass: 'bg-[var(--color-accent)]',
     bgClass: 'bg-[var(--color-accent-muted)]',
     textClass: 'text-[var(--color-accent)]',
-    label: 'Reconnecting',
+    label: 'status.reconnecting',
     pulse: true,
   },
   offline: {
     dotClass: 'bg-[var(--color-red)]',
     bgClass: 'bg-[var(--color-red-muted)]',
     textClass: 'text-[var(--color-red)]',
-    label: 'Offline',
+    label: 'status.offline',
     pulse: false,
   },
 } as const
 
 export function StatusBadge({ status }: StatusBadgeProps) {
+  const { t } = useTranslation()
   const config = statusConfig[status]
 
   return (
@@ -59,7 +62,7 @@ export function StatusBadge({ status }: StatusBadgeProps) {
       <span
         className={`w-1.5 h-1.5 rounded-full ${config.dotClass} ${config.pulse ? 'animate-pulse' : ''}`}
       />
-      {config.label}
+      {t(config.label)}
     </span>
   )
 }

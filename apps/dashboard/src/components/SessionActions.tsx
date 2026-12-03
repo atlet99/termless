@@ -13,6 +13,7 @@
  */
 
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ShareDialog } from './ShareDialog'
 
 interface SessionActionsProps {
@@ -23,15 +24,17 @@ interface SessionActionsProps {
 
 /** Share and record buttons of the open terminal. */
 export function SessionActions({ sessionId, recording, onToggleRecording }: SessionActionsProps) {
+  const { t } = useTranslation()
   const [sharing, setSharing] = useState(false)
+  const recordLabel = t(recording ? 'terminal.stopRecording' : 'terminal.record')
 
   return (
     <>
       <button
         type="button"
         className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
-        title="Share session"
-        aria-label="Share session"
+        title={t('share.title')}
+        aria-label={t('share.title')}
         onClick={() => {
           setSharing((v) => !v)
         }}
@@ -53,8 +56,8 @@ export function SessionActions({ sessionId, recording, onToggleRecording }: Sess
       <button
         type="button"
         className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
-        title={recording ? 'Stop recording' : 'Record session'}
-        aria-label={recording ? 'Stop recording' : 'Record session'}
+        title={recordLabel}
+        aria-label={recordLabel}
         aria-pressed={recording}
         onClick={onToggleRecording}
         style={recording ? { color: 'var(--color-red)' } : undefined}

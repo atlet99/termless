@@ -263,8 +263,8 @@ export function TerminalTabBar({
         type="button"
         onClick={onAdd}
         className="w-10 flex items-center justify-center flex-shrink-0 text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
-        title="New session"
-        aria-label="New session"
+        title={t('session.new')}
+        aria-label={t('session.new')}
       >
         <svg
           width="13"
@@ -285,7 +285,9 @@ export function TerminalTabBar({
       <span className="flex-1" />
 
       {/* Right actions */}
-      <div className="flex items-center gap-1 px-2">{actions}</div>
+      <div className="sticky right-0 flex flex-shrink-0 items-center gap-1 px-2 bg-[var(--color-surface)]">
+        {actions}
+      </div>
 
       {menu && menuTab && (
         <TabMenu
