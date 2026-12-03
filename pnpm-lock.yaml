@@ -71,6 +71,12 @@ importers:
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+      prisma:
+        specifier: ^7.10.1
+        version: 7.10.1(@types/node@24.19.4)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(magicast@0.5.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
     devDependencies:
       '@biomejs/biome':
         specifier: ~2.4.15
@@ -105,15 +111,9 @@ importers:
       markdownlint-cli2:
         specifier: ^0.24.2
         version: 0.24.2
-      prisma:
-        specifier: ^7.10.1
-        version: 7.10.1(@types/node@24.19.4)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(magicast@0.5.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
       sort-package-json:
         specifier: ^3.7.1
         version: 3.7.1
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
       turbo:
         specifier: ^2.11.13
         version: 2.11.13

@@ -5,7 +5,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl git less openssh-client sudo tmux \
     && rm -rf /var/lib/apt/lists/* \
     && npm install -g @anthropic-ai/claude-code opencode-ai \
-    && claude --version && opencode --version
+    && claude --version && opencode --version \
+    && npm cache clean --force
 
 # sudo works only in the packages profile: elsewhere no-new-privileges disables setuid.
 # It keeps the proxy variables so apt can reach the mirrors

@@ -8,6 +8,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends g++ make python
 WORKDIR /app
 COPY . .
 RUN pnpm install --frozen-lockfile && pnpm turbo run build --filter=@termless/runner...
+# pnpm keeps dev dependencies of an existing install, so it starts from an empty node_modules
+RUN find . -name node_modules -type d -prune -exec rm -rf '{}' + \
+    && pnpm install --prod --frozen-lockfile --filter=@termless/runner...
 
 FROM base AS runtime
 COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
