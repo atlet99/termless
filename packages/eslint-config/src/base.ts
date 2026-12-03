@@ -54,6 +54,9 @@ export default defineConfig([
             'test/*.test.ts',
             'test/fake-redis.ts',
           ],
+          // shortcut: test files have no tsconfig of their own; add test/tsconfig.json per
+          // package if linting gets slow
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 50,
         },
       },
     },
