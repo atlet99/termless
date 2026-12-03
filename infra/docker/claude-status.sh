@@ -1,3 +1,4 @@
+#!/bin/sh
 # Copyright 2026 Abdurakhman Rakhmankulov
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -10,6 +11,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# Tells the web interface what Claude Code is doing in this terminal. Prints nothing: the output
+# of some hooks goes into the conversation. Always succeeds: a status must never block the agent.
 [ -n "${TMUX_PANE:-}" ] || exit 0
 if [ "$1" = clear ]; then
   tmux set-option -u -t "$TMUX_PANE" @agent >/dev/null 2>&1

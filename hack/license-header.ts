@@ -69,6 +69,9 @@ const BLOCK_COMMENT_RE = /^\/\*\*[\s\S]*?\*\/\n*/
 
 const HASH_HEADER_RE = /^(#[^\n]*\n)+/
 
+// An interpreter line stays the first line: the header follows it
+const SHEBANG_RE = /^#![^\n]*\n/
+
 function extractHeader(content: string, style: CommentStyle): string | null {
   if (style === 'block') {
     const m = content.match(BLOCK_COMMENT_RE)
@@ -229,7 +232,9 @@ function main() {
   const results: { rel: string; action: FileAction }[] = []
 
   for (const filePath of targets) {
-    const content = readFileSync(filePath, 'utf-8')
+    const source = readFileSync(filePath, 'utf-8')
+    const shebang = SHEBANG_RE.exec(source)?.[0] ?? ''
+    const content = source.slice(shebang.length)
     const rel = relative(ROOT, filePath)
     const fileName = filePath.split('/').pop()!
     const style = styleForFile(fileName)!
@@ -245,7 +250,7 @@ function main() {
     } else if (mode === 'add') {
       if (existing === null) {
         const header = buildHeader(style)
-        writeFileSync(filePath, `${header}\n\n${content}`)
+        writeFileSync(filePath, `${shebang}${header}\n\n${content}`)
         results.push({ rel, action: 'added' })
       } else {
         results.push({ rel, action: 'wrong' })
@@ -253,7 +258,7 @@ function main() {
     } else {
       const body = existing !== null ? stripHeader(content, style) : content
       const header = buildHeader(style)
-      writeFileSync(filePath, `${header}\n\n${body}`)
+      writeFileSync(filePath, `${shebang}${header}\n\n${body}`)
       results.push({ rel, action: existing !== null ? 'fixed' : 'added' })
     }
   }
