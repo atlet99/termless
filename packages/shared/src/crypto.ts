@@ -33,7 +33,7 @@ const SECRET_KEY = getSecretKey()
 
 export function encryptEnvVariable(value: string): string {
   const iv = crypto.randomBytes(IV_LENGTH)
-  const cipher = crypto.createCipheriv(ALGORITHM, SECRET_KEY, iv)
+  const cipher = crypto.createCipheriv(ALGORITHM, SECRET_KEY, iv, { authTagLength: TAG_LENGTH })
   const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()])
   const tag = cipher.getAuthTag()
   return Buffer.concat([iv, tag, encrypted]).toString('hex')
@@ -44,7 +44,8 @@ export function decryptEnvVariable(encrypted: string): string {
   const iv = buffer.subarray(0, IV_LENGTH)
   const tag = buffer.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH)
   const encryptedData = buffer.subarray(IV_LENGTH + TAG_LENGTH)
-  const decipher = crypto.createDecipheriv(ALGORITHM, SECRET_KEY, iv)
+  // Without authTagLength Node accepts shortened, forgeable tags
+  const decipher = crypto.createDecipheriv(ALGORITHM, SECRET_KEY, iv, { authTagLength: TAG_LENGTH })
   decipher.setAuthTag(tag)
   return Buffer.concat([decipher.update(encryptedData), decipher.final()]).toString('utf8')
 }

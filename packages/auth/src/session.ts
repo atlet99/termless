@@ -16,37 +16,27 @@ import type { RedisClientType } from 'redis'
 import type { AuthenticatedUser } from '@termless/shared'
 import { createClient } from 'redis'
 
-let redisClient: RedisClientType | null = null
+let redisClient: Promise<RedisClientType> | null = null
 
-/**
- * Get or create a Redis client connection.
- * Reuses existing connection if available.
- * Reconnects automatically on error.
- *
- * @param redisUrl - Redis connection URL
- * @returns Connected Redis client
- */
-export async function getRedisClient(redisUrl: string): Promise<RedisClientType> {
-  if (!redisClient) {
-    redisClient = createClient({ url: redisUrl })
-    redisClient.on('error', (err) => {
-      console.error('Redis error:', err)
-      // Reset client so next call creates a new connection
-      redisClient = null
-    })
-    await redisClient.connect()
-  }
+async function connect(redisUrl: string): Promise<RedisClientType> {
+  const client: RedisClientType = createClient({ url: redisUrl })
+  // Emitted on every failed reconnect; node-redis keeps retrying on its own
+  client.on('error', (error: unknown) => {
+    console.error('Redis error:', error)
+  })
+  await client.connect()
+  return client
+}
+
+/** One client per process, shared by concurrent first callers. */
+export function getRedisClient(redisUrl: string): Promise<RedisClientType> {
+  redisClient ??= connect(redisUrl).catch((error: unknown) => {
+    redisClient = null
+    throw error
+  })
   return redisClient
 }
 
-/**
- * Create a new authenticated session in Redis.
- *
- * @param redisUrl - Redis connection URL
- * @param user - Authenticated user data to store
- * @param ttlSeconds - Session time-to-live in seconds
- * @returns Session token string
- */
 const sessionKey = (token: string) => `termless:session:${token}`
 const userSessionsKey = (userId: string) => `termless:user:${userId}:sessions`
 
