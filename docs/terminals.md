@@ -1,0 +1,35 @@
+# Terminals
+
+## Lifetime
+
+A terminal is a tmux session in the user's container: closing the browser or losing the network does
+not stop what runs in it. While somebody is connected it is in use. After `TERMINAL_IDLE_HOURS`
+(24) without a connection it is closed; connecting again starts the count anew. A restart of the
+server or of Docker ends all terminals. Logins slide the same way (`SESSION_TTL_HOURS`, 24).
+
+## Copy and paste
+
+| Action | How |
+| --- | --- |
+| Copy | selecting text copies it; also Cmd+C (macOS) or Ctrl+Shift+C |
+| Paste | Cmd+V or Ctrl+V, bracketed paste when the program asks for it |
+| Programs ("c to copy" in Claude Code, tmux) | OSC 52 fills the clipboard; reading it is refused |
+
+Text that tmux wrapped over several lines may be copied with line breaks.
+
+## Claude Code and opencode
+
+The image carries the releases current when it was built. A container takes over a newer image at
+the next session start that finds no terminal running; `$HOME` survives.
+
+Users can update and extend on their own, everything stays in `$HOME`:
+
+```bash
+npm install -g @anthropic-ai/claude-code@latest   # into ~/.local, which comes first in PATH
+claude plugin marketplace add <owner>/<repository>
+claude plugin install <plugin>@<marketplace>
+```
+
+Downloads pass the egress proxy: GitHub, GitLab, npm, PyPI and the vendors' own domains are in
+`infra/egress/allowlist.txt`. A plugin that needs another domain needs it added there. SSH does not
+work; `git@github.com:` addresses are rewritten to HTTPS.
