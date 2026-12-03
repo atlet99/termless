@@ -93,7 +93,7 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   // "+" asks what to run instead of assuming a tool
   await page.getByRole('button', { name: 'New session' }).first().click()
   await expect(page.getByRole('radio', { name: 'Bash' })).toBeChecked()
-  await page.getByRole('textbox').last().fill('second shell')
+  await page.getByRole('dialog').getByRole('textbox').fill('second shell')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   const second = page.getByRole('tab', { name: /second shell/ })
   await expect(second).toBeVisible()

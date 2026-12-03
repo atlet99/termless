@@ -34,22 +34,23 @@ set -eu
 tool=$1 package=$2 version=$3
 base="$HOME/.termless/tools/$tool"
 link="$HOME/.local/bin/$tool"
+# No "exit": leaving a login shell runs ~/.bash_logout, whose status would become ours
 if [ "$version" = image ]; then
   case $(readlink "$link" 2>/dev/null) in "$base"/*) rm -f "$link" ;; esac
   rm -rf "$base"
-  exit 0
+else
+  target="$base/$version"
+  if [ ! -x "$target/bin/$tool" ]; then
+    rm -rf "$target" "$target.partial"
+    npm install --global --prefix "$target.partial" --no-fund --no-audit "$package@$version"
+    "$target.partial/bin/$tool" --version >/dev/null
+    mv "$target.partial" "$target"
+  fi
+  mkdir -p "$HOME/.local/bin"
+  ln -sfn "$target/bin/$tool" "$link.new"
+  mv -T "$link.new" "$link"
+  find "$base" -mindepth 1 -maxdepth 1 ! -name "$version" -exec rm -rf {} +
 fi
-target="$base/$version"
-if [ ! -x "$target/bin/$tool" ]; then
-  rm -rf "$target" "$target.partial"
-  npm install --global --prefix "$target.partial" --no-fund --no-audit "$package@$version"
-  "$target.partial/bin/$tool" --version >/dev/null
-  mv "$target.partial" "$target"
-fi
-mkdir -p "$HOME/.local/bin"
-ln -sfn "$target/bin/$tool" "$link.new"
-mv -T "$link.new" "$link"
-find "$base" -mindepth 1 -maxdepth 1 ! -name "$version" -exec rm -rf {} +
 `
 
 const inShell = (userId: string, script: string, ...parameters: string[]) =>
