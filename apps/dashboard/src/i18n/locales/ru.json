@@ -23,12 +23,12 @@
     "viewAuditLog": "Журнал аудита"
   },
   "session": {
-    "newOpencode": "+ Opencode",
-    "newClaude": "+ Claude",
-    "newBash": "+ Bash",
-    "connected": "Подключено к терминалу Termless",
-    "name": "Название сессии",
-    "notes": "Заметки (до 200 символов)"
+    "new": "Новый терминал",
+    "tool": "Что запустить",
+    "name": "Название (необязательно)",
+    "create": "Создать",
+    "rename": "Переименовать",
+    "renamePrompt": "Название терминала"
   },
   "sidebar": {
     "navigation": "Навигация",

@@ -114,7 +114,7 @@ describe('Sidebar', () => {
       />,
     )
     await user.click(screen.getByText('sidebar.newSession'))
-    expect(onNewSession).toHaveBeenCalledWith('OPENCODE')
+    expect(onNewSession).toHaveBeenCalledWith('ASK')
   })
 
   it('renders collapsed sidebar with icons only', () => {

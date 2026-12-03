@@ -27,6 +27,7 @@ interface TerminalTabBarProps {
   onSelect: (id: string) => void
   onClose: (id: string) => void
   onAdd: () => void
+  onRename?: (id: string) => void
   onBack?: () => void
   actions?: ReactNode
 }
@@ -50,6 +51,7 @@ export function TerminalTabBar({
   onSelect,
   onClose,
   onAdd,
+  onRename,
   onBack,
   actions,
 }: TerminalTabBarProps) {
@@ -80,7 +82,15 @@ export function TerminalTabBar({
           onClick={() => {
             onSelect(tab.id)
           }}
+          onDoubleClick={() => {
+            onRename?.(tab.id)
+          }}
+          title={tab.name}
           onKeyDown={(e) => {
+            if (e.key === 'F2') {
+              e.preventDefault()
+              onRename?.(tab.id)
+            }
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault()
               onSelect(tab.id)

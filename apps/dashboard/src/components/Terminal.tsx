@@ -17,6 +17,7 @@ import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { Terminal } from '@xterm/xterm'
 import { useEffect, useRef, useState } from 'react'
+import { copySelection, enableClipboard } from '../lib/terminal-clipboard'
 import { applyTerminalFont } from '../lib/terminal-font'
 import { openTerminalSocket } from '../lib/terminal-socket'
 import { TERMINAL_THEMES } from '../lib/terminal-themes'
@@ -69,6 +70,7 @@ export function TerminalView({
     term.loadAddon(fitAddon)
     term.loadAddon(webLinksAddon)
     term.loadAddon(searchAddon)
+    enableClipboard(term)
     searchAddonRef.current = searchAddon
 
     term.open(containerRef.current)
@@ -130,6 +132,7 @@ export function TerminalView({
       // Returning false without preventDefault leaves paste to the browser; xterm then applies
       // bracketed paste only when the application asked for it
       if (modifier && e.key.toLowerCase() === 'v') return false
+      if (copySelection(term, e)) return false
       // Plain Ctrl+F belongs to the shell
       if (modifier && (e.metaKey || e.shiftKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault()

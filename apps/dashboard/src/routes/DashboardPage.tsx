@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import { NewSessionDialog } from '../components/NewSessionDialog'
 import { sessionLabel } from '../lib/session-label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -130,8 +131,8 @@ export function DashboardPage() {
   })
 
   const createSession = useMutation({
-    mutationFn: ({ tool, templateId }: { tool: string; templateId?: string }) =>
-      api.post<{ id: string }>('/api/v1/sessions', { tool, templateId }),
+    mutationFn: (body: { tool: string; templateId?: string; name?: string }) =>
+      api.post<{ id: string }>('/api/v1/sessions', body),
     onSuccess: async (created) => {
       await queryClient.invalidateQueries({ queryKey: ['sessions'] })
       setActiveSessionId(created.id)
@@ -155,12 +156,46 @@ export function DashboardPage() {
 
   const layoutMode = preferences?.layoutMode ?? 'popup'
 
+  const [asking, setAsking] = useState(false)
+
+  const renameSession = useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      api.patch(`/api/v1/sessions/${id}`, { name }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
+    onError: (err: Error) => {
+      toast.error(err.message)
+    },
+  })
+
+  const askName = (id: string) => {
+    const current = sessions?.find((s) => s.id === id)
+    const name = window.prompt(t('session.renamePrompt'), current ? sessionLabel(current) : '')
+    if (name?.trim()) renameSession.mutate({ id, name: name.trim().slice(0, 100) })
+  }
+
+  const newSessionDialog = asking && (
+    <NewSessionDialog
+      onClose={() => {
+        setAsking(false)
+      }}
+      onCreate={(tool, name) => {
+        createSession.mutate({ tool, ...(name !== undefined && { name }) })
+        setActiveNav('terminal')
+      }}
+    />
+  )
+
   const setFontSize = useMutation({
     mutationFn: (terminalSize: number) => api.updatePreferences({ terminalSize }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['preferences'] }),
   })
 
   const handleNewSession = (tool: string, templateId?: string) => {
+    // 'ASK': the caller has no particular tool in mind
+    if (tool === 'ASK') {
+      setAsking(true)
+      return
+    }
     createSession.mutate({ tool, ...(templateId !== undefined && { templateId }) })
     setActiveNav('terminal')
   }
@@ -201,9 +236,11 @@ export function DashboardPage() {
             deleteSession.mutate(id)
           }}
           onAdd={() => {
-            handleNewSession('OPENCODE')
+            handleNewSession('ASK')
           }}
+          onRename={askName}
         />
+        {newSessionDialog}
         <div className="flex-1 min-h-0">
           <TerminalView
             record={recordingId === activeSessionId}
@@ -330,6 +367,7 @@ export function DashboardPage() {
           onNewSession={handleNewSession}
           isAdmin={user?.role === 'ADMIN'}
         />
+        {newSessionDialog}
 
         <main className="flex-1 overflow-y-auto">
           {/* Page content */}
@@ -350,6 +388,7 @@ export function DashboardPage() {
                 onDelete={(id) => {
                   deleteSession.mutate(id)
                 }}
+                onRename={askName}
                 isPending={createSession.isPending}
               />
             )}
@@ -409,6 +448,7 @@ interface SessionsViewProps {
   onCreateSession: (tool: string, templateId?: string) => void
   onConnect: (id: string) => void
   onDelete: (id: string) => void
+  onRename: (id: string) => void
   isPending: boolean
 }
 
@@ -418,6 +458,7 @@ function SessionsView({
   onCreateSession,
   onConnect,
   onDelete,
+  onRename,
   isPending,
 }: SessionsViewProps) {
   const { t } = useTranslation()
@@ -426,7 +467,7 @@ function SessionsView({
     <div>
       {/* New session buttons */}
       <div className="flex gap-3 mb-6">
-        {(['OPENCODE', 'CLAUDE', 'BASH'] as const).map((tool) => (
+        {(['BASH', 'CLAUDE', 'OPENCODE'] as const).map((tool) => (
           <button
             key={tool}
             type="button"
@@ -489,6 +530,15 @@ function SessionsView({
                 }}
               >
                 {t('dashboard.connect')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onRename(session.id)
+                }}
+                className="px-3 py-1 text-sm border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] transition-colors"
+              >
+                {t('session.rename')}
               </button>
               <button
                 type="button"

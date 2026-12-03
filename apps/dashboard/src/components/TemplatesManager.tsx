@@ -30,7 +30,7 @@ interface SessionTemplate {
   updatedAt: string
 }
 
-const TOOLS = ['OPENCODE', 'CLAUDE', 'BASH'] as const
+const TOOLS = ['BASH', 'CLAUDE', 'OPENCODE'] as const
 
 interface TemplateInput {
   name: string
@@ -47,7 +47,7 @@ export function TemplatesManager() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState({
     name: '',
-    tool: 'OPENCODE',
+    tool: 'BASH',
     workingDir: '',
     envVars: '',
     snippetIds: [] as string[],
@@ -97,7 +97,7 @@ export function TemplatesManager() {
   })
 
   const resetForm = () => {
-    setForm({ name: '', tool: 'OPENCODE', workingDir: '', envVars: '', snippetIds: [] })
+    setForm({ name: '', tool: 'BASH', workingDir: '', envVars: '', snippetIds: [] })
     setCreating(false)
     setEditingId(null)
   }

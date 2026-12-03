@@ -175,7 +175,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => {
-              onNewSession('OPENCODE')
+              onNewSession('ASK')
             }}
             title="New session"
             className="w-14 h-14 rounded-2xl flex items-center justify-center cursor-pointer transition-all border-none"
@@ -294,7 +294,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => {
-            onNewSession('OPENCODE')
+            onNewSession('ASK')
           }}
           className="w-full h-12 rounded-[14px] flex items-center justify-center gap-2 text-[13px] font-bold cursor-pointer transition-all border-none"
           style={{

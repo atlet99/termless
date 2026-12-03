@@ -23,12 +23,12 @@
     "viewAuditLog": "View Audit Log"
   },
   "session": {
-    "newOpencode": "+ Opencode",
-    "newClaude": "+ Claude",
-    "newBash": "+ Bash",
-    "connected": "Connected to Termless terminal",
-    "name": "Session name",
-    "notes": "Notes (max 200 chars)"
+    "new": "New session",
+    "tool": "What to run",
+    "name": "Name (optional)",
+    "create": "Create",
+    "rename": "Rename",
+    "renamePrompt": "Name of the terminal"
   },
   "sidebar": {
     "navigation": "Navigation",

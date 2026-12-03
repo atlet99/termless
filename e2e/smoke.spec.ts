@@ -90,6 +90,13 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await page.keyboard.type('ps --version >/dev/null && claude --version && echo e2e-$((6*7))\n')
   await expect.poll(() => output).toContain('e2e-42')
 
+  // "+" asks what to run instead of assuming a tool
+  await page.getByRole('button', { name: 'New session' }).first().click()
+  await expect(page.getByRole('radio', { name: 'Bash' })).toBeChecked()
+  await page.getByRole('textbox').last().fill('second shell')
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(page.getByRole('tab', { name: /second shell/ })).toBeVisible()
+
   await page.getByRole('button', { name: /Back/ }).click()
   for (const section of [
     'Workspaces',
