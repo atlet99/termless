@@ -116,8 +116,12 @@ describe('first login of a privileged account', () => {
     expect(setup.cookies).toHaveLength(0)
 
     const totp = URI.parse(setup.json().uri) as TOTP
-    const done = await login('admin@example.com', totp.generate())
+    const code = totp.generate()
+    const done = await login('admin@example.com', code)
     expect(done.statusCode).toBe(200)
+    // Stored encrypted, and the code just used cannot be replayed
+    expect(users[0]?.totpSecret).not.toContain(totp.secret.base32)
+    expect((await login('admin@example.com', code)).statusCode).toBe(401)
     expect(done.cookies[0]).toMatchObject({ name: 'termless_session', httpOnly: true })
 
     const cookie = `termless_session=${done.cookies[0]?.value}`

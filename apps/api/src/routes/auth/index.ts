@@ -18,10 +18,10 @@ import {
   generateTotpSecret,
   getRedisClient,
   verifyPassword,
-  verifyTotpCode,
 } from '@termless/auth'
 import { authAttemptsTotal, loginSchema, totpSetupSchema } from '@termless/shared'
 import type { AuthenticatedUser } from '@termless/shared'
+import { openTotpSecret, sealTotpSecret, useTotpCode } from '../../lib/totp.js'
 import { triggerWebhook } from '../webhooks/index.js'
 import { eventBus } from '../../lib/event-bus.js'
 import type { User } from '@prisma/client'
@@ -88,10 +88,10 @@ async function confirmTotp(
   const stored = await redis.get(totpPendingKey(userId))
   if (!stored) return false
   const { secret } = JSON.parse(stored) as { secret: string }
-  if (!verifyTotpCode(secret, code)) return false
+  if (!(await useTotpCode(redisUrl, userId, secret, code))) return false
   await fastify.prisma.user.update({
     where: { id: userId },
-    data: { totpSecret: secret, totpVerified: true },
+    data: { totpSecret: sealTotpSecret(secret), totpVerified: true },
   })
   await redis.del(totpPendingKey(userId))
   return true
@@ -161,7 +161,8 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
 
       if (user.totpSecret && user.totpVerified) {
         if (!body.totpCode) return fail(401, { error: 'TOTP code required', code: 'TOTP_REQUIRED' })
-        if (!verifyTotpCode(user.totpSecret, body.totpCode)) {
+        const secret = openTotpSecret(user.totpSecret)
+        if (!(await useTotpCode(redisUrl, user.id, secret, body.totpCode))) {
           return fail(401, { error: 'Invalid TOTP code', code: 'TOTP_REQUIRED' })
         }
       } else if (user.role === 'ADMIN' || user.role === 'OPERATOR') {

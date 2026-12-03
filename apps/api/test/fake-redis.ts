@@ -23,8 +23,10 @@ export function createClient() {
     connect: async () => {},
     ping: async () => 'PONG',
     get: async (key: string) => values.get(key) ?? null,
-    set: async (key: string, value: string) => {
+    set: async (key: string, value: string, options?: { condition?: string }) => {
+      if (options?.condition === 'NX' && values.has(key)) return null
       values.set(key, value)
+      return 'OK'
     },
     del: async (key: string) => {
       values.delete(key)
