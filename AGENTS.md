@@ -85,6 +85,12 @@ All `@typescript-eslint/*` packages are forced to v8 for ESLint 10 compatibility
 - `make verify-isolation` checks a running stack. Details and host hardening: `docs/isolation.md`.
 - Library behaviour the code depends on is recorded in `docs/library-notes.md`.
 
+## Deployment
+
+`make deploy-check` / `make deploy` run the Ansible role in `runners/` against the server from
+`.env` (`REMOTE_*`). Images come from the `Images` workflow. Never commit server addresses or
+credentials. See `docs/deployment.md`.
+
 ## External Dependencies
 
 - **Docker** — `apps/runner` starts one terminal container per user from

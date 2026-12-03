@@ -40,19 +40,4 @@ own isolation rules.
 
 ## Deploying
 
-```bash
-git archive HEAD | sh hack/remote.sh run 'mkdir -p ~/termless && tar -x -C ~/termless'
-```
-
-On the server, in `~/termless`:
-
-```bash
-sudo make env      # random secrets; then add SITE_ADDRESS=<domain> and API_PUBLIC_URL=https://<domain>
-sudo docker compose -f docker-compose.yml -f docker-compose.public.yml up -d --build
-```
-
-The first administrator is `INITIAL_ADMIN_EMAIL` with `INITIAL_ADMIN_PASSWORD` from the server's
-`.env`. There is no self-registration.
-
-Small hosts (under 4 GB of memory) need swap for the image builds, `WORKSPACE_MEMORY` below the
-physical memory, and are faster when services are built one at a time.
+Use the Ansible role: [deployment.md](deployment.md).
