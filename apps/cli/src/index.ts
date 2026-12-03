@@ -93,12 +93,13 @@ async function promptSecret(message: string): Promise<string> {
       done()
     },
   })
-  process.stdout.write(message)
+  // Raw mode first: anything typed after the prompt appears must not be echoed by the tty
   const reader = createInterface({
     input: process.stdin,
     output: muted,
     terminal: process.stdin.isTTY,
   })
+  process.stdout.write(message)
   const result = await reader.question('')
   reader.close()
   process.stdout.write('\n')
