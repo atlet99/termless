@@ -96,7 +96,7 @@ describe('TerminalTabBar', () => {
         onAdd={vi.fn()}
       />,
     )
-    const closeButtons = screen.getAllByLabelText('Close tab')
+    const closeButtons = screen.getAllByLabelText('Close session-1')
     await user.click(closeButtons[0]!)
     expect(onClose).toHaveBeenCalledWith('1')
   })

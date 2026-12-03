@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import { isTerminalKey, useLeaveGuard } from '../lib/terminal-keys'
 import { NewSessionDialog } from '../components/NewSessionDialog'
 import { sessionLabel } from '../lib/session-label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -95,7 +96,9 @@ export function DashboardPage() {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      // Inside a terminal every key belongs to the program; Shift makes the palette's own combination
+      if (isTerminalKey(e) && !(e.shiftKey && e.key.toLowerCase() === 'k')) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setShowPalette((v) => !v)
       }
@@ -157,6 +160,24 @@ export function DashboardPage() {
   const layoutMode = preferences?.layoutMode ?? 'popup'
 
   const [asking, setAsking] = useState(false)
+  // Ctrl+W and friends belong to the browser: leaving an open terminal asks first
+  useLeaveGuard(activeSessionId !== null)
+
+  // Closed elsewhere (another tab, idle expiry): do not keep showing a terminal that is gone
+  const [missing, setMissing] = useState<string | null>(null)
+  useEffect(() => {
+    if (!activeSessionId || !sessions) return
+    if (sessions.some((s) => s.id === activeSessionId)) {
+      setMissing(null)
+    } else if (missing === activeSessionId) {
+      setActiveSessionId(null)
+      setActiveNav('sessions')
+    } else {
+      // a just created session is not in the list yet: look once more
+      setMissing(activeSessionId)
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+    }
+  }, [sessions, activeSessionId, missing, queryClient])
 
   const renameSession = useMutation({
     mutationFn: ({ id, name }: { id: string; name: string }) =>
@@ -171,6 +192,21 @@ export function DashboardPage() {
     const current = sessions?.find((s) => s.id === id)
     const name = window.prompt(t('session.renamePrompt'), current ? sessionLabel(current) : '')
     if (name?.trim()) renameSession.mutate({ id, name: name.trim().slice(0, 100) })
+  }
+
+  /** Ends a terminal and moves to its neighbour; after the last one the session list is shown. */
+  const closeTerminal = (id: string) => {
+    const open = sessions ?? []
+    const closing = open.find((s) => s.id === id)
+    if (!closing) return
+    if (!window.confirm(t('session.confirmClose', { name: sessionLabel(closing) }))) return
+    deleteSession.mutate(id)
+    if (id !== activeSessionId) return
+    const index = open.indexOf(closing)
+    const next = open[index + 1] ?? open[index - 1]
+    setRecordingId(null)
+    setActiveSessionId(next?.id ?? null)
+    if (!next) setActiveNav('sessions')
   }
 
   const newSessionDialog = asking && (
@@ -232,9 +268,7 @@ export function DashboardPage() {
             setRecordingId(null)
             setActiveSessionId(id)
           }}
-          onClose={(id) => {
-            deleteSession.mutate(id)
-          }}
+          onClose={closeTerminal}
           onAdd={() => {
             handleNewSession('ASK')
           }}

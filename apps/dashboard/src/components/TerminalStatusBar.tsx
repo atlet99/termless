@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import { toggleFullKeyboard } from '../lib/terminal-keys'
 import { ToolBadge } from './ToolBadge'
 
 interface TerminalStatusBarProps {
@@ -112,6 +113,18 @@ export function TerminalStatusBar({
               {text}
             </button>
           ))}
+        <button
+          type="button"
+          onClick={() => {
+            toggleFullKeyboard().catch(() => {
+              // the browser refused full screen: nothing changes
+            })
+          }}
+          title="Full screen with all keyboard shortcuts (hold Esc to leave)"
+          className="px-2 py-0.5 text-[11px] border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] transition-colors"
+        >
+          ⛶ Keys
+        </button>
         {onKill && (
           <button
             type="button"

@@ -12,6 +12,8 @@
  * limitations under the License.
  */
 
+import { useState } from 'react'
+import { ToolVersions } from './ToolVersions'
 import { toast } from 'sonner'
 import { ChangePasswordForm } from './ChangePasswordForm'
 import { TwoFactorSettings } from './TwoFactorSettings'
@@ -40,6 +42,8 @@ const inputStyle = {
 export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  // Reading versions starts the user's container: only when asked for
+  const [showTools, setShowTools] = useState(false)
 
   const updatePreferences = useMutation({
     mutationFn: (prefs: Record<string, string | number>) => api.updatePreferences(prefs),
@@ -153,6 +157,17 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
               ))}
             </select>
           </div>
+
+          <details
+            onToggle={(event) => {
+              if (event.currentTarget.open) setShowTools(true)
+            }}
+          >
+            <summary className="cursor-pointer text-sm text-[var(--color-text)]">
+              {t('tools.title')}
+            </summary>
+            <div className="pt-3">{showTools && <ToolVersions />}</div>
+          </details>
 
           <details>
             <summary className="cursor-pointer text-sm text-[var(--color-text)]">

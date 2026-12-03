@@ -95,7 +95,27 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await expect(page.getByRole('radio', { name: 'Bash' })).toBeChecked()
   await page.getByRole('textbox').last().fill('second shell')
   await page.getByRole('button', { name: 'Create', exact: true }).click()
-  await expect(page.getByRole('tab', { name: /second shell/ })).toBeVisible()
+  const second = page.getByRole('tab', { name: /second shell/ })
+  await expect(second).toBeVisible()
+
+  // Ctrl+K belongs to the shell here, not to the command palette
+  output = ''
+  await page.locator('.xterm').click()
+  await page.keyboard.type('echo keys-$((6*7))')
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('echo prefix-$((1+1))')
+  await page.keyboard.press('Control+b')
+  await page.keyboard.press('Control+e')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => output).toContain('prefix-2')
+  await expect(page.getByPlaceholder(/command/i)).toHaveCount(0)
+
+  // Closing the active tab asks, ends that terminal and shows its neighbour
+  page.once('dialog', (dialog) => void dialog.accept())
+  await page.getByRole('button', { name: 'Close second shell' }).click()
+  await expect(second).toHaveCount(0)
+  await expect(page.locator('.xterm')).toBeVisible()
 
   await page.getByRole('button', { name: /Back/ }).click()
   for (const section of [

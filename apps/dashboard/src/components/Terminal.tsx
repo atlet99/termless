@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import { handleTerminalKey } from '../lib/terminal-keys'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
@@ -60,6 +61,8 @@ export function TerminalView({
       cursorStyle: cursorStyle as 'block' | 'underline' | 'bar',
       fontSize,
       fontFamily: 'monospace',
+      // Option+B, Option+F, Option+Enter: Alt shortcuts of shells and AI tools on macOS
+      macOptionIsMeta: true,
       theme: termTheme,
     })
 
@@ -132,7 +135,7 @@ export function TerminalView({
       // Returning false without preventDefault leaves paste to the browser; xterm then applies
       // bracketed paste only when the application asked for it
       if (modifier && e.key.toLowerCase() === 'v') return false
-      if (copySelection(term, e)) return false
+      if (copySelection(term, e) || handleTerminalKey(term, e)) return false
       // Plain Ctrl+F belongs to the shell
       if (modifier && (e.metaKey || e.shiftKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault()

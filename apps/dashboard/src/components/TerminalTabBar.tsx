@@ -128,9 +128,9 @@ export function TerminalTabBar({
               e.stopPropagation()
               onClose(tab.id)
             }}
-            className="w-4 h-4 flex items-center justify-center rounded-full opacity-0 transition-opacity hover:bg-[var(--color-surface-3)]"
+            className="w-5 h-5 flex items-center justify-center rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 hover:bg-[var(--color-surface-3)]"
             style={{ color: 'var(--color-text-muted)' }}
-            aria-label="Close tab"
+            aria-label={`Close ${tab.name}`}
           >
             <svg
               width="10"

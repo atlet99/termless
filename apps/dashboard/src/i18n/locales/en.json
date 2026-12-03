@@ -28,7 +28,13 @@
     "name": "Name (optional)",
     "create": "Create",
     "rename": "Rename",
-    "renamePrompt": "Name of the terminal"
+    "renamePrompt": "Name of the terminal",
+    "newOpencode": "+ Opencode",
+    "newClaude": "+ Claude",
+    "newBash": "+ Bash",
+    "connected": "Connected to Termless terminal",
+    "notes": "Notes (max 200 chars)",
+    "confirmClose": "Close \"{{name}}\"? What runs in it stops."
   },
   "sidebar": {
     "navigation": "Navigation",
@@ -189,5 +195,14 @@
     "key": "Or type the key:",
     "codes": "Backup codes",
     "saveCodes": "Save these backup codes now: each works once, and they are not shown again."
+  },
+  "tools": {
+    "title": "Tool versions",
+    "installed": "(running: {{version}})",
+    "image": "As in the image",
+    "latest": "Latest release",
+    "apply": "Apply",
+    "installing": "Installing…",
+    "hint": "New terminals use the chosen version; running ones keep theirs."
   }
 }
