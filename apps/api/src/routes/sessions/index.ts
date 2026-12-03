@@ -90,28 +90,30 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
       }
       const tool = template?.tool ?? body.tool
 
-      const maxSessions = Number(process.env.MAX_SESSIONS_PER_USER) || 5
-      const currentCount = await prisma.session.count({ where: { userId: user.id } })
-      if (currentCount >= maxSessions) {
-        return reply.code(429).send({ error: 'Session limit reached' })
-      }
-
       const workspace = body.workspaceId
         ? await prisma.workspace.findFirst({ where: { id: body.workspaceId, userId: user.id } })
         : null
 
-      const session = await prisma.session.create({
-        data: {
-          userId: user.id,
-          name: body.name ?? template?.name ?? null,
-          notes: body.notes ?? null,
-          tool,
-          tmuxSession: `termless-${crypto.randomUUID()}`,
-          workspace: workspace?.name ?? (template?.workingDir || null),
-          envVars: template?.envVars ?? null,
-          lastSeenAt: new Date(),
-        },
+      const maxSessions = Number(process.env.MAX_SESSIONS_PER_USER) || 5
+      // Parallel requests would all pass a plain count: serialize them per user
+      const session = await prisma.$transaction(async (transaction) => {
+        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`
+        const count = await transaction.session.count({ where: { userId: user.id } })
+        if (count >= maxSessions) return null
+        return transaction.session.create({
+          data: {
+            userId: user.id,
+            name: body.name ?? template?.name ?? null,
+            notes: body.notes ?? null,
+            tool,
+            tmuxSession: `termless-${crypto.randomUUID()}`,
+            workspace: workspace?.name ?? (template?.workingDir || null),
+            envVars: template?.envVars ?? null,
+            lastSeenAt: new Date(),
+          },
+        })
       })
+      if (!session) return reply.code(429).send({ error: 'Session limit reached' })
 
       try {
         await ensureTerminal(fastify, session)
