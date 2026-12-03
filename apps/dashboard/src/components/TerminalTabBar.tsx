@@ -12,13 +12,17 @@
  * limitations under the License.
  */
 
+import { moveTab, TAB_COLORS, type TabColor } from '../lib/tab-order'
+import { useCallback, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ReactNode } from 'react'
+import { TabMenu, type TabMenuItem } from './TabMenu'
+import { TabNameInput } from './TabNameInput'
 
 interface TerminalTab {
   id: string
   name: string
   tool: string
+  color?: TabColor | null
 }
 
 interface TerminalTabBarProps {
@@ -26,8 +30,13 @@ interface TerminalTabBarProps {
   activeId: string | null
   onSelect: (id: string) => void
   onClose: (id: string) => void
+  onCloseMany?: (ids: string[]) => void
   onAdd: () => void
-  onRename?: (id: string) => void
+  /** An empty name returns the tab to its automatic label. */
+  onRename?: (id: string, name: string) => void
+  onColor?: (id: string, color: TabColor | null) => void
+  onDuplicate?: (id: string) => void
+  onReorder?: (ids: string[]) => void
   onBack?: () => void
   actions?: ReactNode
 }
@@ -50,14 +59,77 @@ export function TerminalTabBar({
   activeId,
   onSelect,
   onClose,
+  onCloseMany,
   onAdd,
   onRename,
+  onColor,
+  onDuplicate,
+  onReorder,
   onBack,
   actions,
 }: TerminalTabBarProps) {
   const { t } = useTranslation()
+  const [editing, setEditing] = useState<string | null>(null)
+  const [dragged, setDragged] = useState<string | null>(null)
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
+  const closeMenu = useCallback(() => {
+    setMenu(null)
+  }, [])
+  const ids = tabs.map((tab) => tab.id)
+
+  const move = (id: string, index: number) => {
+    const next = moveTab(ids, id, index)
+    if (next !== ids) onReorder?.(next)
+  }
+
+  const menuItems = (id: string): TabMenuItem[] => {
+    const index = ids.indexOf(id)
+    const others = ids.filter((other) => other !== id)
+    const right = ids.slice(index + 1)
+    return [
+      {
+        label: t('tabs.rename'),
+        run: () => {
+          setEditing(id)
+        },
+      },
+      { label: t('tabs.duplicate'), run: () => onDuplicate?.(id) },
+      {
+        label: t('tabs.moveLeft'),
+        run: () => {
+          move(id, index - 1)
+        },
+        disabled: index === 0,
+      },
+      {
+        label: t('tabs.moveRight'),
+        run: () => {
+          move(id, index + 1)
+        },
+        disabled: index === ids.length - 1,
+      },
+      {
+        label: t('tabs.close'),
+        run: () => {
+          onClose(id)
+        },
+      },
+      {
+        label: t('tabs.closeOthers'),
+        run: () => onCloseMany?.(others),
+        disabled: others.length === 0,
+      },
+      {
+        label: t('tabs.closeRight'),
+        run: () => onCloseMany?.(right),
+        disabled: right.length === 0,
+      },
+    ]
+  }
+  const menuTab = tabs.find((tab) => tab.id === menu?.id)
+
   return (
-    <div className="h-12 flex-shrink-0 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex items-stretch overflow-hidden">
+    <div className="h-12 flex-shrink-0 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex items-stretch overflow-x-auto">
       {onBack && (
         <button
           type="button"
@@ -79,17 +151,37 @@ export function TerminalTabBar({
             color: activeId === tab.id ? 'var(--color-text)' : 'var(--color-text-dim)',
             background: activeId === tab.id ? 'var(--color-surface-2)' : 'transparent',
           }}
+          // A click on the tab already shown renames it, so a double click renames any tab
           onClick={() => {
-            onSelect(tab.id)
+            if (activeId === tab.id) setEditing(tab.id)
+            else onSelect(tab.id)
           }}
-          onDoubleClick={() => {
-            onRename?.(tab.id)
+          onContextMenu={(e) => {
+            e.preventDefault()
+            const box = e.currentTarget.getBoundingClientRect()
+            // The keyboard menu key reports no pointer position
+            setMenu({ id: tab.id, x: e.clientX || box.left, y: e.clientY || box.bottom })
           }}
-          title={tab.name}
+          draggable={editing !== tab.id}
+          onDragStart={(e) => {
+            e.dataTransfer.setData('text/plain', tab.name)
+            setDragged(tab.id)
+          }}
+          onDragOver={(e) => {
+            if (dragged) e.preventDefault()
+          }}
+          onDrop={(e) => {
+            e.preventDefault()
+            if (dragged) move(dragged, ids.indexOf(tab.id))
+          }}
+          onDragEnd={() => {
+            setDragged(null)
+          }}
+          title={`${tab.name}\n${t('tabs.hint')}`}
           onKeyDown={(e) => {
             if (e.key === 'F2') {
               e.preventDefault()
-              onRename?.(tab.id)
+              setEditing(tab.id)
             }
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault()
@@ -108,8 +200,14 @@ export function TerminalTabBar({
           }}
         >
           {/* Active indicator */}
-          {activeId === tab.id && (
-            <span className="absolute bottom-0 left-0 right-0 h-[3px] bg-[var(--color-accent)] rounded-t" />
+          {(activeId === tab.id || tab.color) && (
+            <span
+              className="absolute bottom-0 left-0 right-0 rounded-t"
+              style={{
+                height: activeId === tab.id ? 3 : 2,
+                background: tab.color ? TAB_COLORS[tab.color] : 'var(--color-accent)',
+              }}
+            />
           )}
 
           {/* Tool dot */}
@@ -119,7 +217,18 @@ export function TerminalTabBar({
           />
 
           {/* Tab name */}
-          <span className="text-xs font-mono whitespace-nowrap">{tab.name}</span>
+          {editing === tab.id ? (
+            <TabNameInput
+              initial={tab.name}
+              label={t('session.renamePrompt')}
+              onDone={(name) => {
+                setEditing(null)
+                if (name !== undefined) onRename?.(tab.id, name)
+              }}
+            />
+          ) : (
+            <span className="text-xs font-mono whitespace-nowrap">{tab.name}</span>
+          )}
 
           {/* Close button */}
           <button
@@ -177,6 +286,17 @@ export function TerminalTabBar({
 
       {/* Right actions */}
       <div className="flex items-center gap-1 px-2">{actions}</div>
+
+      {menu && menuTab && (
+        <TabMenu
+          x={menu.x}
+          y={menu.y}
+          items={menuItems(menu.id)}
+          color={menuTab.color ?? null}
+          onColor={(color) => onColor?.(menu.id, color)}
+          onClose={closeMenu}
+        />
+      )}
     </div>
   )
 }

@@ -101,6 +101,53 @@ describe('TerminalTabBar', () => {
     expect(onClose).toHaveBeenCalledWith('1')
   })
 
+  it('renames the shown tab on click and keeps spaces', async () => {
+    const onRename = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <TerminalTabBar
+        tabs={mockTabs}
+        activeId="1"
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onAdd={vi.fn()}
+        onRename={onRename}
+      />,
+    )
+    await user.click(screen.getByText('session-1'))
+    await user.keyboard('my project{Enter}')
+    expect(onRename).toHaveBeenCalledWith('1', 'my project')
+    await user.click(screen.getByText('session-1'))
+    await user.keyboard('dropped{Escape}')
+    expect(onRename).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers colour, order and closing in the context menu', async () => {
+    const handlers = { onColor: vi.fn(), onReorder: vi.fn(), onCloseMany: vi.fn() }
+    const user = userEvent.setup()
+    render(
+      <TerminalTabBar
+        tabs={mockTabs}
+        activeId="1"
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onAdd={vi.fn()}
+        {...handlers}
+      />,
+    )
+    const open = () => user.pointer({ keys: '[MouseRight]', target: screen.getByText('session-2') })
+    await open()
+    await user.click(screen.getAllByRole('menuitemradio')[1]!)
+    await open()
+    await user.click(screen.getAllByRole('menuitem')[2]!)
+    await open()
+    await user.click(screen.getAllByRole('menuitem')[5]!)
+    expect(handlers.onColor).toHaveBeenCalledWith('2', 'red')
+    expect(handlers.onReorder).toHaveBeenCalledWith(['2', '1', '3'])
+    expect(handlers.onCloseMany).toHaveBeenCalledWith(['1', '3'])
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
   it('renders the given actions and goes back without closing a session', async () => {
     const onBack = vi.fn()
     const onClose = vi.fn()

@@ -204,5 +204,25 @@
     "apply": "Apply",
     "installing": "Installing…",
     "hint": "New terminals use the chosen version; running ones keep theirs."
+  },
+  "tabs": {
+    "rename": "Rename",
+    "duplicate": "Duplicate",
+    "moveLeft": "Move left",
+    "moveRight": "Move right",
+    "close": "Close",
+    "closeOthers": "Close other tabs",
+    "closeRight": "Close tabs to the right",
+    "confirmCloseMany": "Close {{total}} terminals? Everything running in them will stop.",
+    "hint": "Click again to rename, right click for more",
+    "colors": {
+      "none": "No colour",
+      "red": "Red",
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "green": "Green",
+      "blue": "Blue",
+      "purple": "Purple"
+    }
   }
 }

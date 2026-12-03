@@ -22,6 +22,17 @@ export const toolVersionSchema = z.object({
   version: z.string().regex(/^(image|latest|(?:\d{1,5}\.){2}\d{1,5})$/, 'Unknown version'),
 })
 
+export const tabColorSchema = z.enum(['red', 'orange', 'yellow', 'green', 'blue', 'purple'])
+
+/** Every tab of the owner, left to right. */
+export const sessionOrderSchema = z.object({
+  ids: z
+    .array(z.string())
+    .min(1)
+    .max(100)
+    .refine((ids) => new Set(ids).size === ids.length, 'Repeated session'),
+})
+
 export const createSessionSchema = z.object({
   tool: toolSchema,
   name: z.string().max(100).optional(),
@@ -61,8 +72,10 @@ export const execCommandSchema = z.object({
 export const patchSessionSchema = z.object({
   name: z.string().max(100).optional(),
   notes: z.string().max(200).optional(),
+  color: tabColorSchema.nullable().optional(),
 })
 
+export type TabColor = z.infer<typeof tabColorSchema>
 export type CreateSessionInput = z.infer<typeof createSessionSchema>
 export type Session = z.infer<typeof sessionSchema>
 export type Recording = z.infer<typeof recordingSchema>

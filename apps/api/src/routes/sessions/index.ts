@@ -13,7 +13,7 @@
  */
 
 import { createSessionSchema, execCommandSchema, patchSessionSchema } from '@termless/shared'
-import { activeSessionsTotal, isHomeDirectory } from '@termless/shared'
+import { activeSessionsTotal, isHomeDirectory, sessionOrderSchema } from '@termless/shared'
 import crypto from 'node:crypto'
 import type { Session } from '@prisma/client'
 import type { FastifyInstance } from 'fastify'
@@ -52,9 +52,30 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
       if (!userId) return []
       const sessions = await prisma.session.findMany({
         where: { userId },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ position: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
       })
       return sessions
+    },
+  )
+
+  fastify.put(
+    '/api/v1/sessions/order',
+    {
+      schema: { body: sessionOrderSchema, tags: ['sessions'], description: 'Arrange tabs' },
+      preHandler: [requireRole('DEVELOPER')],
+    },
+    async (request, reply) => {
+      const user = request.user
+      if (!user) return reply.code(401).send({ error: 'Unauthorized' })
+      const { ids } = sessionOrderSchema.parse(request.body)
+      const prisma = fastify.prisma
+      // All or nothing; the owner filter makes foreign ids change nothing
+      await prisma.$transaction(
+        ids.map((id, position) =>
+          prisma.session.updateMany({ where: { id, userId: user.id }, data: { position } }),
+        ),
+      )
+      return { ok: true }
     },
   )
 
@@ -222,7 +243,7 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
       schema: {
         body: patchSessionSchema,
         tags: ['sessions'],
-        description: 'Update session name/notes',
+        description: 'Update session name, notes or tab colour',
       },
       preHandler: [requireRole('DEVELOPER')],
     },
@@ -243,6 +264,7 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
       const data: Record<string, unknown> = {}
       if (body.name !== undefined) data.name = body.name
       if (body.notes !== undefined) data.notes = body.notes
+      if (body.color !== undefined) data.color = body.color
 
       const updated = await prisma.session.update({ where: { id }, data })
       return updated

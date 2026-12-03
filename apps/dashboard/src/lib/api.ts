@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import type { TabColor } from './tab-order'
 const API_BASE = ''
 
 export interface User {
@@ -28,6 +29,7 @@ export interface Session {
   name: string | null
   notes: string | null
   tool: string
+  color: TabColor | null
   tmuxSession: string
   lastSeenAt: string | null
   createdAt: string

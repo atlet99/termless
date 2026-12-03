@@ -98,6 +98,20 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   const second = page.getByRole('tab', { name: /second shell/ })
   await expect(second).toBeVisible()
 
+  // A click on the shown tab renames it; colour and order survive a reload of the list
+  await second.click()
+  await page.getByRole('textbox', { name: 'Name of the terminal' }).fill('renamed shell')
+  await page.keyboard.press('Enter')
+  const renamed = page.getByRole('tab', { name: /renamed shell/ })
+  await expect(renamed).toBeVisible()
+  await renamed.click({ button: 'right' })
+  await page.getByRole('menuitemradio', { name: 'Green' }).click()
+  await renamed.click({ button: 'right' })
+  const saved = page.waitForResponse((response) => response.url().endsWith('/sessions/order'))
+  await page.getByRole('menuitem', { name: 'Move left' }).click()
+  expect((await saved).ok()).toBe(true)
+  await expect(page.getByRole('tab').first()).toHaveAccessibleName(/renamed shell/)
+
   // Ctrl+K belongs to the shell here, not to the command palette
   output = ''
   await page.locator('.xterm').click()
@@ -113,8 +127,8 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
 
   // Closing the active tab asks, ends that terminal and shows its neighbour
   page.once('dialog', (dialog) => void dialog.accept())
-  await page.getByRole('button', { name: 'Close second shell' }).click()
-  await expect(second).toHaveCount(0)
+  await page.getByRole('button', { name: 'Close renamed shell' }).click()
+  await expect(renamed).toHaveCount(0)
   await expect(page.locator('.xterm')).toBeVisible()
 
   await page.getByRole('button', { name: /Back/ }).click()

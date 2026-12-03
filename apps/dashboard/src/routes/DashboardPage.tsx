@@ -43,12 +43,14 @@ import { WorkspaceManager } from '../components/WorkspaceManager'
 import { api } from '../lib/api'
 import { useNotifications, type NotificationEvent } from '../lib/notifications'
 import { useAuthStore } from '../stores/auth'
+import type { TabColor } from '../lib/tab-order'
 
 interface Session {
   id: string
   userId: string
   name: string | null
   tool: string
+  color: TabColor | null
   tmuxSession: string
   lastSeenAt: string | null
   createdAt: string
@@ -188,22 +190,59 @@ export function DashboardPage() {
     },
   })
 
+  const colorSession = useMutation({
+    mutationFn: ({ id, color }: { id: string; color: TabColor | null }) =>
+      api.patch(`/api/v1/sessions/${id}`, { color }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
+    onError: (err: Error) => {
+      toast.error(err.message)
+    },
+  })
+
+  const arrangeSessions = useMutation({
+    mutationFn: (ids: string[]) => api.put('/api/v1/sessions/order', { ids }),
+    // The tabs move at once; the server's answer settles the order either way
+    onMutate: (ids) => {
+      queryClient.setQueryData<Session[]>(['sessions'], (list) =>
+        list?.toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)),
+      )
+    },
+    onError: (err: Error) => {
+      toast.error(err.message)
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
+  })
+
+  const duplicateSession = (id: string) => {
+    const source = sessions?.find((s) => s.id === id)
+    if (!source) return
+    // shortcut: tool and name only; a workspace or template is not carried over until the API
+    // accepts a session to copy
+    createSession.mutate({ tool: source.tool, ...(source.name && { name: source.name }) })
+  }
+
   const askName = (id: string) => {
     const current = sessions?.find((s) => s.id === id)
     const name = window.prompt(t('session.renamePrompt'), current ? sessionLabel(current) : '')
     if (name?.trim()) renameSession.mutate({ id, name: name.trim().slice(0, 100) })
   }
 
-  /** Ends a terminal and moves to its neighbour; after the last one the session list is shown. */
-  const closeTerminal = (id: string) => {
+  /** Ends terminals; if the shown one goes, its nearest neighbour or the session list follows. */
+  const closeTerminals = (ids: string[]) => {
     const open = sessions ?? []
-    const closing = open.find((s) => s.id === id)
-    if (!closing) return
-    if (!window.confirm(t('session.confirmClose', { name: sessionLabel(closing) }))) return
-    deleteSession.mutate(id)
-    if (id !== activeSessionId) return
-    const index = open.indexOf(closing)
-    const next = open[index + 1] ?? open[index - 1]
+    const closing = open.filter((s) => ids.includes(s.id))
+    const [first] = closing
+    if (!first) return
+    const question =
+      closing.length === 1
+        ? t('session.confirmClose', { name: sessionLabel(first) })
+        : t('tabs.confirmCloseMany', { total: closing.length })
+    if (!window.confirm(question)) return
+    for (const session of closing) deleteSession.mutate(session.id)
+    if (!activeSessionId || !ids.includes(activeSessionId)) return
+    const index = open.findIndex((s) => s.id === activeSessionId)
+    const stays = (s: Session) => !ids.includes(s.id)
+    const next = open.slice(index).find(stays) ?? open.slice(0, index).findLast(stays)
     setRecordingId(null)
     setActiveSessionId(next?.id ?? null)
     if (!next) setActiveNav('sessions')
@@ -243,6 +282,7 @@ export function DashboardPage() {
       id: s.id,
       name: sessionLabel(s),
       tool: s.tool,
+      color: s.color,
     }))
 
     return (
@@ -268,11 +308,23 @@ export function DashboardPage() {
             setRecordingId(null)
             setActiveSessionId(id)
           }}
-          onClose={closeTerminal}
+          onClose={(id) => {
+            closeTerminals([id])
+          }}
+          onCloseMany={closeTerminals}
           onAdd={() => {
             handleNewSession('ASK')
           }}
-          onRename={askName}
+          onRename={(id, name) => {
+            renameSession.mutate({ id, name })
+          }}
+          onColor={(id, color) => {
+            colorSession.mutate({ id, color })
+          }}
+          onDuplicate={duplicateSession}
+          onReorder={(ids) => {
+            arrangeSessions.mutate(ids)
+          }}
         />
         {newSessionDialog}
         <div className="flex-1 min-h-0">
