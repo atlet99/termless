@@ -73,6 +73,30 @@ async function saveRecording(
   })
 }
 
+const unsaved = new Set<Promise<void>>()
+
+/** Resolves once every recording that was started has been stored. */
+export const recordingsSaved = async () => {
+  await Promise.all(unsaved)
+}
+
+/** Registered at the start of a recording, so that a shutdown cannot overtake the close event. */
+function saveOnClose(
+  fastify: FastifyInstance,
+  socket: WebSocket,
+  recording: Recording,
+  session: Session,
+  ip: string,
+) {
+  const saved = new Promise<void>((resolve) => socket.once('close', () => resolve()))
+    .then(() => saveRecording(fastify, recording, session, ip))
+    .catch((error: unknown) => {
+      fastify.log.error({ error, sessionId: session.id }, 'Failed to save recording')
+    })
+  unsaved.add(saved)
+  void saved.finally(() => unsaved.delete(saved))
+}
+
 async function handleTerminal(
   fastify: FastifyInstance,
   socket: WebSocket,
@@ -123,6 +147,7 @@ async function handleTerminal(
 
   if (query.record === 'true' && isOwner) {
     recording = startRecording(user.id, sessionId, size)
+    saveOnClose(fastify, socket, recording, session, request.ip)
     void fastify.audit(user.id, 'recording.start', { sessionId }, request.ip)
   }
 
@@ -139,11 +164,6 @@ async function handleTerminal(
   socket.on('close', () => {
     terminalDuration.observe({ tool: session.tool }, (Date.now() - connectionStart) / 1000)
     touch()
-    if (recording) {
-      saveRecording(fastify, recording, session, request.ip).catch((error: unknown) => {
-        request.log.error({ error, sessionId }, 'Failed to save recording')
-      })
-    }
   })
 
   pipe.connect(attachTerminal(session), (data) => {

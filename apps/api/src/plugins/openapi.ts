@@ -56,8 +56,7 @@ export const register = fp(async (fastify) => {
           bearerAuth: {
             type: 'http',
             scheme: 'bearer',
-            bearerFormat: 'JWT',
-            description: 'JWT token from /auth/login or OIDC callback',
+            description: 'Opaque session token from /auth/login, or a ttls_ API token',
           },
           cookieAuth: {
             type: 'apiKey',

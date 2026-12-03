@@ -211,10 +211,16 @@ export async function triggerWebhook(
   payload: Record<string, unknown>,
   userId: string,
 ): Promise<void> {
-  const webhooks = await fastify.prisma.webhook.findMany({
-    where: { userId, active: true, events: { has: event } },
-    select: { url: true, secret: true, id: true },
-  })
+  // Callers do not await this either
+  const webhooks = await fastify.prisma.webhook
+    .findMany({
+      where: { userId, active: true, events: { has: event } },
+      select: { url: true, secret: true, id: true },
+    })
+    .catch((error: unknown) => {
+      fastify.log.error({ error, event }, 'Failed to load webhooks')
+      return []
+    })
 
   for (const webhook of webhooks) {
     const body = JSON.stringify({ event, payload, timestamp: Date.now() })

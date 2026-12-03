@@ -57,6 +57,8 @@ export async function buildApp(
   const fastify = Fastify({
     logger,
     trustProxy: process.env.TRUST_PROXY ?? false,
+    // Event streams never go idle: without this, close() waits for them forever
+    forceCloseConnections: true,
   }).withTypeProvider<ZodTypeProvider>()
   fastify.setValidatorCompiler(validatorCompiler)
   fastify.setSerializerCompiler(serializerCompiler)
@@ -74,7 +76,8 @@ export async function buildApp(
     ban: 3,
   })
 
-  await fastify.register(websocket)
+  // ws accepts 100 MiB messages by default; terminal input and pastes are far smaller
+  await fastify.register(websocket, { options: { maxPayload: 1024 * 1024 } })
 
   fastify.setErrorHandler((error, _request, reply) => {
     if (error instanceof ZodError) {

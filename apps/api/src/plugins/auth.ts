@@ -69,10 +69,11 @@ export const register = fp(async (fastify) => {
           request.user = user
 
           // Update last used asynchronously
-          void fastify.prisma.apiToken.update({
-            where: { tokenHash },
-            data: { lastUsed: new Date() },
-          })
+          fastify.prisma.apiToken
+            .update({ where: { tokenHash }, data: { lastUsed: new Date() } })
+            .catch((error: unknown) => {
+              request.log.warn({ error }, 'Failed to record API token use')
+            })
           return
         }
       }

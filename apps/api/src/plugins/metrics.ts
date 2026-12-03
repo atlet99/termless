@@ -18,7 +18,8 @@ import { isNonPublicIP } from '../lib/net.js'
 
 export const register = fp(async (fastify) => {
   fastify.addHook('onResponse', (request, reply, done) => {
-    const route = request.routeOptions.url ?? request.url.split('?')[0] ?? 'unknown'
+    // Unmatched paths share one label: anyone could otherwise create unlimited series
+    const route = request.routeOptions.url ?? 'unmatched'
     httpRequestsTotal.inc({
       method: request.method,
       route,

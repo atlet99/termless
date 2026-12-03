@@ -33,7 +33,10 @@ export const register = fp(async (fastify) => {
             : (metadata as Prisma.InputJsonValue),
         ip: ip ?? null,
       }
-      await fastify.prisma.auditLog.create({ data })
+      // Callers do not await: a failed insert is logged instead of crashing the process
+      await fastify.prisma.auditLog.create({ data }).catch((error: unknown) => {
+        fastify.log.error({ error, action, userId }, 'Failed to write the audit log')
+      })
     },
   )
 })

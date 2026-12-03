@@ -85,7 +85,7 @@ export async function buildServer(token: string, logger: FastifyServerOptions['l
     return reply.send(error)
   })
 
-  await app.register(websocket)
+  await app.register(websocket, { options: { maxPayload: 1024 * 1024 } })
 
   app.get('/health', async () => ({ status: 'ok' }))
 

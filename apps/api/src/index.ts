@@ -12,11 +12,12 @@
  * limitations under the License.
  */
 
-import './instrumentation.js'
+import { shutdownTracing } from './instrumentation.js'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
 import { trace } from '@opentelemetry/api'
 import { buildApp } from './app.js'
+import { recordingsSaved } from './ws/terminal.js'
 
 const PORT = Number(process.env.PORT) || 3000
 const HOST = process.env.HOST ?? '0.0.0.0'
@@ -51,9 +52,26 @@ async function main() {
   })
   const fastify = await buildApp(prisma, loggerConfig)
 
-  fastify.addHook('onClose', async () => {
+  const shutdown = async () => {
+    await fastify.close()
+    // Closing the terminals ends their recordings: store them before the database goes away
+    await recordingsSaved()
     await prisma.$disconnect()
-  })
+    await shutdownTracing()
+  }
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.once(signal, () => {
+      // Docker kills the process after 10 seconds anyway
+      setTimeout(() => process.exit(1), 8000).unref()
+      shutdown().then(
+        () => process.exit(0),
+        (error: unknown) => {
+          fastify.log.error({ error }, 'Shutdown failed')
+          process.exit(1)
+        },
+      )
+    })
+  }
 
   try {
     await fastify.listen({ port: PORT, host: HOST })
