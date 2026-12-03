@@ -2,7 +2,7 @@ name: Images
 
 on:
   push:
-    branches: [main, refactor/base]
+    branches: [main, feature/ui-ux]
     tags: ['v*']
   workflow_dispatch:
   # Picks up new releases of the terminal tools (runs on the default branch only)
