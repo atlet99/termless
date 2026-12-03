@@ -5,14 +5,24 @@
     "dev": { "cache": false, "persistent": true },
     "typecheck": { "dependsOn": ["^build"] },
     "lint": {
-      "dependsOn": [],
-      "inputs": ["src/**/*.{ts,tsx,js,jsx}", "eslint.config.ts", "packages/eslint-config/src/**"],
+      "dependsOn": ["^build"],
+      "inputs": [
+        "src/**/*.{ts,tsx,js,jsx}",
+        "test/**/*.{ts,tsx}",
+        "eslint.config.ts",
+        "packages/eslint-config/src/**"
+      ],
       "outputs": [],
       "cache": true
     },
     "lint:fix": {
-      "dependsOn": [],
-      "inputs": ["src/**/*.{ts,tsx,js,jsx}", "eslint.config.ts", "packages/eslint-config/src/**"],
+      "dependsOn": ["^build"],
+      "inputs": [
+        "src/**/*.{ts,tsx,js,jsx}",
+        "test/**/*.{ts,tsx}",
+        "eslint.config.ts",
+        "packages/eslint-config/src/**"
+      ],
       "outputs": [],
       "cache": false
     },
