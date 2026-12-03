@@ -25,6 +25,8 @@ interface TerminalTabBarProps {
   onClose: (id: string) => void
   onAdd: () => void
   onShare: () => void
+  recording: boolean
+  onToggleRecording: () => void
 }
 
 function getToolColor(tool: string): string {
@@ -47,6 +49,8 @@ export function TerminalTabBar({
   onClose,
   onAdd,
   onShare,
+  recording,
+  onToggleRecording,
 }: TerminalTabBarProps) {
   return (
     <div className="h-12 flex-shrink-0 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex items-stretch overflow-hidden">
@@ -175,8 +179,11 @@ export function TerminalTabBar({
         <button
           type="button"
           className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
-          title="Record session"
-          aria-label="Record session"
+          title={recording ? 'Stop recording' : 'Record session'}
+          aria-label={recording ? 'Stop recording' : 'Record session'}
+          aria-pressed={recording}
+          onClick={onToggleRecording}
+          style={recording ? { color: 'var(--color-red)' } : undefined}
         >
           <svg
             width="13"

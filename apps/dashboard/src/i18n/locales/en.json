@@ -60,7 +60,8 @@
     "title": "Recordings",
     "download": "Download",
     "delete": "Delete",
-    "empty": "No recordings yet"
+    "empty": "No recordings yet",
+    "play": "Play"
   },
   "envVars": {
     "title": "Environment Variables",

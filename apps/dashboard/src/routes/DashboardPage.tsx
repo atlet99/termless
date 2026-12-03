@@ -69,6 +69,7 @@ export function DashboardPage() {
   const [showSettings, setShowSettings] = useState(false)
   const [showPalette, setShowPalette] = useState(false)
   const [showShare, setShowShare] = useState(false)
+  const [recordingId, setRecordingId] = useState<string | null>(null)
   const [activeNav, setActiveNav] = useState<NavItem>('sessions')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [isDark, setIsDark] = useState(true)
@@ -171,12 +172,19 @@ export function DashboardPage() {
     return (
       <div className="relative h-screen flex flex-col bg-[var(--color-bg)]">
         <TerminalTabBar
+          recording={recordingId === activeSessionId}
+          onToggleRecording={() => {
+            setRecordingId((id) => (id === activeSessionId ? null : activeSessionId))
+          }}
           onShare={() => {
             setShowShare((v) => !v)
           }}
           tabs={terminalTabs}
           activeId={activeSessionId}
-          onSelect={setActiveSessionId}
+          onSelect={(id) => {
+            setRecordingId(null)
+            setActiveSessionId(id)
+          }}
           onClose={(id) => {
             deleteSession.mutate(id)
           }}
@@ -195,6 +203,7 @@ export function DashboardPage() {
         )}
         <div className="flex-1">
           <TerminalView
+            record={recordingId === activeSessionId}
             sessionId={activeSessionId}
             theme={preferences?.terminalTheme ?? 'tokyo-night'}
             fontFamily={preferences?.terminalFont ?? 'JetBrains Mono'}

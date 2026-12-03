@@ -13,14 +13,16 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
+import { RecordingPlayer } from './RecordingPlayer'
 
 interface Recording {
   id: string
   userId: string
-  sessionId: string
+  sessionId: string | null
   title: string | null
   filePath: string
   duration: number | null
@@ -31,6 +33,7 @@ interface Recording {
 export function RecordingsList() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const [playing, setPlaying] = useState<string | null>(null)
 
   const { data: recordings, isLoading } = useQuery<Recording[]>({
     queryKey: ['recordings'],
@@ -70,6 +73,12 @@ export function RecordingsList() {
         {t('recordings.title')}
       </h1>
 
+      {playing && (
+        <div className="mb-4">
+          <RecordingPlayer key={playing} src={`/api/v1/recordings/${playing}/stream`} autoPlay />
+        </div>
+      )}
+
       <div className="space-y-2">
         {recordings?.map((rec) => (
           <div
@@ -89,6 +98,15 @@ export function RecordingsList() {
               </div>
             </div>
             <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setPlaying((id) => (id === rec.id ? null : rec.id))
+                }}
+                className="text-xs border border-[var(--color-border)] rounded-full px-3 py-1 text-[var(--color-text)] hover:border-[var(--color-accent)] transition-colors"
+              >
+                {playing === rec.id ? t('common.close') : t('recordings.play')}
+              </button>
               <a
                 href={`/api/v1/recordings/${rec.id}/stream`}
                 target="_blank"
@@ -100,6 +118,7 @@ export function RecordingsList() {
               <button
                 type="button"
                 onClick={() => {
+                  setPlaying(null)
                   deleteRecording.mutate(rec.id)
                 }}
                 className="text-xs border border-[var(--color-border)] rounded-full px-3 py-1 text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] transition-colors"
