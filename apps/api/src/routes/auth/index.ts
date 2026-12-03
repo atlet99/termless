@@ -18,8 +18,15 @@ import {
   generateTotpSecret,
   getRedisClient,
   verifyPassword,
+  hashPassword,
+  revokeUserSessions,
 } from '@termless/auth'
-import { authAttemptsTotal, loginSchema, totpSetupSchema } from '@termless/shared'
+import {
+  authAttemptsTotal,
+  loginSchema,
+  totpSetupSchema,
+  changePasswordSchema,
+} from '@termless/shared'
 import type { AuthenticatedUser } from '@termless/shared'
 import { openTotpSecret, sealTotpSecret, useTotpCode } from '../../lib/totp.js'
 import { triggerWebhook } from '../webhooks/index.js'
@@ -60,6 +67,7 @@ async function startSession(
     email: user.email,
     displayName: user.displayName,
     role: user.role,
+    ...(user.mustChangePassword && { mustChangePassword: true }),
   }
   const token = await createSession(redisUrl, profile, SESSION_TTL_SECONDS)
   reply.setCookie(SESSION_COOKIE, token, { ...cookieOptions(request), maxAge: SESSION_TTL_SECONDS })
@@ -190,6 +198,40 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
       })
 
       return session
+    },
+  )
+
+  fastify.post(
+    '/auth/password',
+    {
+      schema: { body: changePasswordSchema, tags: ['auth'], description: 'Change own password' },
+      config: { rateLimit: { max: 5, timeWindow: '15 minutes' } },
+    },
+    async (request, reply) => {
+      // A browser or CLI login only: an API token must not take over the account
+      if (!request.user || !request.loginKey) {
+        return reply.code(401).send({ error: 'Not authenticated' })
+      }
+      if (!redisUrl) return reply.code(500).send({ error: 'Redis not configured' })
+      const body = changePasswordSchema.parse(request.body)
+
+      const user = await fastify.prisma.user.findUnique({ where: { id: request.user.id } })
+      const current = user?.passwordHash
+      if (!user || !current || !(await verifyPassword(body.currentPassword, current))) {
+        return reply.code(400).send({ error: 'Current password is wrong' })
+      }
+      if (body.newPassword === body.currentPassword) {
+        return reply.code(400).send({ error: 'The new password must differ from the current one' })
+      }
+
+      const updated = await fastify.prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash: await hashPassword(body.newPassword), mustChangePassword: false },
+      })
+      // Every other login, and every terminal opened with it, ends here
+      await revokeUserSessions(redisUrl, user.id)
+      void fastify.audit(user.id, 'auth.password.change', undefined, request.ip)
+      return startSession(request, reply, redisUrl, updated)
     },
   )
 

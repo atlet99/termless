@@ -34,7 +34,8 @@ const kept = lines.filter((line) => !replaced.test(line))
 while (kept.at(-1) === '') kept.pop()
 kept.push(
   `REMOTE_APP_INITIAL_ADMIN_PASSWORD_HASH=${hash}`,
-  'REMOTE_APP_INITIAL_ADMIN_SYNC_PASSWORD=true',
+  // false: a default password, replaced at the first login
+  'REMOTE_APP_INITIAL_ADMIN_SYNC_PASSWORD=false',
   '',
 )
 writeFileSync(file, kept.join('\n'))

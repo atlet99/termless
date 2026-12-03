@@ -95,6 +95,12 @@ async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  changePassword: (currentPassword: string, newPassword: string) =>
+    fetchApi<Pick<LoginResponse, 'user'>>('/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+
   get: <T>(path: string) => fetchApi<T>(path),
 
   post: <T>(path: string, body?: unknown) =>

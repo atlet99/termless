@@ -65,6 +65,7 @@ export const register = fp(async (fastify) => {
             email: apiToken.user.email,
             displayName: apiToken.user.displayName ?? null,
             role: apiToken.user.role,
+            ...(apiToken.user.mustChangePassword && { mustChangePassword: true }),
           }
           request.user = user
 
@@ -91,5 +92,14 @@ export const register = fp(async (fastify) => {
         Object.assign(request, { user, loginKey: sessionKey(cookieToken) })
       }
     }
+  })
+
+  // Enforced here, not by the page: with a default password only /auth/ works
+  fastify.addHook('onRequest', async (request, reply) => {
+    if (!request.user?.mustChangePassword) return
+    if (!/^\/(api|ws)\//.test(request.routeOptions.url ?? '')) return
+    return reply
+      .code(403)
+      .send({ error: 'Password change required', code: 'PASSWORD_CHANGE_REQUIRED' })
   })
 })

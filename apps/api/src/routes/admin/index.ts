@@ -59,7 +59,14 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
       const passwordHash = password ? await hashPassword(password) : null
 
       const user = await prisma.user.create({
-        data: { email, displayName: displayName ?? null, role, passwordHash },
+        data: {
+          email,
+          displayName: displayName ?? null,
+          role,
+          passwordHash,
+          // Whoever created the account knows this password
+          mustChangePassword: !!passwordHash,
+        },
       })
       const adminUser = request.user
       if (!adminUser) return reply.code(401).send({ error: 'Unauthorized' })

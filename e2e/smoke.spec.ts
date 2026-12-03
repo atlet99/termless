@@ -45,6 +45,11 @@ test('administrator enrols, uses a terminal and opens every section', async ({ p
   await page.getByLabel('Authenticator code').fill(oneTimeCode(secret))
   await page.getByRole('button', { name: 'Sign in' }).click()
 
+  // The default password has to be replaced before anything else
+  await page.locator('input[autocomplete=current-password]').fill(process.env.E2E_PASSWORD ?? '')
+  await page.locator('input[autocomplete=new-password]').fill(`e2e-${oneTimeCode(secret)}-replaced`)
+  await page.getByRole('button', { name: 'Change password' }).click()
+
   const bash = page.getByRole('button', { name: '+ Bash', exact: true })
   await expect(bash).toBeVisible()
 

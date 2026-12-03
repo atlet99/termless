@@ -161,5 +161,18 @@
     "secretOnce": "Signing secret. Copy it now, it is not shown again.",
     "failing": "Delivery is failing",
     "empty": "No webhooks yet"
+  },
+  "password": {
+    "title": "Change password",
+    "required": "Your password was set for you. Choose your own to continue.",
+    "current": "Current password",
+    "new": "New password",
+    "hint": "At least {{count}} characters. A password manager can suggest one.",
+    "tooShort": "Error: use at least {{count}} characters.",
+    "show": "Show passwords",
+    "submit": "Change password",
+    "failed": "The password was not changed",
+    "changed": "Password changed",
+    "logout": "Sign out"
   }
 }

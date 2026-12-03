@@ -12,6 +12,8 @@
  * limitations under the License.
  */
 
+import { toast } from 'sonner'
+import { ChangePasswordForm } from './ChangePasswordForm'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../lib/api'
@@ -51,7 +53,7 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
       style={{ background: 'var(--color-overlay)', backdropFilter: 'blur(4px)' }}
     >
       <div
-        className="w-full max-w-md rounded-xl p-6 shadow-2xl"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl p-6 shadow-2xl"
         style={{
           background: 'var(--color-surface)',
           border: '1px solid var(--color-border)',
@@ -150,6 +152,19 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
               ))}
             </select>
           </div>
+
+          <details>
+            <summary className="cursor-pointer text-sm text-[var(--color-text)]">
+              {t('password.title')}
+            </summary>
+            <div className="pt-3">
+              <ChangePasswordForm
+                onChanged={() => {
+                  toast.success(t('password.changed'))
+                }}
+              />
+            </div>
+          </details>
         </div>
       </div>
     </div>

@@ -73,13 +73,19 @@ The administrator is `INITIAL_ADMIN_EMAIL` (default `admin@example.com`) with
 echo 'grep ^INITIAL_ADMIN /opt/termless/.env' | sh hack/remote.sh root
 ```
 
-For a password of your own choosing set `INITIAL_ADMIN_PASSWORD` in the local `.env` and run
-`make admin-hash`. The server receives only the argon2id hash
-(`REMOTE_APP_INITIAL_ADMIN_PASSWORD_HASH`), applies it on every start and drops any plain password
-from its `.env`. The plain text stays on your machine. Images never contain `.env` files.
+The password from the environment is a default: after the first login (and TOTP setup) the
+dashboard asks for a new one, and until then the API and terminals refuse the account. The same
+holds for users an administrator creates.
 
-Administrators must set up a one-time code (TOTP) on the first login. `INITIAL_ADMIN_*` only take
-effect before the first start.
+`make admin-hash` prepares the default for a server: it receives only the argon2id hash
+(`REMOTE_APP_INITIAL_ADMIN_PASSWORD_HASH`) and drops any plain password from its `.env`. Images
+never contain `.env` files.
+
+`REMOTE_APP_INITIAL_ADMIN_SYNC_PASSWORD=true` makes the environment own the password instead: it is
+re-applied on every start, which also recovers a forgotten one. Set it back to `false` afterwards.
+
+Administrators set up a one-time code (TOTP) on the first login. Without the sync key
+`INITIAL_ADMIN_*` only take effect before the first start.
 
 ## Operating
 

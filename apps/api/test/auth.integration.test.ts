@@ -212,4 +212,45 @@ describe('OIDC account linking', () => {
     const again = await findOrCreateOidcUser(app, { ...claims, email: 'changed@example.com' })
     expect(again?.id).toBe(created?.id)
   })
+
+  it('blocks everything until a default password is replaced', async () => {
+    users.push({
+      id: 'fresh',
+      role: 'DEVELOPER',
+      email: 'fresh@example.com',
+      displayName: null,
+      passwordHash: await hashPassword(PASSWORD),
+      mustChangePassword: true,
+    })
+    const entered = await login('fresh@example.com')
+    expect(entered.json().user.mustChangePassword).toBe(true)
+    const cookie = `termless_session=${String(entered.json().token)}`
+
+    const blocked = await app.inject({
+      method: 'GET',
+      url: '/api/v1/sessions',
+      headers: { cookie },
+    })
+    expect(blocked.json().code).toBe('PASSWORD_CHANGE_REQUIRED')
+
+    const change = (newPassword: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/auth/password',
+        headers: { cookie },
+        payload: { currentPassword: PASSWORD, newPassword },
+      })
+    expect((await change(PASSWORD)).statusCode).toBe(400)
+    const changed = await change('a-brand-new-password')
+    expect(changed.json().user.mustChangePassword).toBeUndefined()
+
+    const old = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie } })
+    expect(old.statusCode).toBe(401)
+    const allowed = await app.inject({
+      method: 'GET',
+      url: '/api/v1/sessions',
+      headers: { cookie: `termless_session=${String(changed.json().token)}` },
+    })
+    expect(allowed.statusCode).toBe(200)
+  })
 })

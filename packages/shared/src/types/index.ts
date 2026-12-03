@@ -32,6 +32,8 @@ export interface AuthenticatedUser {
   email: string
   displayName: string | null
   role: Role
+  /** The password was given by someone else: nothing works until the user replaces it */
+  mustChangePassword?: boolean
 }
 
 export interface PaginationQuery {

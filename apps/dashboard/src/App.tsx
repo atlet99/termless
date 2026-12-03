@@ -17,6 +17,7 @@ import { AppToaster } from './components/AppToaster'
 import { AuditLog } from './components/AuditLog'
 import { InviteAccept } from './components/InviteAccept'
 import { ShareViewer } from './components/ShareViewer'
+import { ChangePasswordPage } from './routes/ChangePasswordPage'
 import { DashboardPage } from './routes/DashboardPage'
 import { LoginPage } from './routes/LoginPage'
 import { useAuthStore } from './stores/auth'
@@ -57,6 +58,10 @@ export function App() {
 
   if (!user) {
     return <LoginPage />
+  }
+
+  if (user.mustChangePassword) {
+    return <ChangePasswordPage />
   }
 
   if (route.page === 'invite' && route.param) {

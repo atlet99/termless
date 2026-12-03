@@ -7,27 +7,28 @@ datasource db {
 }
 
 model User {
-  id               String           @id @default(cuid())
-  email            String           @unique
-  displayName      String?
-  passwordHash     String?
-  totpSecret       String?
-  totpVerified     Boolean          @default(false)
-  oidcIssuer       String?
-  oidcSubject      String?
-  role             Role             @default(DEVELOPER)
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  sessions         Session[]
-  workspaces       Workspace[]
-  auditLogs        AuditLog[]
-  preferences      UserPreference?
-  snippets         Snippet[]
-  recordings       Recording[]
-  apiTokens        ApiToken[]
-  envVars          UserEnvVar[]
-  sessionTemplates SessionTemplate[]
-  webhooks         Webhook[]
+  id                 String            @id @default(cuid())
+  email              String            @unique
+  displayName        String?
+  passwordHash       String?
+  mustChangePassword Boolean           @default(false)
+  totpSecret         String?
+  totpVerified       Boolean           @default(false)
+  oidcIssuer         String?
+  oidcSubject        String?
+  role               Role              @default(DEVELOPER)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  sessions           Session[]
+  workspaces         Workspace[]
+  auditLogs          AuditLog[]
+  preferences        UserPreference?
+  snippets           Snippet[]
+  recordings         Recording[]
+  apiTokens          ApiToken[]
+  envVars            UserEnvVar[]
+  sessionTemplates   SessionTemplate[]
+  webhooks           Webhook[]
 
   @@unique([oidcIssuer, oidcSubject])
 }
@@ -119,17 +120,17 @@ model Snippet {
 }
 
 model Recording {
-  id         String    @id @default(cuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   // A recording outlives its session
-  sessionId  String?
-  session    Session?  @relation(fields: [sessionId], references: [id], onDelete: SetNull)
-  title      String?
-  filePath   String
-  duration   Int?
-  sizeBytes  Int       @default(0)
-  createdAt  DateTime  @default(now())
+  sessionId String?
+  session   Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  title     String?
+  filePath  String
+  duration  Int?
+  sizeBytes Int      @default(0)
+  createdAt DateTime @default(now())
 
   @@index([userId])
   @@index([sessionId])
@@ -137,14 +138,14 @@ model Recording {
 }
 
 model ApiToken {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String
-  tokenHash String   @unique
+  tokenHash String    @unique
   lastUsed  DateTime?
   expiresAt DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   @@index([userId])
   @@index([expiresAt])
@@ -164,16 +165,16 @@ model UserEnvVar {
 }
 
 model SessionTemplate {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name        String
-  tool        Tool
-  workingDir  String
-  envVars     String?
-  snippetIds  String[] @default([])
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  tool       Tool
+  workingDir String
+  envVars    String?
+  snippetIds String[] @default([])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@unique([userId, name])
   @@index([userId])

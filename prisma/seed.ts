@@ -27,16 +27,17 @@ async function main() {
     return
   }
   const newHash = async () => hash ?? hashPassword(adminPassword ?? '')
+  const sync = process.env.INITIAL_ADMIN_SYNC_PASSWORD === 'true'
 
   const existing = await prisma.user.findUnique({ where: { email: adminEmail } })
   if (existing) {
     // Opt-in: the password in the environment stays the administrator's password
     const current = existing.passwordHash ?? ''
     const matches = hash ? current === hash : await verifyPassword(adminPassword ?? '', current)
-    if (process.env.INITIAL_ADMIN_SYNC_PASSWORD === 'true' && !matches) {
+    if (sync && !matches) {
       await prisma.user.update({
         where: { id: existing.id },
-        data: { passwordHash: await newHash() },
+        data: { passwordHash: await newHash(), mustChangePassword: false },
       })
       console.log('Admin password updated from the environment')
       return
@@ -50,6 +51,8 @@ async function main() {
       email: adminEmail,
       displayName: 'Administrator',
       passwordHash: await newHash(),
+      // A default password lasts until the first login, unless the environment owns it
+      mustChangePassword: !sync,
       role: Role.ADMIN,
     },
   })

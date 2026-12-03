@@ -20,6 +20,7 @@ interface AuthUser {
   email: string
   displayName: string | null
   role: string
+  mustChangePassword?: boolean
 }
 
 interface AuthState {
