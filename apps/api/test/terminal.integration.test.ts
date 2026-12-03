@@ -44,7 +44,27 @@ new WebSocketServer({ server }).on('connection', (socket, request) => {
 
 const session = { id: 's1', userId: 'dev', tool: 'BASH', tmuxSession: 'termless-s1' }
 const prisma: any = {
-  session: { findUnique: async () => session, update: async () => session },
+  session: {
+    findUnique: async () => session,
+    update: async () => session,
+    count: async () => 0,
+    create: async ({ data }: { data: object }) => ({ ...data, id: 's2', tmuxSession: 'new' }),
+  },
+  sessionTemplate: {
+    findFirst: async () => ({
+      name: 'api',
+      tool: 'BASH',
+      workingDir: 'project/api',
+      envVars: 'DEBUG=a=b',
+      snippetIds: ['n1', 'n2'],
+    }),
+  },
+  snippet: {
+    findMany: async () => [
+      { id: 'n2', command: 'second' },
+      { id: 'n1', command: 'first' },
+    ],
+  },
   user: {
     findUnique: async () => ({ role: 'DEVELOPER' }),
     update: async ({ data }: { data: { role: string } }) => ({ id: 'u2', role: data.role }),
@@ -159,5 +179,35 @@ describe('sharing', () => {
     await vi.advanceTimersByTimeAsync(5000)
     expect(await closed).toBe(4003)
     vi.useRealTimers()
+  })
+})
+
+describe('session templates', () => {
+  it('applies directory, variables and start-up commands', async () => {
+    const token = await createSession(
+      'redis://fake',
+      { id: 'dev', email: 'dev@example.com', displayName: null, role: 'DEVELOPER' },
+      60,
+    )
+    calls.length = 0
+    bodies.length = 0
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/sessions',
+      headers: { cookie: `termless_session=${token}` },
+      payload: { tool: 'CLAUDE', templateId: 't1' },
+    })
+    expect(response.statusCode).toBe(200)
+    expect(response.json<{ tool: string }>().tool).toBe('BASH')
+    expect(calls).toEqual([
+      'PUT /users/dev/sessions/new',
+      'POST /users/dev/sessions/new/command',
+      'POST /users/dev/sessions/new/command',
+    ])
+    expect(JSON.parse(bodies[0] ?? '')).toMatchObject({
+      workspace: 'project/api',
+      env: { DEBUG: 'a=b' },
+    })
+    expect(bodies.slice(1)).toEqual(['{"command":"first"}', '{"command":"second"}'])
   })
 })

@@ -41,6 +41,8 @@ describe('runner', () => {
     ['/users/u1/sessions/a%3Ab', { tool: 'BASH' }],
     [SESSION_URL, { tool: 'sh' }],
     [SESSION_URL, { tool: 'BASH', workspace: '../etc' }],
+    [SESSION_URL, { tool: 'BASH', workspace: 'a/../..' }],
+    [SESSION_URL, { tool: 'BASH', workspace: '/etc' }],
     [SESSION_URL, { tool: 'BASH', env: { 'A=B': 'x' } }],
     [SESSION_URL, { tool: 'BASH', profile: 'privileged' }],
     ['/users/u1/workspaces/w', { cloneUrl: '--upload-pack=id' }],
