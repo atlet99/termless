@@ -16,6 +16,8 @@ import { execFile } from 'node:child_process'
 import { randomInt } from 'node:crypto'
 import { promisify } from 'node:util'
 
+import { serialized } from './lock.js'
+
 const execFileAsync = promisify(execFile)
 
 const IMAGE = process.env.WORKSPACE_IMAGE ?? 'termless-workspace:latest'
@@ -217,7 +219,11 @@ const SETUP_SCRIPT =
  * Without a profile an existing container is kept as it is; only session creation, which knows the
  * owner's role, replaces a container of another profile. $HOME survives the replacement.
  */
-export async function ensureContainer(userId: string, profile?: Profile): Promise<void> {
+export const ensureContainer = (userId: string, profile?: Profile) =>
+  // Parallel requests of one user would race for the same container and network names
+  serialized(userId, () => createOrStart(userId, profile))
+
+async function createOrStart(userId: string, profile?: Profile): Promise<void> {
   const name = containerName(userId)
   const current = await containerLabel(userId)
   const wanted = profile ?? (current?.startsWith('packages:') ? 'packages' : 'base')
@@ -226,20 +232,17 @@ export async function ensureContainer(userId: string, profile?: Profile): Promis
     await docker(['start', name])
     return
   }
-  if (current !== undefined) await removeContainer(userId)
-  try {
-    await docker(containerRunCommand(userId, wanted))
-  } catch (error) {
-    // A parallel request may have created it first
-    if (!(await succeeds(['start', name]))) throw error
-    return
-  }
+  if (current !== undefined) await forceRemove(userId)
+  await docker(containerRunCommand(userId, wanted))
   await docker(['exec', '--detach', name, 'bash', '-lc', SETUP_SCRIPT])
 }
 
-export async function removeContainer(userId: string): Promise<void> {
-  await docker(['rm', '--force', containerName(userId)])
-}
+const forceRemove = (userId: string) => docker(['rm', '--force', containerName(userId)])
+
+export const removeContainer = (userId: string) =>
+  serialized(userId, async () => {
+    await forceRemove(userId)
+  })
 
 const hasSession = (userId: string, name: string) =>
   succeeds(['exec', containerName(userId), 'tmux', 'has-session', '-t', `=${name}`])
