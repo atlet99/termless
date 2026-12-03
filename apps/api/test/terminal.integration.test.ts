@@ -16,7 +16,7 @@
 import { createServer } from 'node:http'
 
 import { createSession } from '@termless/auth'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { WebSocketServer } from 'ws'
 
 import { buildApp } from '../src/app.js'
@@ -52,6 +52,7 @@ const prisma: any = {
   userEnvVar: { findMany: async () => [] },
   apiToken: { findUnique: async () => null },
   auditLog: { create: async () => ({}) },
+  webhook: { findMany: async () => [] },
 }
 
 let app: Awaited<ReturnType<typeof buildApp>>
@@ -122,5 +123,41 @@ describe('sudo permission', () => {
     })
     expect(response.statusCode).toBe(200)
     expect(calls).toEqual(sent)
+  })
+})
+
+describe('sharing', () => {
+  it('disconnects a viewer after the owner revokes the links', async () => {
+    const token = await createSession(
+      'redis://fake',
+      { id: 'dev', email: 'dev@example.com', displayName: null, role: 'DEVELOPER' },
+      60,
+    )
+    const headers = { cookie: `termless_session=${token}` }
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/sessions/s1/share',
+      headers,
+      payload: { expiresIn: '1h' },
+    })
+    const { shareToken, url } = created.json<{ shareToken: string; url: string }>()
+    expect(url).toBe(`/#/view/${shareToken}`)
+
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let closed: Promise<number> | undefined
+    await app.injectWS(
+      `/ws/view/${shareToken}`,
+      {},
+      {
+        onInit: (socket) => {
+          closed = new Promise((resolve) => socket.on('close', resolve))
+        },
+      },
+    )
+    await expect.poll(() => calls.some((call) => call.includes('readonly=1'))).toBe(true)
+    await app.inject({ method: 'DELETE', url: '/api/v1/sessions/s1/share', headers })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(await closed).toBe(4003)
+    vi.useRealTimers()
   })
 })
