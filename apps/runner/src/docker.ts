@@ -333,3 +333,40 @@ export async function listFiles(userId: string, workspace: string) {
     .filter(Boolean)
     .map((line) => ({ path: line.slice(2), type: line.startsWith('d') ? 'dir' : 'file' }))
 }
+
+export interface ContainerStats {
+  running: boolean
+  cpuPercent: number
+  memoryPercent: number
+  memory: string
+  processes: number
+}
+
+const STOPPED: ContainerStats = {
+  running: false,
+  cpuPercent: 0,
+  memoryPercent: 0,
+  memory: '',
+  processes: 0,
+}
+
+/** One line of `docker stats --format '{{json .}}'`; a stopped container reports no processes. */
+export function parseStats(line: string): ContainerStats {
+  const raw = JSON.parse(line) as Record<string, string>
+  const processes = Number(raw.PIDs) || 0
+  if (processes === 0) return STOPPED
+  return {
+    running: true,
+    cpuPercent: Number.parseFloat(raw.CPUPerc ?? '') || 0,
+    memoryPercent: Number.parseFloat(raw.MemPerc ?? '') || 0,
+    memory: raw.MemUsage ?? '',
+    processes,
+  }
+}
+
+/** Never creates or starts a container: looking at the panel must not cost resources. */
+export async function containerStats(userId: string): Promise<ContainerStats> {
+  const name = containerName(userId)
+  if (!(await succeeds(['container', 'inspect', name]))) return STOPPED
+  return parseStats(await docker(['stats', '--no-stream', '--format', '{{json .}}', name]))
+}

@@ -19,6 +19,7 @@ import { z, ZodError } from 'zod'
 
 import { attach } from './attach.js'
 import {
+  containerStats,
   createWorkspace,
   ensureSession,
   gitStatus,
@@ -87,6 +88,10 @@ export async function buildServer(token: string, logger: FastifyServerOptions['l
   await app.register(websocket)
 
   app.get('/health', async () => ({ status: 'ok' }))
+
+  app.get('/users/:userId/stats', async (request) =>
+    containerStats(z.object({ userId }).parse(request.params).userId),
+  )
 
   // Stops everything the user runs; the next session starts from a clean image
   app.delete('/users/:userId/container', async (request) => {

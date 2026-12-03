@@ -15,7 +15,7 @@
 /* eslint-disable @typescript-eslint/naming-convention -- invalid names are the fixtures */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { containerRunCommand as runArguments } from '../src/docker.js'
+import { parseStats, containerRunCommand as runArguments } from '../src/docker.js'
 import { buildServer } from '../src/server.js'
 
 const TOKEN = 't'.repeat(32)
@@ -80,5 +80,17 @@ describe('runner', () => {
     vi.unstubAllEnvs()
     expect(command).toContain('--network termless_workspaces-u1')
     expect(command).toContain('--env HTTPS_PROXY=http://egress:3128')
+  })
+
+  it('reads docker stats and recognises a stopped container', () => {
+    const line = '{"CPUPerc":"12.50%","MemPerc":"3.20%","MemUsage":"66MiB / 2GiB","PIDs":"5"}'
+    expect(parseStats(line)).toEqual({
+      running: true,
+      cpuPercent: 12.5,
+      memoryPercent: 3.2,
+      memory: '66MiB / 2GiB',
+      processes: 5,
+    })
+    expect(parseStats('{"CPUPerc":"0.00%","PIDs":"0"}').running).toBe(false)
   })
 })

@@ -35,6 +35,18 @@ export async function registerSystemRoutes(fastify: FastifyInstance) {
   )
 
   fastify.get(
+    '/api/v1/me/stats',
+    {
+      schema: { tags: ['system'], description: 'Resource usage of the own terminal container' },
+    },
+    async (request, reply) => {
+      const user = request.user
+      if (!user) return reply.code(401).send({ error: 'Unauthorized' })
+      return runner('GET', `/users/${user.id}/stats`)
+    },
+  )
+
+  fastify.get(
     '/ready',
     {
       schema: { tags: ['system'], description: 'Readiness probe' },
