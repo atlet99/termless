@@ -15,7 +15,7 @@
 import cookie from '@fastify/cookie'
 import crypto from 'node:crypto'
 import type { AuthenticatedUser } from '@termless/shared'
-import { getSession } from '@termless/auth'
+import { getSession, sessionKey } from '@termless/auth'
 import fp from 'fastify-plugin'
 import type { FastifyRequest } from 'fastify'
 
@@ -80,7 +80,7 @@ export const register = fp(async (fastify) => {
 
       const user = await getSession(redisUrl, token, sessionTtlSeconds)
       if (user) {
-        request.user = user
+        Object.assign(request, { user, loginKey: sessionKey(token) })
         return
       }
     }
@@ -88,8 +88,7 @@ export const register = fp(async (fastify) => {
     if (cookieToken) {
       const user = await getSession(redisUrl, cookieToken, sessionTtlSeconds)
       if (user) {
-        request.user = user
-        return
+        Object.assign(request, { user, loginKey: sessionKey(cookieToken) })
       }
     }
   })

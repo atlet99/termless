@@ -126,6 +126,8 @@ async function handleTerminal(
     return
   }
 
+  // Logout, a role change or forced logout deletes the login session: the terminal ends with it
+  if (request.loginKey) closeWhenRevoked(socket, process.env.REDIS_URL ?? '', request.loginKey)
   const isOwner = session.userId === user.id
   if (!isOwner) {
     if (!(await hasInvite(sessionId, user.role, query.inviteToken))) {

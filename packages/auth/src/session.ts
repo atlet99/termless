@@ -37,7 +37,7 @@ export function getRedisClient(redisUrl: string): Promise<RedisClientType> {
   return redisClient
 }
 
-const sessionKey = (token: string) => `termless:session:${token}`
+export const sessionKey = (token: string) => `termless:session:${token}`
 const userSessionsKey = (userId: string) => `termless:user:${userId}:sessions`
 
 export async function createSession(

@@ -57,6 +57,8 @@ new WebSocketServer({ server }).on('connection', (socket, request) => {
 
 const session = { id: 's1', userId: 'dev', tool: 'BASH', tmuxSession: 'termless-s1' }
 const prisma: any = {
+  $transaction: async (run: (client: unknown) => unknown) => run(prisma),
+  $executeRaw: async () => 0,
   session: {
     findUnique: async () => session,
     update: async () => session,
@@ -265,5 +267,29 @@ describe('route schemas', () => {
     const spec = document.json<Spec>()
     const body = spec.paths[SESSIONS_URL]?.post?.requestBody.content['application/json']
     expect(body?.schema.properties).toHaveProperty('tool')
+  })
+})
+
+describe('revoked login', () => {
+  it('closes an open terminal after logout', async () => {
+    const token = await createSession(REDIS, DEVELOPER, 60)
+    const headers = { cookie: `termless_session=${token}` }
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let closed: Promise<number> | undefined
+    calls.length = 0
+    await app.injectWS(
+      '/ws/terminal/s1',
+      { headers },
+      {
+        onInit: (socket) => {
+          closed = new Promise((resolve) => socket.on('close', resolve))
+        },
+      },
+    )
+    await expect.poll(() => calls.some((call) => call.startsWith('WS '))).toBe(true)
+    await app.inject({ method: 'POST', url: '/auth/logout', headers })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(await closed).toBe(4003)
+    vi.useRealTimers()
   })
 })

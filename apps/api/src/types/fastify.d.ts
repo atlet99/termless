@@ -18,6 +18,8 @@ import type { AuthenticatedUser } from '@termless/shared'
 declare module 'fastify' {
   interface FastifyRequest {
     user?: AuthenticatedUser
+    /** Redis key of the login session; absent for API tokens. */
+    loginKey?: string
   }
 
   interface FastifyInstance {
