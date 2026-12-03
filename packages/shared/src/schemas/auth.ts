@@ -49,10 +49,6 @@ export const passwordConfirmSchema = z.object({
   currentPassword: z.string().min(1).max(200),
 })
 
-export const totpDisableSchema = passwordConfirmSchema.extend({
-  totpCode: z.string().min(6).max(20),
-})
-
 export const totpSetupSchema = z.object({
   totpCode: z.string().length(6),
 })

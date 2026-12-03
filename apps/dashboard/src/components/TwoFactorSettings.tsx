@@ -38,7 +38,9 @@ export function TwoFactorSettings() {
   const queryClient = useQueryClient()
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
-  const [pending, setPending] = useState<{ secret: string; qr: string } | null>(null)
+  const [pending, setPending] = useState<{ secret: string; qr: string; codes: string[] } | null>(
+    null,
+  )
   const [backupCodes, setBackupCodes] = useState<string[]>([])
 
   const { data: status } = useQuery({
@@ -49,20 +51,20 @@ export function TwoFactorSettings() {
   const step = useMutation({
     mutationFn: async () => {
       if (status?.enabled) {
-        await api.post('/auth/totp/disable', { currentPassword: password, totpCode: code })
+        await api.post('/auth/totp/disable', { currentPassword: password })
         setBackupCodes([])
       } else if (pending) {
-        const result = await api.post<{ backupCodes: string[] }>('/auth/totp/verify', {
-          totpCode: code,
-        })
-        setBackupCodes(result.backupCodes)
+        await api.post('/auth/totp/verify', { totpCode: code })
+        setBackupCodes(pending.codes)
         setPending(null)
       } else {
-        const result = await api.post<{ secret: string; uri: string }>('/auth/totp/setup', {
-          currentPassword: password,
-        })
+        const result = await api.post<{ secret: string; uri: string; backupCodes: string[] }>(
+          '/auth/totp/setup',
+          { currentPassword: password },
+        )
         setPending({
           secret: result.secret,
+          codes: result.backupCodes,
           qr: await QRCode.toDataURL(result.uri, { margin: 1, width: 192 }),
         })
         return
@@ -75,7 +77,7 @@ export function TwoFactorSettings() {
 
   if (!status) return null
   const needsPassword = status.enabled || !pending
-  const needsCode = status.enabled || pending !== null
+  const needsCode = !status.enabled && pending !== null
   let action = t('twoFactor.setUp')
   if (pending) action = t('twoFactor.enable')
   if (status.enabled) action = t('twoFactor.disable')
@@ -128,7 +130,7 @@ export function TwoFactorSettings() {
       )}
       {needsCode && (
         <label className="block" htmlFor={`${id}-code`}>
-          {status.enabled ? t('auth.totpOrBackup') : t('auth.totpCode')}
+          {t('auth.totpCode')}
           <input
             id={`${id}-code`}
             autoComplete="one-time-code"

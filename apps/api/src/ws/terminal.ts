@@ -19,7 +19,7 @@ import { bridge } from '../lib/bridge.js'
 import { eventBus } from '../lib/event-bus.js'
 import { parseResize, startRecording } from '../lib/recording.js'
 import { attachTerminal, ensureTerminal } from '../lib/runner.js'
-import { closeWhenRevoked, linkKey } from '../lib/share-links.js'
+import { closeWhenLoggedOut, closeWhenRevoked, linkKey } from '../lib/share-links.js'
 import { triggerWebhook } from '../routes/webhooks/index.js'
 
 import type { Recording, TerminalSize } from '../lib/recording.js'
@@ -126,8 +126,7 @@ async function handleTerminal(
     return
   }
 
-  // Logout, a role change or forced logout deletes the login session: the terminal ends with it
-  if (request.loginKey) closeWhenRevoked(socket, process.env.REDIS_URL ?? '', request.loginKey)
+  if (request.loginId) closeWhenLoggedOut(socket, fastify.prisma, request.loginId)
   const isOwner = session.userId === user.id
   if (!isOwner) {
     if (!(await hasInvite(sessionId, user.role, query.inviteToken))) {

@@ -189,6 +189,9 @@ importers:
       better-auth:
         specifier: 1.7.29
         version: 1.7.29(@opentelemetry/api@1.10.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@24.19.4)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(magicast@0.5.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3))(mysql2@3.24.4(@types/node@24.19.4))(pg@8.23.1)(prisma@7.10.1(@types/node@24.19.4)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(magicast@0.5.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(vitest@4.1.12)
+      better-call:
+        specifier: 1.4.6
+        version: 1.4.6(zod@4.6.7)
       fastify:
         specifier: 'catalog:'
         version: 5.12.8
@@ -438,9 +441,6 @@ importers:
       argon2:
         specifier: ^0.44.0
         version: 0.44.0
-      otpauth:
-        specifier: ^9.6.0
-        version: 9.6.0
       redis:
         specifier: ^5.12.4
         version: 5.12.4(@opentelemetry/api@1.10.0)

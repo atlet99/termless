@@ -53,6 +53,7 @@ export default defineConfig([
             'vitest.config.ts',
             'test/*.test.ts',
             'test/fake-redis.ts',
+            'test/auth-store.ts',
           ],
           // shortcut: test files have no tsconfig of their own; add test/tsconfig.json per
           // package if linting gets slow

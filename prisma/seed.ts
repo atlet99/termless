@@ -29,16 +29,23 @@ async function main() {
   const newHash = async () => hash ?? hashPassword(adminPassword ?? '')
   const sync = process.env.INITIAL_ADMIN_SYNC_PASSWORD === 'true'
 
-  const existing = await prisma.user.findUnique({ where: { email: adminEmail } })
+  const existing = await prisma.user.findUnique({
+    where: { email: adminEmail },
+    include: { accounts: { where: { providerId: 'credential' } } },
+  })
   if (existing) {
     // Opt-in: the password in the environment stays the administrator's password
-    const current = existing.passwordHash ?? ''
+    const current = existing.accounts[0]?.password ?? ''
     const matches = hash ? current === hash : await verifyPassword(adminPassword ?? '', current)
     if (sync && !matches) {
-      await prisma.user.update({
-        where: { id: existing.id },
-        data: { passwordHash: await newHash(), mustChangePassword: false },
+      const password = await newHash()
+      await prisma.account.upsert({
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- Prisma composite key
+        where: { providerId_accountId: { providerId: 'credential', accountId: existing.id } },
+        update: { password },
+        create: { userId: existing.id, providerId: 'credential', accountId: existing.id, password },
       })
+      await prisma.user.update({ where: { id: existing.id }, data: { mustChangePassword: false } })
       console.log('Admin password updated from the environment')
       return
     }
@@ -46,15 +53,18 @@ async function main() {
     return
   }
 
-  await prisma.user.create({
+  const password = await newHash()
+  const admin = await prisma.user.create({
     data: {
-      email: adminEmail,
+      email: adminEmail.toLowerCase(),
       displayName: 'Administrator',
-      passwordHash: await newHash(),
       // A default password lasts until the first login, unless the environment owns it
       mustChangePassword: !sync,
       role: Role.ADMIN,
     },
+  })
+  await prisma.account.create({
+    data: { userId: admin.id, providerId: 'credential', accountId: admin.id, password },
   })
 
   console.log(`Seeded admin user: ${adminEmail}`)

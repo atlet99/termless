@@ -18,22 +18,20 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { createSession } from '@termless/auth'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { WebSocket, WebSocketServer } from 'ws'
 
 import { buildApp } from '../src/app.js'
 import { recordingsSaved } from '../src/ws/terminal.js'
+import { authStore, cookieOf } from './auth-store.js'
 
 import type { AddressInfo } from 'node:net'
 
-const REDIS = 'redis://fake'
-const DEVELOPER = {
-  id: 'dev',
-  email: 'dev@example.com',
-  displayName: null,
-  role: 'DEVELOPER',
-} as const
+const users = [
+  { id: 'dev', email: 'dev@example.com', displayName: 'dev', role: 'DEVELOPER' },
+  { id: 'boss', email: 'boss@example.com', displayName: 'boss', role: 'ADMIN' },
+]
+const store = authStore(users)
 const SESSIONS_URL = '/api/v1/sessions'
 const calls: string[] = []
 const saved: object[] = []
@@ -57,6 +55,10 @@ new WebSocketServer({ server }).on('connection', (socket, request) => {
 
 const session = { id: 's1', userId: 'dev', tool: 'BASH', tmuxSession: 'termless-s1' }
 const prisma: any = {
+  authSession: {
+    findUnique: async ({ where }: { where: { id: string } }) =>
+      store.tables.authSession.find((login) => login.id === where.id) ?? null,
+  },
   $transaction: async (run: (client: unknown) => unknown) => run(prisma),
   $executeRaw: async () => 0,
   session: {
@@ -102,7 +104,7 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   process.env.RUNNER_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   process.env.RUNNER_TOKEN = 'secret'
-  app = await buildApp(prisma)
+  app = await buildApp(prisma, false, store.database)
   await app.ready()
 })
 
@@ -113,11 +115,11 @@ afterAll(async () => {
 
 describe('terminal bridge', () => {
   it('delivers keystrokes sent immediately, keeping frame types', async () => {
-    const token = await createSession(REDIS, DEVELOPER, 60)
+    const token = await cookieOf(app, 'dev')
     const echoed: [string, boolean][] = []
     const socket: any = await app.injectWS(
       '/ws/terminal/s1',
-      { headers: { cookie: `termless_session=${token}` } },
+      { headers: { cookie: token } },
       {
         onInit: (ws: any) => {
           ws.on('message', (data: Buffer, isBinary: boolean) => {
@@ -146,16 +148,12 @@ describe('sudo permission', () => {
     ['OPERATOR', ['DELETE /users/u2/container']],
     ['VIEWER', []],
   ])('replaces the container only when the profile changes: DEVELOPER to %s', async (role, sent) => {
-    const token = await createSession(
-      REDIS,
-      { id: 'boss', email: 'boss@example.com', displayName: null, role: 'ADMIN' },
-      60,
-    )
+    const token = await cookieOf(app, 'boss')
     calls.length = 0
     const response = await app.inject({
       method: 'PUT',
       url: '/api/v1/admin/users/u2/role',
-      headers: { cookie: `termless_session=${token}` },
+      headers: { cookie: token },
       payload: { role },
     })
     expect(response.statusCode).toBe(200)
@@ -165,8 +163,8 @@ describe('sudo permission', () => {
 
 describe('sharing', () => {
   it('disconnects a viewer after the owner revokes the links', async () => {
-    const token = await createSession(REDIS, DEVELOPER, 60)
-    const headers = { cookie: `termless_session=${token}` }
+    const token = await cookieOf(app, 'dev')
+    const headers = { cookie: token }
     const created = await app.inject({
       method: 'POST',
       url: '/api/v1/sessions/s1/share',
@@ -197,13 +195,13 @@ describe('sharing', () => {
 
 describe('session templates', () => {
   it('applies directory, variables and start-up commands', async () => {
-    const token = await createSession(REDIS, DEVELOPER, 60)
+    const token = await cookieOf(app, 'dev')
     calls.length = 0
     bodies.length = 0
     const response = await app.inject({
       method: 'POST',
       url: SESSIONS_URL,
-      headers: { cookie: `termless_session=${token}` },
+      headers: { cookie: token },
       payload: { tool: 'CLAUDE', templateId: 't1' },
     })
     expect(response.statusCode).toBe(200)
@@ -224,13 +222,13 @@ describe('session templates', () => {
 describe('shutdown', () => {
   it('stores a running recording before the API exits', async () => {
     vi.stubEnv('RECORDINGS_DIR', await mkdtemp(path.join(tmpdir(), 'cast-')))
-    const token = await createSession(REDIS, DEVELOPER, 60)
+    const token = await cookieOf(app, 'dev')
     // A real socket: the in-memory one of injectWS does not behave like TCP on shutdown
-    const closing = await buildApp(prisma)
+    const closing = await buildApp(prisma, false, store.database)
     const address = await closing.listen({ port: 0, host: '127.0.0.1' })
     calls.length = 0
     const socket = new WebSocket(`${address.replace('http', 'ws')}/ws/terminal/s1?record=true`, {
-      headers: { cookie: `termless_session=${token}` },
+      headers: { cookie: token },
     })
     socket.on('error', () => {
       // the server goes away
@@ -252,8 +250,8 @@ interface Spec {
 
 describe('route schemas', () => {
   it('rejects an invalid body and describes bodies in the OpenAPI spec', async () => {
-    const token = await createSession(REDIS, DEVELOPER, 60)
-    const headers = { cookie: `termless_session=${token}` }
+    const token = await cookieOf(app, 'dev')
+    const headers = { cookie: token }
     const response = await app.inject({
       method: 'POST',
       url: SESSIONS_URL,
@@ -272,8 +270,8 @@ describe('route schemas', () => {
 
 describe('revoked login', () => {
   it('closes an open terminal after logout', async () => {
-    const token = await createSession(REDIS, DEVELOPER, 60)
-    const headers = { cookie: `termless_session=${token}` }
+    const token = await cookieOf(app, 'dev')
+    const headers = { cookie: token }
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     let closed: Promise<number> | undefined
     calls.length = 0

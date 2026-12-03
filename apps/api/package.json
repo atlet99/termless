@@ -34,6 +34,7 @@
     "@termless/auth": "workspace:*",
     "@termless/shared": "workspace:*",
     "better-auth": "1.7.29",
+    "better-call": "1.4.6",
     "fastify": "catalog:",
     "fastify-plugin": "^5.1.0",
     "openid-client": "^6.9.1",

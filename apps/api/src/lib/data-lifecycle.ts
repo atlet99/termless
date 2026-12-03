@@ -13,9 +13,9 @@
  */
 
 /* How long data lives: see docs/data-retention.md */
-import { revokeUserSessions } from '@termless/auth'
 import { unlink } from 'node:fs/promises'
 
+import { endAllSessions } from '../auth/accounts.js'
 import { runner } from './runner.js'
 
 import type { FastifyInstance } from 'fastify'
@@ -41,7 +41,7 @@ export async function eraseUser(fastify: FastifyInstance, userId: string): Promi
   const { prisma } = fastify
   if (!(await prisma.user.findUnique({ where: { id: userId } }))) return false
   await prisma.apiToken.deleteMany({ where: { userId } })
-  if (process.env.REDIS_URL) await revokeUserSessions(process.env.REDIS_URL, userId)
+  await endAllSessions(fastify.auth, userId)
   await runner('DELETE', `/users/${userId}/data`)
   const recordings = await prisma.recording.findMany({ where: { userId } })
   await removeFiles(

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeleteApiV1AdminUsersByIdSessionsData, DeleteApiV1AdminUsersByIdSessionsResponses, DeleteApiV1EnvVarsByNameData, DeleteApiV1EnvVarsByNameResponses, DeleteApiV1RecordingsByIdData, DeleteApiV1RecordingsByIdResponses, DeleteApiV1SessionsByIdData, DeleteApiV1SessionsByIdResponses, DeleteApiV1SessionsByIdShareData, DeleteApiV1SessionsByIdShareResponses, DeleteApiV1SnippetsByIdData, DeleteApiV1SnippetsByIdResponses, DeleteApiV1TemplatesByIdData, DeleteApiV1TemplatesByIdResponses, DeleteApiV1TokensByIdData, DeleteApiV1TokensByIdResponses, DeleteApiV1WebhooksByIdData, DeleteApiV1WebhooksByIdResponses, DeleteApiV1WorkspacesByIdData, DeleteApiV1WorkspacesByIdResponses, GetApiV1AdminAuditLogsData, GetApiV1AdminAuditLogsResponses, GetApiV1AdminUsersData, GetApiV1AdminUsersResponses, GetApiV1EnvVarsData, GetApiV1EnvVarsResponses, GetApiV1EventsData, GetApiV1EventsResponses, GetApiV1InvitesByTokenData, GetApiV1InvitesByTokenResponses, GetApiV1MePreferencesData, GetApiV1MePreferencesResponses, GetApiV1MeStatsData, GetApiV1MeStatsResponses, GetApiV1RecordingsByIdStreamData, GetApiV1RecordingsByIdStreamResponses, GetApiV1RecordingsData, GetApiV1RecordingsResponses, GetApiV1SessionsData, GetApiV1SessionsResponses, GetApiV1SnippetsData, GetApiV1SnippetsResponses, GetApiV1TemplatesData, GetApiV1TemplatesResponses, GetApiV1TokensData, GetApiV1TokensResponses, GetApiV1WebhooksData, GetApiV1WebhooksResponses, GetApiV1WorkspacesByIdFilesData, GetApiV1WorkspacesByIdFilesResponses, GetApiV1WorkspacesByIdGitStatusData, GetApiV1WorkspacesByIdGitStatusResponses, GetApiV1WorkspacesData, GetApiV1WorkspacesResponses, GetAuthConfigData, GetAuthConfigResponses, GetAuthMeData, GetAuthMeResponses, GetAuthOidcStartData, GetAuthOidcStartResponses, GetHealthData, GetHealthResponses, GetReadyData, GetReadyResponses, PatchApiV1MePreferencesData, PatchApiV1MePreferencesResponses, PatchApiV1SessionsByIdData, PatchApiV1SessionsByIdResponses, PostApiV1AdminUsersData, PostApiV1AdminUsersResponses, PostApiV1EnvVarsData, PostApiV1EnvVarsResponses, PostApiV1SessionsByIdExecData, PostApiV1SessionsByIdExecResponses, PostApiV1SessionsByIdInviteData, PostApiV1SessionsByIdInviteResponses, PostApiV1SessionsByIdShareData, PostApiV1SessionsByIdShareResponses, PostApiV1SessionsData, PostApiV1SessionsResponses, PostApiV1SnippetsData, PostApiV1SnippetsResponses, PostApiV1TemplatesData, PostApiV1TemplatesResponses, PostApiV1TokensData, PostApiV1TokensResponses, PostApiV1WebhooksData, PostApiV1WebhooksResponses, PostApiV1WorkspacesCloneData, PostApiV1WorkspacesCloneResponses, PostApiV1WorkspacesData, PostApiV1WorkspacesResponses, PostAuthLoginData, PostAuthLoginResponses, PostAuthLogoutData, PostAuthLogoutResponses, PostAuthTotpSetupData, PostAuthTotpSetupResponses, PostAuthTotpVerifyData, PostAuthTotpVerifyResponses, PutApiV1AdminUsersByIdRoleData, PutApiV1AdminUsersByIdRoleResponses, PutApiV1SnippetsByIdData, PutApiV1SnippetsByIdResponses, PutApiV1TemplatesByIdData, PutApiV1TemplatesByIdResponses, PutApiV1WebhooksByIdData, PutApiV1WebhooksByIdResponses } from './types.gen';
+import type { DeleteApiV1AdminUsersByIdData, DeleteApiV1AdminUsersByIdResponses, DeleteApiV1AdminUsersByIdSessionsData, DeleteApiV1AdminUsersByIdSessionsResponses, DeleteApiV1EnvVarsByNameData, DeleteApiV1EnvVarsByNameResponses, DeleteApiV1RecordingsByIdData, DeleteApiV1RecordingsByIdResponses, DeleteApiV1SessionsByIdData, DeleteApiV1SessionsByIdResponses, DeleteApiV1SessionsByIdShareData, DeleteApiV1SessionsByIdShareResponses, DeleteApiV1SnippetsByIdData, DeleteApiV1SnippetsByIdResponses, DeleteApiV1TemplatesByIdData, DeleteApiV1TemplatesByIdResponses, DeleteApiV1TokensByIdData, DeleteApiV1TokensByIdResponses, DeleteApiV1WebhooksByIdData, DeleteApiV1WebhooksByIdResponses, DeleteApiV1WorkspacesByIdData, DeleteApiV1WorkspacesByIdResponses, GetApiV1AdminAuditLogsData, GetApiV1AdminAuditLogsResponses, GetApiV1AdminUsersData, GetApiV1AdminUsersResponses, GetApiV1EnvVarsData, GetApiV1EnvVarsResponses, GetApiV1EventsData, GetApiV1EventsResponses, GetApiV1InvitesByTokenData, GetApiV1InvitesByTokenResponses, GetApiV1MePreferencesData, GetApiV1MePreferencesResponses, GetApiV1MeStatsData, GetApiV1MeStatsResponses, GetApiV1RecordingsByIdStreamData, GetApiV1RecordingsByIdStreamResponses, GetApiV1RecordingsData, GetApiV1RecordingsResponses, GetApiV1SessionsData, GetApiV1SessionsResponses, GetApiV1SnippetsData, GetApiV1SnippetsResponses, GetApiV1TemplatesData, GetApiV1TemplatesResponses, GetApiV1TokensData, GetApiV1TokensResponses, GetApiV1WebhooksData, GetApiV1WebhooksResponses, GetApiV1WorkspacesByIdFilesData, GetApiV1WorkspacesByIdFilesResponses, GetApiV1WorkspacesByIdGitStatusData, GetApiV1WorkspacesByIdGitStatusResponses, GetApiV1WorkspacesData, GetApiV1WorkspacesResponses, GetAuthConfigData, GetAuthConfigResponses, GetAuthMeData, GetAuthMeResponses, GetAuthOidcStartData, GetAuthOidcStartResponses, GetAuthTotpData, GetAuthTotpResponses, GetHealthData, GetHealthResponses, GetReadyData, GetReadyResponses, PatchApiV1MePreferencesData, PatchApiV1MePreferencesResponses, PatchApiV1SessionsByIdData, PatchApiV1SessionsByIdResponses, PostApiV1AdminUsersByIdTotpResetData, PostApiV1AdminUsersByIdTotpResetResponses, PostApiV1AdminUsersData, PostApiV1AdminUsersResponses, PostApiV1EnvVarsData, PostApiV1EnvVarsResponses, PostApiV1SessionsByIdExecData, PostApiV1SessionsByIdExecResponses, PostApiV1SessionsByIdInviteData, PostApiV1SessionsByIdInviteResponses, PostApiV1SessionsByIdShareData, PostApiV1SessionsByIdShareResponses, PostApiV1SessionsData, PostApiV1SessionsResponses, PostApiV1SnippetsData, PostApiV1SnippetsResponses, PostApiV1TemplatesData, PostApiV1TemplatesResponses, PostApiV1TokensData, PostApiV1TokensResponses, PostApiV1WebhooksData, PostApiV1WebhooksResponses, PostApiV1WorkspacesCloneData, PostApiV1WorkspacesCloneResponses, PostApiV1WorkspacesData, PostApiV1WorkspacesResponses, PostAuthLoginData, PostAuthLoginResponses, PostAuthLogoutData, PostAuthLogoutResponses, PostAuthPasswordData, PostAuthPasswordResponses, PostAuthTotpDisableData, PostAuthTotpDisableResponses, PostAuthTotpSetupData, PostAuthTotpSetupResponses, PostAuthTotpVerifyData, PostAuthTotpVerifyResponses, PutApiV1AdminUsersByIdRoleData, PutApiV1AdminUsersByIdRoleResponses, PutApiV1SnippetsByIdData, PutApiV1SnippetsByIdResponses, PutApiV1TemplatesByIdData, PutApiV1TemplatesByIdResponses, PutApiV1WebhooksByIdData, PutApiV1WebhooksByIdResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -113,6 +113,25 @@ export const postAuthLogin = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
+ * Change own password
+ *
+ * Change own password
+ */
+export const postAuthPassword = <ThrowOnError extends boolean = false>(options: Options<PostAuthPasswordData, ThrowOnError>): RequestResult<PostAuthPasswordResponses, unknown, ThrowOnError> => (options.client ?? client).post<PostAuthPasswordResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'termless_session',
+            type: 'apiKey'
+        }],
+    url: '/auth/password',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Destroy session
  *
  * Destroy session
@@ -158,24 +177,43 @@ export const getAuthOidcStart = <ThrowOnError extends boolean = false>(options?:
 });
 
 /**
- * Generate TOTP secret for 2FA setup
+ * Two-factor authentication status
  *
- * Generate TOTP secret for 2FA setup
+ * Two-factor authentication status
  */
-export const postAuthTotpSetup = <ThrowOnError extends boolean = false>(options?: Options<PostAuthTotpSetupData, ThrowOnError>): RequestResult<PostAuthTotpSetupResponses, unknown, ThrowOnError> => (options?.client ?? client).post<PostAuthTotpSetupResponses, unknown, ThrowOnError>({
+export const getAuthTotp = <ThrowOnError extends boolean = false>(options?: Options<GetAuthTotpData, ThrowOnError>): RequestResult<GetAuthTotpResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetAuthTotpResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'termless_session',
+            type: 'apiKey'
+        }],
+    url: '/auth/totp',
+    ...options
+});
+
+/**
+ * Start enabling two-factor authentication
+ *
+ * Start enabling two-factor authentication
+ */
+export const postAuthTotpSetup = <ThrowOnError extends boolean = false>(options: Options<PostAuthTotpSetupData, ThrowOnError>): RequestResult<PostAuthTotpSetupResponses, unknown, ThrowOnError> => (options.client ?? client).post<PostAuthTotpSetupResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
             name: 'termless_session',
             type: 'apiKey'
         }],
     url: '/auth/totp/setup',
-    ...options
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
- * Verify TOTP code and enable 2FA
+ * Confirm the first code and switch two-factor authentication on
  *
- * Verify TOTP code and enable 2FA
+ * Confirm the first code and switch two-factor authentication on
  */
 export const postAuthTotpVerify = <ThrowOnError extends boolean = false>(options: Options<PostAuthTotpVerifyData, ThrowOnError>): RequestResult<PostAuthTotpVerifyResponses, unknown, ThrowOnError> => (options.client ?? client).post<PostAuthTotpVerifyResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -184,6 +222,25 @@ export const postAuthTotpVerify = <ThrowOnError extends boolean = false>(options
             type: 'apiKey'
         }],
     url: '/auth/totp/verify',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Disable two-factor authentication
+ *
+ * Disable two-factor authentication
+ */
+export const postAuthTotpDisable = <ThrowOnError extends boolean = false>(options: Options<PostAuthTotpDisableData, ThrowOnError>): RequestResult<PostAuthTotpDisableResponses, unknown, ThrowOnError> => (options.client ?? client).post<PostAuthTotpDisableResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'termless_session',
+            type: 'apiKey'
+        }],
+    url: '/auth/totp/disable',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -724,6 +781,21 @@ export const postApiV1AdminUsers = <ThrowOnError extends boolean = false>(option
 });
 
 /**
+ * Switch off a user's two-factor authentication
+ *
+ * Switch off a user's two-factor authentication
+ */
+export const postApiV1AdminUsersByIdTotpReset = <ThrowOnError extends boolean = false>(options: Options<PostApiV1AdminUsersByIdTotpResetData, ThrowOnError>): RequestResult<PostApiV1AdminUsersByIdTotpResetResponses, unknown, ThrowOnError> => (options.client ?? client).post<PostApiV1AdminUsersByIdTotpResetResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'termless_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/admin/users/{id}/totp/reset',
+    ...options
+});
+
+/**
  * Update user role (ADMIN only)
  *
  * Update user role (ADMIN only)
@@ -740,6 +812,21 @@ export const putApiV1AdminUsersByIdRole = <ThrowOnError extends boolean = false>
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Delete a user and all their data (ADMIN only)
+ *
+ * Delete a user and all their data (ADMIN only)
+ */
+export const deleteApiV1AdminUsersById = <ThrowOnError extends boolean = false>(options: Options<DeleteApiV1AdminUsersByIdData, ThrowOnError>): RequestResult<DeleteApiV1AdminUsersByIdResponses, unknown, ThrowOnError> => (options.client ?? client).delete<DeleteApiV1AdminUsersByIdResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'termless_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/admin/users/{id}',
+    ...options
 });
 
 /**

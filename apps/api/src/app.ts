@@ -12,6 +12,8 @@
  * limitations under the License.
  */
 
+import { createAuth } from './auth/better-auth.js'
+import type { BetterAuthOptions } from 'better-auth'
 import cors from '@fastify/cors'
 import rateLimit from '@fastify/rate-limit'
 import {
@@ -54,6 +56,8 @@ import { registerTerminalWs } from './ws/terminal.js'
 export async function buildApp(
   prisma: PrismaClient,
   logger: FastifyServerOptions['logger'] = false,
+  /** Tests replace the Prisma adapter of better-auth */
+  database?: BetterAuthOptions['database'],
 ) {
   const fastify = Fastify({
     logger,
@@ -65,6 +69,7 @@ export async function buildApp(
   fastify.setSerializerCompiler(serializerCompiler)
 
   fastify.decorate('prisma', prisma)
+  fastify.decorate('auth', createAuth(prisma, database))
 
   await fastify.register(cors, {
     origin: process.env.NODE_ENV === 'production' ? (process.env.API_PUBLIC_URL ?? false) : true,

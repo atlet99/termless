@@ -52,7 +52,9 @@ async function fixture(): Promise<Fixture> {
     },
     auditLog: { deleteMany: vi.fn(async () => ({})) },
   }
-  const fastify = { prisma, log: { error: vi.fn() } } as unknown as FastifyInstance
+  const internalAdapter = { deleteUserSessions: vi.fn(() => Promise.resolve()) }
+  const auth = { $context: Promise.resolve({ internalAdapter }) }
+  const fastify = { prisma, auth, log: { error: vi.fn() } } as unknown as FastifyInstance
   return { file, prisma, fastify }
 }
 

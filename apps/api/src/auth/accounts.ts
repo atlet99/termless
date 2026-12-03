@@ -12,10 +12,8 @@
  * limitations under the License.
  */
 
-import type { createAuth } from './better-auth.js'
+import type { Auth } from './better-auth.js'
 import type { PrismaClient, Role } from '@prisma/client'
-
-type Auth = ReturnType<typeof createAuth>
 
 /*
  * What an ADMIN may do to accounts, through better-auth's own storage layer. Its admin plugin is
@@ -24,7 +22,7 @@ type Auth = ReturnType<typeof createAuth>
 
 export interface NewAccount {
   email: string
-  displayName?: string
+  displayName?: string | undefined
   role: Role
   password: string
 }
@@ -32,7 +30,7 @@ export interface NewAccount {
 /** Sign-up is closed: this is the only way an account with a password appears. */
 export async function createAccount(auth: Auth, prisma: PrismaClient, account: NewAccount) {
   const context = await auth.$context
-  const hash = await context.password.hash(account.password)
+  const password = await context.password.hash(account.password)
   const user = await context.internalAdapter.createUser(
     { email: account.email, name: account.displayName ?? account.email, emailVerified: false },
     { method: 'admin' },
@@ -41,7 +39,7 @@ export async function createAccount(auth: Auth, prisma: PrismaClient, account: N
     userId: user.id,
     accountId: user.id,
     providerId: 'credential',
-    password: hash,
+    password,
   })
   // Whoever created the account knows its password
   return prisma.user.update({
@@ -50,6 +48,9 @@ export async function createAccount(auth: Auth, prisma: PrismaClient, account: N
   })
 }
 
+export const hasPassword = async (prisma: PrismaClient, userId: string) =>
+  !!(await prisma.account.findFirst({ where: { userId, providerId: 'credential' } }))
+
 export async function endAllSessions(auth: Auth, userId: string): Promise<void> {
   const context = await auth.$context
   await context.internalAdapter.deleteUserSessions(userId)
@@ -57,9 +58,7 @@ export async function endAllSessions(auth: Auth, userId: string): Promise<void> 
 
 /** For a user who lost both the authenticator and the backup codes. */
 export async function resetTwoFactor(auth: Auth, prisma: PrismaClient, userId: string) {
-  await prisma.$transaction([
-    prisma.twoFactor.deleteMany({ where: { userId } }),
-    prisma.user.update({ where: { id: userId }, data: { twoFactorEnabled: false } }),
-  ])
+  await prisma.twoFactor.deleteMany({ where: { userId } })
+  await prisma.user.update({ where: { id: userId }, data: { twoFactorEnabled: false } })
   await endAllSessions(auth, userId)
 }

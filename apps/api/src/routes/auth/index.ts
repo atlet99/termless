@@ -12,26 +12,28 @@
  * limitations under the License.
  */
 
+import { getRedisClient } from '@termless/auth'
+import { authAttemptsTotal, changePasswordSchema, loginSchema } from '@termless/shared'
+
+import { hasPassword } from '../../auth/accounts.js'
 import {
-  createSession,
-  destroySession,
-  verifyPassword,
-  hashPassword,
-  revokeUserSessions,
-} from '@termless/auth'
-import { authAttemptsTotal, loginSchema, changePasswordSchema } from '@termless/shared'
-import type { AuthenticatedUser } from '@termless/shared'
-import { useSecondFactor } from '../../lib/totp.js'
-import { registerTotpRoutes } from './totp.js'
-import { triggerWebhook } from '../webhooks/index.js'
+  authHeaders,
+  burnCode,
+  openSession,
+  profileOf,
+  sendCookies,
+  unlessRefused,
+  withCookies,
+} from '../../auth/http.js'
 import { eventBus } from '../../lib/event-bus.js'
+import { triggerWebhook } from '../webhooks/index.js'
+import { registerTotpRoutes } from './totp.js'
+
 import type { User } from '@prisma/client'
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 
 const AUTH_LOGIN_ACTION = 'auth.login'
-const SESSION_COOKIE = 'termless_session'
 const OIDC_STATE_COOKIE = 'termless_oidc_state'
-const SESSION_TTL_SECONDS = 8 * 60 * 60
 
 function cookieOptions(request: FastifyRequest) {
   // Secure follows the real scheme (trustProxy), so plain-HTTP installs can still log in
@@ -47,22 +49,16 @@ function oidcRedirectUri(): string {
   return process.env.OIDC_REDIRECT_URI ?? `${process.env.API_PUBLIC_URL ?? ''}/auth/oidc/callback`
 }
 
-async function startSession(
-  request: FastifyRequest,
-  reply: FastifyReply,
-  redisUrl: string,
-  user: User,
-): Promise<{ token: string; user: AuthenticatedUser }> {
-  const profile: AuthenticatedUser = {
-    id: user.id,
-    email: user.email,
-    displayName: user.displayName,
-    role: user.role,
-    ...(user.mustChangePassword && { mustChangePassword: true }),
-  }
-  const token = await createSession(redisUrl, profile, SESSION_TTL_SECONDS)
-  reply.setCookie(SESSION_COOKIE, token, { ...cookieOptions(request), maxAge: SESSION_TTL_SECONDS })
-  return { token, user: profile }
+/** Addresses or "@domain" entries that may get an account at their first SSO login. */
+function mayRegister(email: string): boolean {
+  const entries = (process.env.OIDC_ALLOWED_EMAILS ?? '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean)
+  const address = email.toLowerCase()
+  return entries.some((entry) =>
+    entry.startsWith('@') ? address.endsWith(entry) : address === entry,
+  )
 }
 
 /**
@@ -87,12 +83,14 @@ export async function findOrCreateOidcUser(
   const identity = { oidcIssuer, oidcSubject }
   const existing = await fastify.prisma.user.findUnique({ where: { email } })
   if (!existing) {
+    // Any Google account passes the provider: who gets a terminal here is listed explicitly
+    if (!mayRegister(email)) return null
     const displayName = typeof claims.name === 'string' ? claims.name : email
     return fastify.prisma.user.create({
       data: { email, displayName, role: 'DEVELOPER', ...identity },
     })
   }
-  if (existing.passwordHash || existing.oidcSubject) return null
+  if (existing.oidcSubject || (await hasPassword(fastify.prisma, existing.id))) return null
   return fastify.prisma.user.update({ where: { id: existing.id }, data: identity })
 }
 
@@ -105,6 +103,19 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
     async () => ({ oidc: !!(process.env.OIDC_ISSUER_URL && process.env.OIDC_CLIENT_ID) }),
   )
 
+  const { auth } = fastify
+
+  /** The second step of a login: an authenticator code or a backup code. */
+  async function secondFactor(headers: Headers, email: string, code: string) {
+    if (!/^\d{6}$/.test(code)) {
+      return unlessRefused(
+        auth.api.verifyBackupCode({ body: { code }, headers, returnHeaders: true }),
+      )
+    }
+    if (!redisUrl || !(await burnCode(redisUrl, email, code))) return null
+    return unlessRefused(auth.api.verifyTOTP({ body: { code }, headers, returnHeaders: true }))
+  }
+
   fastify.post(
     '/auth/login',
     {
@@ -115,26 +126,39 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const body = loginSchema.parse(request.body)
-      if (!redisUrl) return reply.code(500).send({ error: 'Redis not configured' })
-
-      const fail = (code: number, payload: Record<string, unknown>) => {
+      const fail = (payload: Record<string, unknown>) => {
         authAttemptsTotal.inc({ mode: 'local', result: 'failure' })
-        return reply.code(code).send(payload)
+        return reply.code(401).send(payload)
       }
 
-      const user = await fastify.prisma.user.findUnique({ where: { email: body.email } })
-      if (!user?.passwordHash || !(await verifyPassword(body.password, user.passwordHash))) {
-        return fail(401, { error: 'Invalid credentials' })
+      const headers = authHeaders(request)
+      headers.delete('cookie')
+      headers.delete('authorization')
+      const first = await unlessRefused(
+        auth.api.signInEmail({
+          body: { email: body.email, password: body.password },
+          headers,
+          returnHeaders: true,
+        }),
+      )
+      if (!first) return fail({ error: 'Invalid credentials' })
+
+      let entered: { headers: Headers; token: string; userId: string }
+      if ('twoFactorRedirect' in first.response) {
+        if (!body.totpCode) return fail({ error: 'TOTP code required', code: 'TOTP_REQUIRED' })
+        const pending = withCookies(headers, first.headers)
+        const second = await secondFactor(pending, body.email.toLowerCase(), body.totpCode)
+        const token = second?.response.token
+        if (!second || !token) return fail({ error: 'Invalid TOTP code', code: 'TOTP_REQUIRED' })
+        entered = { headers: second.headers, token, userId: second.response.user.id }
+      } else {
+        const { token, user } = first.response
+        entered = { headers: first.headers, token, userId: user.id }
       }
 
-      if (user.totpSecret && user.totpVerified) {
-        if (!body.totpCode) return fail(401, { error: 'TOTP code required', code: 'TOTP_REQUIRED' })
-        if (!(await useSecondFactor(fastify.prisma, redisUrl, user, body.totpCode))) {
-          return fail(401, { error: 'Invalid TOTP code', code: 'TOTP_REQUIRED' })
-        }
-      }
-
-      const session = await startSession(request, reply, redisUrl, user)
+      const user = await fastify.prisma.user.findUnique({ where: { id: entered.userId } })
+      if (!user) return fail({ error: 'Invalid credentials' })
+      sendCookies(reply, entered.headers)
 
       authAttemptsTotal.inc({ mode: 'local', result: 'success' })
       void fastify.audit(user.id, AUTH_LOGIN_ACTION, undefined, request.ip)
@@ -145,7 +169,7 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
         data: { userId: user.id },
       })
 
-      return session
+      return { token: entered.token, user: profileOf(user) }
     },
   )
 
@@ -157,29 +181,31 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       // A browser or CLI login only: an API token must not take over the account
-      if (!request.user || !request.loginKey) {
+      if (!request.user || !request.loginId) {
         return reply.code(401).send({ error: 'Not authenticated' })
       }
-      if (!redisUrl) return reply.code(500).send({ error: 'Redis not configured' })
       const body = changePasswordSchema.parse(request.body)
-
-      const user = await fastify.prisma.user.findUnique({ where: { id: request.user.id } })
-      const current = user?.passwordHash
-      if (!user || !current || !(await verifyPassword(body.currentPassword, current))) {
-        return reply.code(400).send({ error: 'Current password is wrong' })
-      }
       if (body.newPassword === body.currentPassword) {
         return reply.code(400).send({ error: 'The new password must differ from the current one' })
       }
+      // Every other login, and every terminal opened with it, ends here
+      const changed = await unlessRefused(
+        auth.api.changePassword({
+          body: { ...body, revokeOtherSessions: true },
+          headers: authHeaders(request),
+          returnHeaders: true,
+        }),
+      )
+      const token = changed?.response.token
+      if (!changed || !token) return reply.code(400).send({ error: 'Current password is wrong' })
 
       const updated = await fastify.prisma.user.update({
-        where: { id: user.id },
-        data: { passwordHash: await hashPassword(body.newPassword), mustChangePassword: false },
+        where: { id: request.user.id },
+        data: { mustChangePassword: false },
       })
-      // Every other login, and every terminal opened with it, ends here
-      await revokeUserSessions(redisUrl, user.id)
-      void fastify.audit(user.id, 'auth.password.change', undefined, request.ip)
-      return startSession(request, reply, redisUrl, updated)
+      sendCookies(reply, changed.headers)
+      void fastify.audit(updated.id, 'auth.password.change', undefined, request.ip)
+      return { token, user: profileOf(updated) }
     },
   )
 
@@ -189,11 +215,10 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
       schema: { tags: ['auth'], description: 'Destroy session' },
     },
     async (request, reply) => {
-      const bearer = request.headers.authorization?.replace(/^Bearer /, '')
-      for (const token of [bearer, request.cookies[SESSION_COOKIE]]) {
-        if (token && redisUrl) await destroySession(redisUrl, token)
-      }
-      reply.clearCookie(SESSION_COOKIE, { path: '/' })
+      const left = await unlessRefused(
+        auth.api.signOut({ headers: authHeaders(request), returnHeaders: true }),
+      )
+      if (left) sendCookies(reply, left.headers)
       return { ok: true }
     },
   )
@@ -242,7 +267,6 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
         const nonce = oidc.randomNonce()
 
         if (redisUrl) {
-          const { getRedisClient } = await import('@termless/auth')
           const redis = await getRedisClient(redisUrl)
           await redis.set(`termless:oidc:${state}`, JSON.stringify({ codeVerifier, nonce }), {
             expiration: { type: 'EX', value: 300 },
@@ -294,7 +318,6 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
       reply.clearCookie(OIDC_STATE_COOKIE, { path: '/' })
 
       try {
-        const { getRedisClient } = await import('@termless/auth')
         const redis = await getRedisClient(redisUrl)
         const stored = await redis.get(`termless:oidc:${state}`)
         if (!stored) return await reply.code(400).send({ error: 'Invalid or expired state' })
@@ -332,7 +355,8 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
             .send({ error: 'Account cannot be linked: email is unverified or already in use' })
         }
 
-        await startSession(request, reply, redisUrl, user)
+        const { cookie } = await openSession(auth, user.id)
+        void reply.header('set-cookie', cookie)
 
         authAttemptsTotal.inc({ mode: 'oidc', result: 'success' })
         void fastify.audit(user.id, 'auth.login', { mode: 'oidc' }, request.ip)
@@ -347,8 +371,6 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
       }
     },
   )
-
-  // Voluntary TOTP enrolment for a logged-in user
 
   await registerTotpRoutes(fastify)
 }

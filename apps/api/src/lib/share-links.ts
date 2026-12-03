@@ -15,6 +15,7 @@
 import { getRedisClient } from '@termless/auth'
 import crypto from 'node:crypto'
 
+import type { PrismaClient } from '@prisma/client'
 import type { WebSocket } from 'ws'
 
 export type LinkKind = 'share' | 'invite'
@@ -51,12 +52,11 @@ export async function revokeLinks(redisUrl: string, sessionId: string): Promise<
   await client.del(indexKey(sessionId))
 }
 
-/** Disconnects a guest soon after their link is revoked or expires. */
-export function closeWhenRevoked(socket: WebSocket, redisUrl: string, key: string): void {
+/** Closes the socket soon after access ends, checking every few seconds. */
+function closeUnless(socket: WebSocket, stillAllowed: () => Promise<boolean>): void {
   const recheck = async () => {
     try {
-      const client = await getRedisClient(redisUrl)
-      if ((await client.get(key)) === null) socket.close(4003, 'Access revoked')
+      if (!(await stillAllowed())) socket.close(4003, 'Access revoked')
     } catch {
       // fail closed: access cannot be confirmed
       socket.close(1011, 'Internal error')
@@ -65,5 +65,21 @@ export function closeWhenRevoked(socket: WebSocket, redisUrl: string, key: strin
   const timer = setInterval(() => void recheck(), RECHECK_MS)
   socket.on('close', () => {
     clearInterval(timer)
+  })
+}
+
+/** Disconnects a guest soon after their link is revoked or expires. */
+export function closeWhenRevoked(socket: WebSocket, redisUrl: string, key: string): void {
+  closeUnless(socket, async () => {
+    const client = await getRedisClient(redisUrl)
+    return (await client.get(key)) !== null
+  })
+}
+
+/** Logout, a role or password change and forced logout delete the login: its terminals end too. */
+export function closeWhenLoggedOut(socket: WebSocket, prisma: PrismaClient, loginId: string): void {
+  closeUnless(socket, async () => {
+    const login = await prisma.authSession.findUnique({ where: { id: loginId } })
+    return !!login && login.expiresAt > new Date()
   })
 }

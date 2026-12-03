@@ -12,30 +12,29 @@
  * limitations under the License.
  */
 
-import { generateTotpSecret, getRedisClient, verifyPassword } from '@termless/auth'
-import { passwordConfirmSchema, totpDisableSchema, totpSetupSchema } from '@termless/shared'
+import { passwordConfirmSchema, totpSetupSchema } from '@termless/shared'
 
-import { newBackupCodes, sealTotpSecret, useSecondFactor, useTotpCode } from '../../lib/totp.js'
+import { hasPassword } from '../../auth/accounts.js'
+import { authHeaders, sendCookies, unlessRefused } from '../../auth/http.js'
 
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 
-const ENROL_TTL_SECONDS = 10 * 60
-const NOT_AUTHENTICATED = 'Not authenticated'
 const limited = { rateLimit: { max: 5, timeWindow: '15 minutes' } }
+const NOT_AUTHENTICATED = 'Not authenticated'
+const WRONG_PASSWORD = 'Current password is wrong'
 
-export const totpPendingKey = (userId: string) => `termless:totp:pending:${userId}`
-
-export const totpDisabled = { totpSecret: null, totpVerified: false, totpBackupCodes: [] }
-
-/** Two-factor authentication is every user's own choice; ADMIN can only switch it off. */
+/**
+ * Two-factor authentication (better-auth's twoFactor plugin) is every user's own choice; an ADMIN
+ * can only switch it off.
+ */
 export async function registerTotpRoutes(fastify: FastifyInstance) {
-  const redisUrl = process.env.REDIS_URL ?? ''
+  const { auth } = fastify
 
   /** A browser or CLI login of an account with a password: never an API token. */
   async function account(request: FastifyRequest) {
-    if (!request.user || !request.loginKey || !redisUrl) return null
+    if (!request.user || !request.loginId) return null
     const user = await fastify.prisma.user.findUnique({ where: { id: request.user.id } })
-    return user?.passwordHash ? { ...user, passwordHash: user.passwordHash } : null
+    return user && (await hasPassword(fastify.prisma, user.id)) ? user : null
   }
 
   fastify.get(
@@ -44,7 +43,9 @@ export async function registerTotpRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const user = await account(request)
       if (!user) return reply.code(401).send({ error: NOT_AUTHENTICATED })
-      return { enabled: user.totpVerified, backupCodesLeft: user.totpBackupCodes.length }
+      if (!user.twoFactorEnabled) return { enabled: false, backupCodesLeft: 0 }
+      const stored = await auth.api.viewBackupCodes({ body: { userId: user.id } })
+      return { enabled: true, backupCodesLeft: stored.backupCodes.length }
     },
   )
 
@@ -62,17 +63,23 @@ export async function registerTotpRoutes(fastify: FastifyInstance) {
       const user = await account(request)
       if (!user) return reply.code(401).send({ error: NOT_AUTHENTICATED })
       const { currentPassword } = passwordConfirmSchema.parse(request.body)
-      if (!(await verifyPassword(currentPassword, user.passwordHash))) {
-        return reply.code(400).send({ error: 'Current password is wrong' })
-      }
-      if (user.totpVerified) return reply.code(409).send({ error: 'Already enabled' })
+      if (user.twoFactorEnabled) return reply.code(409).send({ error: 'Already enabled' })
 
-      const pending = generateTotpSecret(user.email)
-      const redis = await getRedisClient(redisUrl)
-      await redis.set(totpPendingKey(user.id), pending.secret, {
-        expiration: { type: 'EX', value: ENROL_TTL_SECONDS },
-      })
-      return pending
+      const offered = await unlessRefused(
+        auth.api.enableTwoFactor({
+          body: { password: currentPassword },
+          headers: authHeaders(request),
+        }),
+      )
+      if (!offered || !('totpURI' in offered)) {
+        return reply.code(400).send({ error: WRONG_PASSWORD })
+      }
+      return {
+        uri: offered.totpURI,
+        secret: new URL(offered.totpURI).searchParams.get('secret'),
+        // Valid only once the first code is confirmed
+        backupCodes: offered.backupCodes,
+      }
     },
   )
 
@@ -82,7 +89,7 @@ export async function registerTotpRoutes(fastify: FastifyInstance) {
       schema: {
         body: totpSetupSchema,
         tags: ['auth'],
-        description: 'Confirm the first code and receive the backup codes',
+        description: 'Confirm the first code and switch two-factor authentication on',
       },
       config: limited,
     },
@@ -90,19 +97,17 @@ export async function registerTotpRoutes(fastify: FastifyInstance) {
       const user = await account(request)
       if (!user) return reply.code(401).send({ error: NOT_AUTHENTICATED })
       const { totpCode } = totpSetupSchema.parse(request.body)
-      const redis = await getRedisClient(redisUrl)
-      const secret = await redis.get(totpPendingKey(user.id))
-      if (!secret || !(await useTotpCode(redisUrl, user.id, secret, totpCode))) {
-        return reply.code(400).send({ error: 'Invalid code or the setup expired' })
-      }
-      const { codes, hashes } = newBackupCodes()
-      await fastify.prisma.user.update({
-        where: { id: user.id },
-        data: { totpSecret: sealTotpSecret(secret), totpVerified: true, totpBackupCodes: hashes },
-      })
-      await redis.del(totpPendingKey(user.id))
+      const confirmed = await unlessRefused(
+        auth.api.verifyTOTP({
+          body: { code: totpCode },
+          headers: authHeaders(request),
+          returnHeaders: true,
+        }),
+      )
+      if (!confirmed) return reply.code(400).send({ error: 'Invalid code' })
+      sendCookies(reply, confirmed.headers)
       void fastify.audit(user.id, 'auth.totp.enable', undefined, request.ip)
-      return { backupCodes: codes }
+      return { ok: true }
     },
   )
 
@@ -110,7 +115,7 @@ export async function registerTotpRoutes(fastify: FastifyInstance) {
     '/auth/totp/disable',
     {
       schema: {
-        body: totpDisableSchema,
+        body: passwordConfirmSchema,
         tags: ['auth'],
         description: 'Disable two-factor authentication',
       },
@@ -119,15 +124,16 @@ export async function registerTotpRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const user = await account(request)
       if (!user) return reply.code(401).send({ error: NOT_AUTHENTICATED })
-      const body = totpDisableSchema.parse(request.body)
-      if (
-        !user.totpVerified ||
-        !(await verifyPassword(body.currentPassword, user.passwordHash)) ||
-        !(await useSecondFactor(fastify.prisma, redisUrl, user, body.totpCode))
-      ) {
-        return reply.code(400).send({ error: 'Wrong password or code' })
-      }
-      await fastify.prisma.user.update({ where: { id: user.id }, data: totpDisabled })
+      const { currentPassword } = passwordConfirmSchema.parse(request.body)
+      const disabled = await unlessRefused(
+        auth.api.disableTwoFactor({
+          body: { password: currentPassword },
+          headers: authHeaders(request),
+          returnHeaders: true,
+        }),
+      )
+      if (!disabled) return reply.code(400).send({ error: WRONG_PASSWORD })
+      sendCookies(reply, disabled.headers)
       void fastify.audit(user.id, 'auth.totp.disable', undefined, request.ip)
       return { ok: true }
     },

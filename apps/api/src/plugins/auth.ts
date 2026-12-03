@@ -15,8 +15,8 @@
 import cookie from '@fastify/cookie'
 import crypto from 'node:crypto'
 import type { AuthenticatedUser } from '@termless/shared'
-import { getSession, sessionKey } from '@termless/auth'
 import fp from 'fastify-plugin'
+import { authHeaders, profileOf, sendCookies } from '../auth/http.js'
 import type { FastifyRequest } from 'fastify'
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
@@ -37,16 +37,11 @@ export const register = fp(async (fastify) => {
 
   fastify.decorateRequest('user', undefined as unknown as AuthenticatedUser)
 
-  const redisUrl = process.env.REDIS_URL
-  const sessionTtlSeconds = Number(process.env.SESSION_TTL_HOURS ?? 8) * 60 * 60
-
   fastify.addHook('onRequest', async (request, reply) => {
     if (isForeignOrigin(request)) {
       return reply.code(403).send({ error: 'Forbidden origin' })
     }
-    if (!redisUrl) return
     const authHeader = request.headers.authorization
-    const cookieToken = request.cookies.termless_session
 
     if (authHeader?.startsWith('Bearer ')) {
       const token = authHeader.slice(7)
@@ -78,20 +73,20 @@ export const register = fp(async (fastify) => {
           return
         }
       }
-
-      const user = await getSession(redisUrl, token, sessionTtlSeconds)
-      if (user) {
-        Object.assign(request, { user, loginKey: sessionKey(token) })
-        return
-      }
     }
 
-    if (cookieToken) {
-      const user = await getSession(redisUrl, cookieToken, sessionTtlSeconds)
-      if (user) {
-        Object.assign(request, { user, loginKey: sessionKey(cookieToken) })
-      }
-    }
+    if (!authHeader && !request.headers.cookie?.includes('session_token')) return
+    const found = await fastify.auth.api.getSession({
+      headers: authHeaders(request),
+      returnHeaders: true,
+    })
+    if (!found.response) return
+    // A refreshed login comes with a new cookie
+    sendCookies(reply, found.headers)
+    Object.assign(request, {
+      user: profileOf(found.response.user),
+      loginId: found.response.session.id,
+    })
   })
 
   // Enforced here, not by the page: with a default password only /auth/ works

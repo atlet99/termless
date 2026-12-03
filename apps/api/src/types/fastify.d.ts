@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import type { Auth } from '../auth/better-auth.js'
 import type { PrismaClient } from '@prisma/client'
 import type { AuthenticatedUser } from '@termless/shared'
 
@@ -19,10 +20,11 @@ declare module 'fastify' {
   interface FastifyRequest {
     user?: AuthenticatedUser
     /** Redis key of the login session; absent for API tokens. */
-    loginKey?: string
+    loginId?: string
   }
 
   interface FastifyInstance {
+    auth: Auth
     prisma: PrismaClient
     audit: (
       userId: string,

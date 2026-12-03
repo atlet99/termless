@@ -13,18 +13,20 @@
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/naming-convention, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/require-await, @typescript-eslint/restrict-template-expressions, @typescript-eslint/explicit-function-return-type, @typescript-eslint/no-non-null-assertion, @typescript-eslint/strict-boolean-expressions, unicorn/no-await-expression-member -- test doubles and fixtures */
-import { createSession, hashPassword } from '@termless/auth'
+import { hashPassword } from '@termless/auth'
 import { type TOTP, URI } from 'otpauth'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { buildApp } from '../src/app.js'
 import { findOrCreateOidcUser } from '../src/routes/auth/index.js'
+import { authStore, cookieOf } from './auth-store.js'
 
 type Row = Record<string, any>
 
 const PASSWORD = 'correct-horse-battery'
 const ADMIN_EMAIL = 'admin@example.com'
 const users: Row[] = []
+const store = authStore(users)
 const sessions: Row[] = [{ id: 's1', userId: 'dev', tool: 'BASH', tmuxSession: 'termless-s1' }]
 
 function matches(row: Row, where: Row): boolean {
@@ -32,34 +34,34 @@ function matches(row: Row, where: Row): boolean {
   return Object.entries(flat).every(([key, value]) => row[key] === value)
 }
 
-function table(rows: Row[]) {
+function table(source: Row[] | (() => Row[])) {
+  const all = () => (typeof source === 'function' ? source() : source)
   return {
-    findUnique: async ({ where }: Row) => rows.find((row) => matches(row, where)) ?? null,
+    findUnique: async ({ where }: Row) => all().find((row) => matches(row, where)) ?? null,
     findMany: async () => [],
+    findFirst: async ({ where }: Row) => all().find((row) => matches(row, where)) ?? null,
+    deleteMany: async ({ where }: Row) => {
+      const found = all().filter((row) => matches(row, where))
+      for (const row of found) all().splice(all().indexOf(row), 1)
+      return { count: found.length }
+    },
     create: async ({ data }: Row) => {
-      const row = { id: `u${rows.length}`, ...data }
-      rows.push(row)
+      const row = { id: `u${all().length}`, ...data }
+      all().push(row)
       return row
     },
     update: async ({ where, data }: Row) =>
-      Object.assign(rows.find((row) => matches(row, where))!, data),
-    updateMany: async ({ where, data }: Row) => {
-      const { totpBackupCodes, ...plain } = where
-      const found = rows.filter(
-        (row) =>
-          matches(row, plain) &&
-          (!totpBackupCodes || row.totpBackupCodes?.includes(totpBackupCodes.has)),
-      )
-      for (const row of found) Object.assign(row, data)
-      return { count: found.length }
-    },
+      Object.assign(all().find((row) => matches(row, where))!, data),
   }
 }
 
 const prisma: any = {
-  user: table(users),
+  user: table(() => store.tables.user),
   session: table(sessions),
   apiToken: table([]),
+  account: table(() => store.tables.account),
+  authSession: table(() => store.tables.authSession),
+  twoFactor: table(() => store.tables.twoFactor),
   webhook: table([]),
   auditLog: table([]),
 }
@@ -76,15 +78,25 @@ function login(email: string, totpCode?: string) {
   })
 }
 
-async function cookieFor(id: string): Promise<string> {
-  const user = users.find((row) => row.id === id)!
-  const token = await createSession(
-    'redis://fake',
-    { id, email: user.email, displayName: null, role: user.role },
-    60,
-  )
-  return `termless_session=${token}`
+const cookieFor = (id: string) => cookieOf(app, id)
+
+async function addUser(id: string, role: string, extra: Row = {}) {
+  store.tables.user.push({ id, role, email: `${id}@example.com`, displayName: id, ...extra })
+  store.tables.account.push({
+    id: `a-${id}`,
+    userId: id,
+    accountId: id,
+    providerId: 'credential',
+    password: await hashPassword(PASSWORD),
+  })
 }
+
+/** The Cookie header a response asks the browser to keep. */
+const issuedCookie = (response: { cookies: { name: string; value: string }[] }) =>
+  response.cookies
+    .filter(({ value }) => value !== '')
+    .map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
+    .join('; ')
 
 async function closeCode(cookie: string, path: string): Promise<number> {
   let closed: Promise<number> | undefined
@@ -101,17 +113,16 @@ async function closeCode(cookie: string, path: string): Promise<number> {
 }
 
 beforeAll(async () => {
-  const passwordHash = await hashPassword(PASSWORD)
   for (const [id, role] of [
     ['admin', 'ADMIN'],
     ['dev', 'DEVELOPER'],
     ['other', 'DEVELOPER'],
     ['viewer', 'VIEWER'],
-  ]) {
-    users.push({ id, role, email: `${id}@example.com`, displayName: null, passwordHash })
+  ] as const) {
+    await addUser(id, role)
   }
   process.env.RUNNER_URL = 'http://127.0.0.1:1'
-  app = await buildApp(prisma)
+  app = await buildApp(prisma, false, store.database)
   await app.ready()
 })
 
@@ -123,31 +134,35 @@ describe('first login of a privileged account', () => {
   it('leaves two-factor authentication to the user, with backup codes and an ADMIN reset', async () => {
     const plain = await login(ADMIN_EMAIL)
     expect(plain.statusCode).toBe(200)
-    expect(plain.cookies[0]).toMatchObject({ name: 'termless_session', httpOnly: true })
-    const cookie = `termless_session=${String(plain.cookies[0]?.value)}`
+    expect(plain.cookies[0]).toMatchObject({ name: 'termless.session_token', httpOnly: true })
+    let cookie = issuedCookie(plain)
     const post = (url: string, payload: Row) =>
       app.inject({ method: 'POST', url, headers: { cookie }, payload })
 
     expect((await post('/auth/totp/setup', { currentPassword: 'wrong' })).statusCode).toBe(400)
     const setup = await post('/auth/totp/setup', { currentPassword: PASSWORD })
     const totp = URI.parse(setup.json().uri) as TOTP
-    const code = totp.generate()
-    const enabled = await post('/auth/totp/verify', { totpCode: code })
-    const [backup = ''] = enabled.json().backupCodes as string[]
+    const [backup = ''] = setup.json().backupCodes as string[]
+    const confirmed = await post('/auth/totp/verify', { totpCode: totp.generate() })
+    expect(confirmed.statusCode).toBe(200)
+    cookie = issuedCookie(confirmed)
     // Secret and backup codes are not stored as they are
-    expect(users[0]?.totpSecret).not.toContain(totp.secret.base32)
-    expect(users[0]?.totpBackupCodes).not.toContain(backup)
+    expect(store.tables.twoFactor[0]?.secret).not.toContain(totp.secret.base32)
+    expect(store.tables.twoFactor[0]?.backupCodes).not.toContain(backup)
+    expect((await app.inject({ url: '/auth/totp', headers: { cookie } })).json().enabled).toBe(true)
 
     expect((await login(ADMIN_EMAIL)).json().code).toBe('TOTP_REQUIRED')
+    const code = totp.generate()
+    expect((await login(ADMIN_EMAIL, code)).statusCode).toBe(200)
+    // An observed code cannot be used a second time
     expect((await login(ADMIN_EMAIL, code)).statusCode).toBe(401)
     expect((await login(ADMIN_EMAIL, backup)).statusCode).toBe(200)
     expect((await login(ADMIN_EMAIL, backup)).statusCode).toBe(401)
 
-    const admin = await cookieFor('admin')
     const reset = await app.inject({
       method: 'POST',
       url: '/api/v1/admin/users/admin/totp/reset',
-      headers: { cookie: admin },
+      headers: { cookie: await cookieFor('admin') },
     })
     expect(reset.statusCode).toBe(200)
     expect((await login(ADMIN_EMAIL)).statusCode).toBe(200)
@@ -223,12 +238,18 @@ describe('role change', () => {
 describe('OIDC account linking', () => {
   const claims = { iss: 'https://idp.test', sub: 'abc', email: 'dev@example.com' }
 
+  it('gives a new account only to listed addresses', async () => {
+    const stranger = { ...claims, email: 'someone@elsewhere.test', email_verified: true }
+    expect(await findOrCreateOidcUser(app, stranger)).toBeNull()
+  })
+
   it('never takes over a password account or trusts an unverified email', async () => {
     expect(await findOrCreateOidcUser(app, { ...claims, email_verified: true })).toBeNull()
     expect(await findOrCreateOidcUser(app, { ...claims, email: 'new@example.com' })).toBeNull()
   })
 
   it('creates a user once and then matches by issuer and subject', async () => {
+    vi.stubEnv('OIDC_ALLOWED_EMAILS', '@example.com')
     const verified = { ...claims, email: 'sso@example.com', email_verified: true }
     const created = await findOrCreateOidcUser(app, verified)
     const again = await findOrCreateOidcUser(app, { ...claims, email: 'changed@example.com' })
@@ -236,17 +257,10 @@ describe('OIDC account linking', () => {
   })
 
   it('blocks everything until a default password is replaced', async () => {
-    users.push({
-      id: 'fresh',
-      role: 'DEVELOPER',
-      email: 'fresh@example.com',
-      displayName: null,
-      passwordHash: await hashPassword(PASSWORD),
-      mustChangePassword: true,
-    })
+    await addUser('fresh', 'DEVELOPER', { mustChangePassword: true })
     const entered = await login('fresh@example.com')
     expect(entered.json().user.mustChangePassword).toBe(true)
-    const cookie = `termless_session=${String(entered.json().token)}`
+    const cookie = issuedCookie(entered)
 
     const blocked = await app.inject({
       method: 'GET',
@@ -271,7 +285,7 @@ describe('OIDC account linking', () => {
     const allowed = await app.inject({
       method: 'GET',
       url: '/api/v1/sessions',
-      headers: { cookie: `termless_session=${String(changed.json().token)}` },
+      headers: { cookie: issuedCookie(changed) },
     })
     expect(allowed.statusCode).toBe(200)
   })

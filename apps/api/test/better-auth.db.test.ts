@@ -39,7 +39,7 @@ const url = process.env.TEST_DATABASE_URL
 
 describe.skipIf(url === undefined)('better-auth on PostgreSQL', () => {
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url ?? '' }) })
-  const auth = createAuth(prisma, { secret: randomUUID(), baseURL: 'http://localhost:3000' })
+  const auth = createAuth(prisma)
   const email = `${randomUUID()}@example.com`
   const password = 'an-existing-password'
 

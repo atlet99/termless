@@ -12,13 +12,12 @@
  * limitations under the License.
  */
 
-import { revokeUserSessions } from '@termless/auth'
 import { ROLE_NAMES, updateUserRoleSchema } from '@termless/shared'
 import { z } from 'zod'
 import type { FastifyInstance } from 'fastify'
 import { eraseUser } from '../../lib/data-lifecycle.js'
 import { containerProfile, runner, sessionPath } from '../../lib/runner.js'
-import { totpDisabled } from '../auth/totp.js'
+import { createAccount, endAllSessions, resetTwoFactor } from '../../auth/accounts.js'
 import { requireAdminIpAllowlist, requireRole } from '../../plugins/rbac.js'
 
 const createUserSchema = z.object({
@@ -39,17 +38,21 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
     },
     async () => {
       const prisma = fastify.prisma
-      return prisma.user.findMany({
+      const users = await prisma.user.findMany({
         select: {
           id: true,
           email: true,
           displayName: true,
           role: true,
           createdAt: true,
-          totpVerified: true,
+          twoFactorEnabled: true,
         },
         orderBy: { createdAt: 'desc' },
       })
+      return users.map(({ twoFactorEnabled, ...user }) => ({
+        ...user,
+        totpVerified: twoFactorEnabled,
+      }))
     },
   )
 
@@ -63,19 +66,12 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
       const { email, displayName, role, password } = createUserSchema.parse(request.body)
       const prisma = fastify.prisma
 
-      const { hashPassword } = await import('@termless/auth')
-      const passwordHash = password ? await hashPassword(password) : null
-
-      const user = await prisma.user.create({
-        data: {
-          email,
-          displayName: displayName ?? null,
-          role,
-          passwordHash,
-          // Whoever created the account knows this password
-          mustChangePassword: !!passwordHash,
-        },
-      })
+      const user = password
+        ? await createAccount(fastify.auth, prisma, { email, displayName, role, password })
+        : // Without a password: waits to be linked by single sign-on
+          await prisma.user.create({
+            data: { email: email.toLowerCase(), displayName: displayName ?? email, role },
+          })
       const adminUser = request.user
       if (!adminUser) return reply.code(401).send({ error: 'Unauthorized' })
       void fastify.audit(adminUser.id, 'admin.user.create', { userId: user.id }, request.ip)
@@ -93,9 +89,10 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
       const { id } = request.params as { id: string }
       const adminUser = request.user
       if (!adminUser) return reply.code(401).send({ error: 'Unauthorized' })
-      const { count } = await fastify.prisma.user.updateMany({ where: { id }, data: totpDisabled })
-      if (count === 0) return reply.code(404).send({ error: 'User not found' })
-      if (process.env.REDIS_URL) await revokeUserSessions(process.env.REDIS_URL, id)
+      if (!(await fastify.prisma.user.findUnique({ where: { id } }))) {
+        return reply.code(404).send({ error: 'User not found' })
+      }
+      await resetTwoFactor(fastify.auth, fastify.prisma, id)
       void fastify.audit(adminUser.id, 'admin.user.totpReset', { userId: id }, request.ip)
       return { ok: true }
     },
@@ -124,8 +121,8 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
         where: { id },
         data: { role },
       })
-      // The role is cached in the Redis session
-      if (process.env.REDIS_URL) await revokeUserSessions(process.env.REDIS_URL, id)
+      // The new role applies to a new login only
+      await endAllSessions(fastify.auth, id)
       void fastify.audit(adminUser.id, 'admin.user.updateRole', { userId: id, role }, request.ip)
       // Granted or revoked sudo applies now: running processes and live terminals end here.
       // Saving the same role again repeats the removal, in case the runner failed the first time
@@ -209,7 +206,6 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const { id } = request.params as { id: string }
       const prisma = fastify.prisma
-      const redisUrl = process.env.REDIS_URL
       const adminUser = request.user
       if (!adminUser) return reply.code(401).send({ error: 'Unauthorized' })
 
@@ -224,7 +220,7 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
 
       await prisma.session.deleteMany({ where: { userId: id } })
 
-      if (redisUrl) await revokeUserSessions(redisUrl, id)
+      await endAllSessions(fastify.auth, id)
 
       void fastify.audit(adminUser.id, 'admin.user.force_logout', { userId: id }, request.ip)
       return { ok: true, revokedSessions: sessions.length }

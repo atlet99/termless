@@ -92,6 +92,23 @@ export type PostAuthLoginResponses = {
     200: unknown;
 };
 
+export type PostAuthPasswordData = {
+    body: {
+        currentPassword: string;
+        newPassword: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/auth/password';
+};
+
+export type PostAuthPasswordResponses = {
+    /**
+     * Default Response
+     */
+    200: unknown;
+};
+
 export type PostAuthLogoutData = {
     body?: never;
     path?: never;
@@ -134,8 +151,24 @@ export type GetAuthOidcStartResponses = {
     200: unknown;
 };
 
-export type PostAuthTotpSetupData = {
+export type GetAuthTotpData = {
     body?: never;
+    path?: never;
+    query?: never;
+    url: '/auth/totp';
+};
+
+export type GetAuthTotpResponses = {
+    /**
+     * Default Response
+     */
+    200: unknown;
+};
+
+export type PostAuthTotpSetupData = {
+    body: {
+        currentPassword: string;
+    };
     path?: never;
     query?: never;
     url: '/auth/totp/setup';
@@ -158,6 +191,22 @@ export type PostAuthTotpVerifyData = {
 };
 
 export type PostAuthTotpVerifyResponses = {
+    /**
+     * Default Response
+     */
+    200: unknown;
+};
+
+export type PostAuthTotpDisableData = {
+    body: {
+        currentPassword: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/auth/totp/disable';
+};
+
+export type PostAuthTotpDisableResponses = {
     /**
      * Default Response
      */
@@ -690,6 +739,22 @@ export type PostApiV1AdminUsersResponses = {
     200: unknown;
 };
 
+export type PostApiV1AdminUsersByIdTotpResetData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/users/{id}/totp/reset';
+};
+
+export type PostApiV1AdminUsersByIdTotpResetResponses = {
+    /**
+     * Default Response
+     */
+    200: unknown;
+};
+
 export type PutApiV1AdminUsersByIdRoleData = {
     body: {
         role: 'VIEWER' | 'DEVELOPER' | 'OPERATOR' | 'ADMIN';
@@ -702,6 +767,22 @@ export type PutApiV1AdminUsersByIdRoleData = {
 };
 
 export type PutApiV1AdminUsersByIdRoleResponses = {
+    /**
+     * Default Response
+     */
+    200: unknown;
+};
+
+export type DeleteApiV1AdminUsersByIdData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/users/{id}';
+};
+
+export type DeleteApiV1AdminUsersByIdResponses = {
     /**
      * Default Response
      */
