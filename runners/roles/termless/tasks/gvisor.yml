@@ -22,10 +22,13 @@
   changed_when: false
 
 - name: Register runsc with Docker
-  when: '"runsc" not in (termless_runtimes.stdout | from_json)'
+  when: >-
+    termless_gvisor_args | difference((termless_runtimes.stdout | from_json).get('runsc', {})
+    .get('runtimeArgs', [])) | length > 0 or 'runsc' not in (termless_runtimes.stdout | from_json)
   block:
     - name: Add the runtime to daemon.json
-      ansible.builtin.command: runsc install
+      ansible.builtin.command:
+        argv: "{{ ['runsc', 'install', '--'] + termless_gvisor_args }}"
       changed_when: true
 
     # Runtimes are re-read on reload: running containers stay up

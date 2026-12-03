@@ -4,6 +4,9 @@ termless_registry: ghcr.io/atlet99/termless
 
 # Run user terminals under gVisor (runsc) instead of runc
 termless_gvisor: false
+# gVisor ignores setuid bits unless allowed, and with that sudo of the packages profile would not
+# work. The base profile keeps no-new-privileges, which still prevents it
+termless_gvisor_args: [--allow-suid]
 
 # Swap is added to hosts with less memory than this (MB)
 termless_swap_below_mb: 3072

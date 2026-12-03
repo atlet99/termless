@@ -46,7 +46,7 @@ whether user namespace remapping is active. It runs in the CI smoke job.
 ## Hardening a Linux host
 
 Status: the scripts and settings below follow the vendor documentation. The checks pass on `runc`
-without remapping; **`userns-remap` and `runsc` have not been run by this project yet**. Run
+without remapping; **`runsc` runs on the project's test server; `userns-remap` has not been run yet**. Run
 `make verify-isolation` after each step.
 
 ### 1. User namespace remapping
@@ -81,7 +81,7 @@ gVisor needs Linux on x86_64 or arm64 ([installation](https://gvisor.dev/docs/us
 
 ```bash
 sudo apt-get update && sudo apt-get install -y runsc   # after adding the gVisor repository
-sudo runsc install                                     # registers the runtime with Docker
+sudo runsc install -- --allow-suid                     # registers the runtime; sudo needs the flag
 sudo systemctl restart docker
 ```
 
