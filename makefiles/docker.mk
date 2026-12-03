@@ -19,8 +19,9 @@ VOLUMES_DIR     := test_results/volumes
 define generate_env
 @if [ ! -f .env ]; then \
 	echo "  Generating .env from .env.example with random secrets..."; \
-	_pg_pass=$$(openssl rand -hex 32) && \
-	_redis_pass=$$(openssl rand -hex 32) && \
+	umask 077; \
+	_pg_pass=$$(openssl rand -hex 32); \
+	_redis_pass=$$(openssl rand -hex 32); \
 	sed \
 		-e "s/^RUNNER_TOKEN=.*/RUNNER_TOKEN=$$(openssl rand -hex 32)/" \
 		-e "s/^ENCRYPTION_KEY=.*/ENCRYPTION_KEY=$$(openssl rand -hex 32)/" \

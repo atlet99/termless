@@ -27,7 +27,11 @@ endif
 $(shell [ -s "$(NVM_DIR)/nvm.sh" ] && . "$(NVM_DIR)/nvm.sh" && nvm use --silent 2>/dev/null || nvm install --lts 2>/dev/null)
 
 # Export PATH with nvm node for all recipe lines
-export PATH := $(shell bash -lc '[ -s "$(NVM_DIR)/nvm.sh" ] && . "$(NVM_DIR)/nvm.sh" && nvm use --silent >/dev/null 2>&1 && echo $$PATH')
+NVM_PATH := $(shell bash -lc '[ -s "$(NVM_DIR)/nvm.sh" ] && . "$(NVM_DIR)/nvm.sh" && nvm use --silent >/dev/null 2>&1 && echo $$PATH')
+# Without nvm (a server that only runs Docker) the system PATH must stay
+ifneq ($(NVM_PATH),)
+export PATH := $(NVM_PATH)
+endif
 export NVM_DIR
 
 include makefiles/colors.mk
