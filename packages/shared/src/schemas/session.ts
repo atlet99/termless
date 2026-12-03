@@ -40,7 +40,7 @@ export const sessionListSchema = z.array(sessionSchema)
 export const recordingSchema = z.object({
   id: z.string(),
   userId: z.string(),
-  sessionId: z.string(),
+  sessionId: z.string().nullable(),
   title: z.string().nullable(),
   filePath: z.string(),
   duration: z.number().nullable(),

@@ -14,16 +14,16 @@
 
 import { getRedisClient } from '@termless/auth'
 import { hasRole, terminalConnectionsTotal, terminalDuration } from '@termless/shared'
-import { StringDecoder } from 'node:string_decoder'
 
 import { bridge } from '../lib/bridge.js'
 import { eventBus } from '../lib/event-bus.js'
-import { startRecording } from '../lib/recording.js'
+import { parseResize, startRecording } from '../lib/recording.js'
 import { attachTerminal, ensureTerminal } from '../lib/runner.js'
 import { closeWhenRevoked, linkKey } from '../lib/share-links.js'
 import { triggerWebhook } from '../routes/webhooks/index.js'
 
-import type { RecordingSession } from '../lib/recording.js'
+import type { Recording, TerminalSize } from '../lib/recording.js'
+import type { Session } from '@prisma/client'
 import type { Role } from '@termless/shared'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { WebSocket } from 'ws'
@@ -47,15 +47,23 @@ async function hasInvite(
 
 async function saveRecording(
   fastify: FastifyInstance,
-  recording: RecordingSession,
-  userId: string,
-  sessionId: string,
+  recording: Recording,
+  session: Session,
   ip: string,
 ) {
-  const { duration, sizeBytes } = recording.stop()
-  await fastify.prisma.recording.create({
-    data: { userId, sessionId, filePath: recording.filePath, duration, sizeBytes },
-  })
+  const { duration, sizeBytes } = await recording.stop()
+  const { userId, id: sessionId } = session
+  const data = {
+    userId,
+    title: session.name ?? session.tool,
+    filePath: recording.filePath,
+    duration,
+    sizeBytes,
+  }
+  // Closing a session ends the recording: the session row may already be gone
+  await fastify.prisma.recording
+    .create({ data: { ...data, sessionId } })
+    .catch(() => fastify.prisma.recording.create({ data }))
   void fastify.audit(userId, 'recording.stop', { sessionId, duration }, ip)
   void triggerWebhook(fastify, 'recording.completed', { sessionId, duration, sizeBytes }, userId)
   eventBus.publish(userId, {
@@ -70,7 +78,16 @@ async function handleTerminal(
   socket: WebSocket,
   request: FastifyRequest,
 ) {
-  const pipe = bridge(socket)
+  let recording: Recording | null = null
+  let size: TerminalSize = { cols: 80, rows: 24 }
+  const pipe = bridge(socket, (data, isBinary) => {
+    const next = isBinary ? undefined : parseResize(data)
+    if (next) {
+      size = next
+      recording?.resize(next)
+    }
+    return true
+  })
   const user = request.user
   if (!user) {
     socket.close(4001, 'Unauthorized')
@@ -104,9 +121,8 @@ async function handleTerminal(
   }
   if (socket.readyState !== socket.OPEN) return
 
-  let recording: RecordingSession | null = null
   if (query.record === 'true' && isOwner) {
-    recording = startRecording(user.id, sessionId, 80, 24)
+    recording = startRecording(user.id, sessionId, size)
     void fastify.audit(user.id, 'recording.start', { sessionId }, request.ip)
   }
 
@@ -124,15 +140,14 @@ async function handleTerminal(
     terminalDuration.observe({ tool: session.tool }, (Date.now() - connectionStart) / 1000)
     touch()
     if (recording) {
-      saveRecording(fastify, recording, user.id, sessionId, request.ip).catch((error: unknown) => {
+      saveRecording(fastify, recording, session, request.ip).catch((error: unknown) => {
         request.log.error({ error, sessionId }, 'Failed to save recording')
       })
     }
   })
 
-  const decoder = new StringDecoder('utf8')
   pipe.connect(attachTerminal(session), (data) => {
-    recording?.write(decoder.write(data))
+    recording?.write(data)
   })
 }
 

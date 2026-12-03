@@ -120,8 +120,9 @@ model Recording {
   id         String    @id @default(cuid())
   userId     String
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sessionId  String
-  session    Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  // A recording outlives its session
+  sessionId  String?
+  session    Session?  @relation(fields: [sessionId], references: [id], onDelete: SetNull)
   title      String?
   filePath   String
   duration   Int?

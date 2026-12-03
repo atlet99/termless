@@ -12,73 +12,91 @@
  * limitations under the License.
  */
 
-import { createWriteStream, mkdirSync, statSync } from 'node:fs'
+import { createWriteStream, mkdirSync } from 'node:fs'
 import path from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
+import { finished } from 'node:stream/promises'
 
-import pino from 'pino'
-
-import type { Writable } from 'node:stream'
-
-const logger = pino({ name: 'recording', level: process.env.LOG_LEVEL ?? 'info' })
-
-// eslint-disable-next-line sonarjs/publicly-writable-directories -- recordings are per-user, not public
-const RECORDINGS_DIR = process.env.RECORDINGS_DIR ?? '/tmp/termless-recordings'
-
-export interface RecordingSession {
-  stream: Writable
-  filePath: string
-  startTime: number
-  write: (data: string) => void
-  stop: () => { duration: number; sizeBytes: number }
+export interface TerminalSize {
+  cols: number
+  rows: number
 }
 
-export function startRecording(
-  userId: string,
-  sessionId: string,
-  cols: number,
-  rows: number,
-): RecordingSession {
-  const userDirectory = path.join(RECORDINGS_DIR, userId)
-  mkdirSync(userDirectory, { recursive: true })
+export interface Recording {
+  filePath: string
+  write: (data: Buffer) => void
+  resize: (size: TerminalSize) => void
+  stop: () => Promise<{ duration: number; sizeBytes: number }>
+}
 
-  const filename = `${sessionId}-${Date.now()}.cast`
-  const filePath = path.join(userDirectory, filename)
+// A flooding process must not fill the disk shared with every other recording
+const maxBytes = () => (Number(process.env.RECORDING_MAX_MB) || 50) * 1024 * 1024
 
-  const stream = createWriteStream(filePath)
+/** Writes an asciicast v2 file. */
+export function startRecording(userId: string, sessionId: string, size: TerminalSize): Recording {
+  // eslint-disable-next-line sonarjs/publicly-writable-directories -- recordings are per-user, not public
+  const directory = path.join(process.env.RECORDINGS_DIR ?? '/tmp/termless-recordings', userId)
+  mkdirSync(directory, { recursive: true })
+
   const startTime = Date.now()
-
-  const header = JSON.stringify({
-    version: 2,
-    width: cols,
-    height: rows,
-    timestamp: Math.floor(startTime / 1000),
-    title: `Session ${sessionId}`,
+  const filePath = path.join(directory, `${sessionId}-${startTime}.cast`)
+  const stream = createWriteStream(filePath)
+  // Observed here so that a full disk cannot crash the process; stop() reports it
+  const done = finished(stream)
+  done.catch(() => {
+    // reported by stop()
   })
-  stream.write(`${header}\n`)
+  const decoder = new StringDecoder('utf8')
+  let sizeBytes = 0
+  let started = false
 
-  logger.info({ userId, sessionId, filePath }, 'Recording started')
-
-  function write(data: string): void {
-    const elapsed = (Date.now() - startTime) / 1000
-    const event = JSON.stringify([elapsed, 'o', data])
-    stream.write(`${event}\n`)
+  const line = (value: unknown) => {
+    const text = `${JSON.stringify(value)}\n`
+    sizeBytes += Buffer.byteLength(text)
+    stream.write(text)
+  }
+  const elapsed = () => (Date.now() - startTime) / 1000
+  // The header is written late so that it carries the size the browser reported
+  const header = () => {
+    if (started) return
+    started = true
+    line({
+      version: 2,
+      width: size.cols,
+      height: size.rows,
+      timestamp: Math.floor(startTime / 1000),
+    })
   }
 
-  function stop(): { duration: number; sizeBytes: number } {
-    const duration = Math.round((Date.now() - startTime) / 1000)
-    stream.end()
-
-    let sizeBytes = 0
-    try {
-      const stat = statSync(filePath)
-      sizeBytes = stat.size
-    } catch {
-      // file may not exist yet
-    }
-
-    logger.info({ userId, sessionId, duration, sizeBytes }, 'Recording stopped')
-    return { duration, sizeBytes }
+  return {
+    filePath,
+    write(data) {
+      header()
+      const text = decoder.write(data)
+      if (text && sizeBytes < maxBytes()) line([elapsed(), 'o', text])
+    },
+    resize(next) {
+      if (next.cols === size.cols && next.rows === size.rows) return
+      size = next
+      if (started) line([elapsed(), 'r', `${next.cols}x${next.rows}`])
+    },
+    async stop() {
+      header()
+      stream.end()
+      await done
+      return { duration: Math.round(elapsed()), sizeBytes }
+    },
   }
+}
 
-  return { stream, filePath, startTime, write, stop }
+/** The size from a resize control frame of the terminal protocol. */
+export function parseResize(frame: Buffer): TerminalSize | undefined {
+  try {
+    const { type, cols, rows } = JSON.parse(frame.toString()) as Record<string, unknown>
+    if (type !== 'resize') return
+    if (!Number.isInteger(cols) || !Number.isInteger(rows)) return
+    return { cols: cols as number, rows: rows as number }
+  } catch {
+    return
+  }
 }
