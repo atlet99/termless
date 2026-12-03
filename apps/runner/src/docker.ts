@@ -67,9 +67,14 @@ export const containerName = (userId: string) => `termless-user-${userId}`
 const networkName = (userId: string) =>
   process.env.EGRESS_CONTAINER ? `${NETWORK}-${userId}` : NETWORK
 
-// The suffix recreates containers made before the proxy got a fixed address
+// Containers whose label differs are recreated: a new profile, network layout or runtime
 const containerSpec = (userId: string, profile: Profile) =>
-  `${profile}:${networkName(userId)}${process.env.EGRESS_CONTAINER ? ':pinned' : ''}`
+  [
+    profile,
+    networkName(userId),
+    ...(process.env.EGRESS_CONTAINER ? ['pinned'] : []),
+    ...(process.env.WORKSPACE_RUNTIME ? [process.env.WORKSPACE_RUNTIME] : []),
+  ].join(':')
 
 /**
  * The proxy takes the last host address of each user network. gVisor cannot use Docker's embedded

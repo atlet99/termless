@@ -53,6 +53,7 @@
              | map(attribute='key') | map('regex_replace', '^REMOTE_APP_', '')
              | zip(dotenv | dict2items | selectattr('key', 'match', '^REMOTE_APP_')
              | map(attribute='value'))) }}
+        termless_gvisor: "{{ dotenv.REMOTE_GVISOR | default('false') | bool }}"
         termless_registry_item: "{{ dotenv.REMOTE_REGISTRY_KEYCHAIN_ITEM | default('') }}"
       changed_when: false
       no_log: true

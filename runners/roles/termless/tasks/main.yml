@@ -18,6 +18,11 @@
   ansible.builtin.import_tasks: docker.yml
   tags: [docker]
 
+- name: Install gVisor
+  ansible.builtin.import_tasks: gvisor.yml
+  when: termless_gvisor
+  tags: [gvisor]
+
 - name: Run Termless
   ansible.builtin.import_tasks: app.yml
   tags: [app]

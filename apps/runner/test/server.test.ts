@@ -31,6 +31,15 @@ afterAll(async () => {
 })
 
 describe('runner', () => {
+  it('replaces containers when the runtime changes', () => {
+    const before = runArguments('u1').find((part) => part.startsWith('termless.spec='))
+    vi.stubEnv('WORKSPACE_RUNTIME', 'runsc')
+    const command = runArguments('u1')
+    vi.unstubAllEnvs()
+    expect(command.join(' ')).toContain('--runtime runsc')
+    expect(command).toContain(`${before ?? ''}:runsc`)
+  })
+
   it('rejects callers without the token', async () => {
     const response = await app.inject({ method: 'DELETE', url: SESSION_URL })
     expect(response.statusCode).toBe(401)

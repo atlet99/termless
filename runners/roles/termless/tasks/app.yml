@@ -39,6 +39,7 @@
       WORKSPACE_MEMORY: "{{ termless_workspace_memory }}"
       TERMLESS_REGISTRY: "{{ termless_registry }}"
       TERMLESS_TAG: "{{ termless_tag }}"
+      WORKSPACE_RUNTIME: "{{ 'runsc' if termless_gvisor else '' }}"
 
 - name: Sign in to a private registry
   community.docker.docker_login:
