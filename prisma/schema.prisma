@@ -30,6 +30,13 @@ model User {
   envVars            UserEnvVar[]
   sessionTemplates   SessionTemplate[]
   webhooks           Webhook[]
+  // Tables of better-auth (docs/auth-migration.md)
+  emailVerified      Boolean           @default(false)
+  image              String?
+  twoFactorEnabled   Boolean           @default(false)
+  authSessions       AuthSession[]
+  accounts           Account[]
+  twoFactors         TwoFactor[]
 
   @@unique([oidcIssuer, oidcSubject])
 }
@@ -195,4 +202,64 @@ model Webhook {
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+}
+
+/// Login sessions of better-auth; `Session` is a terminal session
+model AuthSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId             String
+  providerId            String
+  password              String?
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model TwoFactor {
+  id                      String    @id @default(cuid())
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secret                  String
+  backupCodes             String
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+
+  @@index([userId])
+  @@index([secret])
 }

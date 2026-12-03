@@ -33,6 +33,7 @@
     "@scalar/fastify-api-reference": "^1.86.1",
     "@termless/auth": "workspace:*",
     "@termless/shared": "workspace:*",
+    "better-auth": "1.7.29",
     "fastify": "catalog:",
     "fastify-plugin": "^5.1.0",
     "openid-client": "^6.9.1",
