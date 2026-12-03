@@ -44,8 +44,10 @@ export async function registerWebhookRoutes(fastify: FastifyInstance) {
       const user = request.user
       if (!user) return reply.code(401).send({ error: 'Unauthorized' })
 
+      // The signing secret is shown only once, when the webhook is created
       return fastify.prisma.webhook.findMany({
         where: { userId: user.id },
+        omit: { secret: true },
         orderBy: { createdAt: 'desc' },
       })
     },
@@ -88,6 +90,7 @@ export async function registerWebhookRoutes(fastify: FastifyInstance) {
         url: webhook.url,
         events: webhook.events,
         active: webhook.active,
+        secret,
         createdAt: webhook.createdAt.toISOString(),
       })
     },
@@ -117,7 +120,7 @@ export async function registerWebhookRoutes(fastify: FastifyInstance) {
       }
 
       const data: Record<string, unknown> = {}
-      if (body.url !== undefined) data.url = body.url
+      if (body.url !== undefined) Object.assign(data, { url: body.url, failing: false })
       if (body.events !== undefined) data.events = body.events
 
       const webhook = await fastify.prisma.webhook.update({
@@ -130,6 +133,7 @@ export async function registerWebhookRoutes(fastify: FastifyInstance) {
         url: webhook.url,
         events: webhook.events,
         active: webhook.active,
+        failing: webhook.failing,
         createdAt: webhook.createdAt.toISOString(),
         updatedAt: webhook.updatedAt.toISOString(),
       }
@@ -160,6 +164,47 @@ export async function registerWebhookRoutes(fastify: FastifyInstance) {
   )
 }
 
+const RETRY_DELAYS_MS = [5000, 25_000, 125_000]
+
+interface Delivery {
+  url: string
+  headers: Record<string, string>
+  body: string
+}
+
+async function attempt({ url, headers, body }: Delivery): Promise<void> {
+  const status = await postToPublicUrl(url, headers, body)
+  if (status < 200 || status >= 300) throw new Error(`Receiver answered ${status}`)
+}
+
+/** Retries with growing pauses; a webhook that never accepts the event is marked as failing. */
+// shortcut: pending retries live in memory and are lost on restart; use a queue if that matters
+async function deliver(
+  fastify: FastifyInstance,
+  webhookId: string,
+  delivery: Delivery,
+  retry = 0,
+): Promise<void> {
+  let failing = false
+  try {
+    await attempt(delivery)
+  } catch (error) {
+    fastify.log.warn({ error, webhookId, retry }, 'Webhook delivery failed')
+    const delay = RETRY_DELAYS_MS[retry]
+    if (delay !== undefined) {
+      setTimeout(() => void deliver(fastify, webhookId, delivery, retry + 1), delay).unref()
+      return
+    }
+    failing = true
+  }
+  // updateMany: the webhook may have been deleted meanwhile
+  await fastify.prisma.webhook
+    .updateMany({ where: { id: webhookId, failing: !failing }, data: { failing } })
+    .catch((error: unknown) => {
+      fastify.log.error({ error, webhookId }, 'Failed to store webhook state')
+    })
+}
+
 export async function triggerWebhook(
   fastify: FastifyInstance,
   event: string,
@@ -174,19 +219,13 @@ export async function triggerWebhook(
   for (const webhook of webhooks) {
     const body = JSON.stringify({ event, payload, timestamp: Date.now() })
     const signature = `sha256=${crypto.createHmac('sha256', webhook.secret).update(body).digest('hex')}`
-
-    await postToPublicUrl(
-      webhook.url,
-      /* eslint-disable @typescript-eslint/naming-convention -- HTTP headers must be lowercase */
-      {
-        'content-type': 'application/json',
-        'x-termless-signature': signature,
-        'x-termless-event': event,
-      },
-      /* eslint-enable @typescript-eslint/naming-convention */
-      body,
-    ).catch((error: unknown) => {
-      fastify.log.warn({ error, webhookId: webhook.id }, 'Webhook delivery failed')
-    })
+    /* eslint-disable @typescript-eslint/naming-convention -- HTTP headers must be lowercase */
+    const headers = {
+      'content-type': 'application/json',
+      'x-termless-signature': signature,
+      'x-termless-event': event,
+    }
+    /* eslint-enable @typescript-eslint/naming-convention */
+    void deliver(fastify, webhook.id, { url: webhook.url, headers, body })
   }
 }
