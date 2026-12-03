@@ -28,6 +28,13 @@ import { recordingsSaved } from '../src/ws/terminal.js'
 import type { AddressInfo } from 'node:net'
 
 const REDIS = 'redis://fake'
+const DEVELOPER = {
+  id: 'dev',
+  email: 'dev@example.com',
+  displayName: null,
+  role: 'DEVELOPER',
+} as const
+const SESSIONS_URL = '/api/v1/sessions'
 const calls: string[] = []
 const saved: object[] = []
 const bodies: string[] = []
@@ -104,11 +111,7 @@ afterAll(async () => {
 
 describe('terminal bridge', () => {
   it('delivers keystrokes sent immediately, keeping frame types', async () => {
-    const token = await createSession(
-      REDIS,
-      { id: 'dev', email: 'dev@example.com', displayName: null, role: 'DEVELOPER' },
-      60,
-    )
+    const token = await createSession(REDIS, DEVELOPER, 60)
     const echoed: [string, boolean][] = []
     const socket: any = await app.injectWS(
       '/ws/terminal/s1',
@@ -160,11 +163,7 @@ describe('sudo permission', () => {
 
 describe('sharing', () => {
   it('disconnects a viewer after the owner revokes the links', async () => {
-    const token = await createSession(
-      REDIS,
-      { id: 'dev', email: 'dev@example.com', displayName: null, role: 'DEVELOPER' },
-      60,
-    )
+    const token = await createSession(REDIS, DEVELOPER, 60)
     const headers = { cookie: `termless_session=${token}` }
     const created = await app.inject({
       method: 'POST',
@@ -196,16 +195,12 @@ describe('sharing', () => {
 
 describe('session templates', () => {
   it('applies directory, variables and start-up commands', async () => {
-    const token = await createSession(
-      REDIS,
-      { id: 'dev', email: 'dev@example.com', displayName: null, role: 'DEVELOPER' },
-      60,
-    )
+    const token = await createSession(REDIS, DEVELOPER, 60)
     calls.length = 0
     bodies.length = 0
     const response = await app.inject({
       method: 'POST',
-      url: '/api/v1/sessions',
+      url: SESSIONS_URL,
       headers: { cookie: `termless_session=${token}` },
       payload: { tool: 'CLAUDE', templateId: 't1' },
     })
@@ -227,11 +222,7 @@ describe('session templates', () => {
 describe('shutdown', () => {
   it('stores a running recording before the API exits', async () => {
     vi.stubEnv('RECORDINGS_DIR', await mkdtemp(path.join(tmpdir(), 'cast-')))
-    const token = await createSession(
-      REDIS,
-      { id: 'dev', email: 'dev@example.com', displayName: null, role: 'DEVELOPER' },
-      60,
-    )
+    const token = await createSession(REDIS, DEVELOPER, 60)
     // A real socket: the in-memory one of injectWS does not behave like TCP on shutdown
     const closing = await buildApp(prisma)
     const address = await closing.listen({ port: 0, host: '127.0.0.1' })
@@ -247,5 +238,32 @@ describe('shutdown', () => {
     await recordingsSaved()
     vi.unstubAllEnvs()
     expect(saved).toHaveLength(1)
+  })
+})
+
+interface Spec {
+  paths: Record<
+    string,
+    { post?: { requestBody: { content: Record<string, { schema: { properties: object } }> } } }
+  >
+}
+
+describe('route schemas', () => {
+  it('rejects an invalid body and describes bodies in the OpenAPI spec', async () => {
+    const token = await createSession(REDIS, DEVELOPER, 60)
+    const headers = { cookie: `termless_session=${token}` }
+    const response = await app.inject({
+      method: 'POST',
+      url: SESSIONS_URL,
+      headers,
+      payload: { tool: 'zsh' },
+    })
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toMatchObject({ error: 'Invalid request' })
+
+    const document = await app.inject({ url: '/openapi.json', headers })
+    const spec = document.json<Spec>()
+    const body = spec.paths[SESSIONS_URL]?.post?.requestBody.content['application/json']
+    expect(body?.schema.properties).toHaveProperty('tool')
   })
 })
