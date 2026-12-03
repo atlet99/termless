@@ -43,7 +43,7 @@ export async function registerTokenRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/tokens',
     {
-      schema: { tags: ['tokens'], description: 'Create API token' },
+      schema: { body: createApiTokenSchema, tags: ['tokens'], description: 'Create API token' },
       preHandler: [requireRole('DEVELOPER')],
     },
     async (request, reply) => {

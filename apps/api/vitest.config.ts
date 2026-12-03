@@ -15,7 +15,18 @@
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
+  resolve: {
+    // in-memory Redis, so the integration tests need no running services
+    alias: { redis: new URL('test/fake-redis.ts', import.meta.url).pathname },
+  },
   test: {
+    server: { deps: { inline: [/@termless/] } },
+    /* eslint-disable @typescript-eslint/naming-convention -- environment variables */
+    env: {
+      REDIS_URL: 'redis://fake',
+      ENCRYPTION_KEY: '0'.repeat(64),
+    },
+    /* eslint-enable @typescript-eslint/naming-convention */
     globals: true,
     environment: 'node',
     include: ['test/**/*.test.ts', 'src/**/*.test.ts'],

@@ -12,7 +12,13 @@
  * limitations under the License.
  */
 
+import { useState } from 'react'
+import { ToolVersions } from './ToolVersions'
+import { toast } from 'sonner'
+import { ChangePasswordForm } from './ChangePasswordForm'
+import { TwoFactorSettings } from './TwoFactorSettings'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { api } from '../lib/api'
 import { CURSOR_STYLES, TERMINAL_FONTS, TERMINAL_THEMES } from '../lib/terminal-themes'
 
@@ -27,8 +33,17 @@ interface SettingsPanelProps {
   onClose: () => void
 }
 
+const inputStyle = {
+  background: 'var(--color-surface-2)',
+  border: '1px solid var(--color-border)',
+  color: 'var(--color-text)',
+}
+
 export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
+  // Reading versions starts the user's container: only when asked for
+  const [showTools, setShowTools] = useState(false)
 
   const updatePreferences = useMutation({
     mutationFn: (prefs: Record<string, string | number>) => api.updatePreferences(prefs),
@@ -38,18 +53,33 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-xl p-6 shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center"
+      style={{ background: 'var(--color-overlay)', backdropFilter: 'blur(4px)' }}
+    >
+      <div
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl p-6 shadow-2xl"
+        style={{
+          background: 'var(--color-surface)',
+          border: '1px solid var(--color-border)',
+        }}
+      >
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-lg font-semibold text-zinc-100">Settings</h2>
-          <button type="button" onClick={onClose} className="text-zinc-400 hover:text-zinc-100">
+          <h2 className="text-lg font-semibold text-[var(--color-text)]">
+            {t('dashboard.settings')}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
+          >
             &times;
           </button>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label htmlFor="theme" className="block text-sm text-zinc-400 mb-1">
+            <label htmlFor="theme" className="block text-sm text-[var(--color-text-dim)] mb-1">
               Theme
             </label>
             <select
@@ -58,7 +88,8 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
               onChange={(e) => {
                 updatePreferences.mutate({ terminalTheme: e.target.value })
               }}
-              className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-zinc-100"
+              className="w-full px-3 py-2 rounded-lg text-sm"
+              style={inputStyle}
             >
               {Object.keys(TERMINAL_THEMES).map((themeName) => (
                 <option key={themeName} value={themeName}>
@@ -69,7 +100,7 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
           </div>
 
           <div>
-            <label htmlFor="font" className="block text-sm text-zinc-400 mb-1">
+            <label htmlFor="font" className="block text-sm text-[var(--color-text-dim)] mb-1">
               Font
             </label>
             <select
@@ -78,7 +109,8 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
               onChange={(e) => {
                 updatePreferences.mutate({ terminalFont: e.target.value })
               }}
-              className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-zinc-100"
+              className="w-full px-3 py-2 rounded-lg text-sm"
+              style={inputStyle}
             >
               {TERMINAL_FONTS.map((font) => (
                 <option key={font} value={font}>
@@ -89,14 +121,14 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
           </div>
 
           <div>
-            <label htmlFor="fontSize" className="block text-sm text-zinc-400 mb-1">
+            <label htmlFor="fontSize" className="block text-sm text-[var(--color-text-dim)] mb-1">
               Font Size: {preferences.terminalSize}px
             </label>
             <input
               id="fontSize"
               type="range"
               min={12}
-              max={20}
+              max={28}
               value={preferences.terminalSize}
               onChange={(e) => {
                 updatePreferences.mutate({ terminalSize: Number(e.target.value) })
@@ -106,7 +138,7 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
           </div>
 
           <div>
-            <label htmlFor="cursor" className="block text-sm text-zinc-400 mb-1">
+            <label htmlFor="cursor" className="block text-sm text-[var(--color-text-dim)] mb-1">
               Cursor Style
             </label>
             <select
@@ -115,7 +147,8 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
               onChange={(e) => {
                 updatePreferences.mutate({ cursorStyle: e.target.value })
               }}
-              className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-zinc-100"
+              className="w-full px-3 py-2 rounded-lg text-sm"
+              style={inputStyle}
             >
               {CURSOR_STYLES.map((style) => (
                 <option key={style} value={style}>
@@ -124,6 +157,39 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
               ))}
             </select>
           </div>
+
+          <details
+            onToggle={(event) => {
+              if (event.currentTarget.open) setShowTools(true)
+            }}
+          >
+            <summary className="cursor-pointer text-sm text-[var(--color-text)]">
+              {t('tools.title')}
+            </summary>
+            <div className="pt-3">{showTools && <ToolVersions />}</div>
+          </details>
+
+          <details>
+            <summary className="cursor-pointer text-sm text-[var(--color-text)]">
+              {t('twoFactor.title')}
+            </summary>
+            <div className="pt-3">
+              <TwoFactorSettings />
+            </div>
+          </details>
+
+          <details>
+            <summary className="cursor-pointer text-sm text-[var(--color-text)]">
+              {t('password.title')}
+            </summary>
+            <div className="pt-3">
+              <ChangePasswordForm
+                onChanged={() => {
+                  toast.success(t('password.changed'))
+                }}
+              />
+            </div>
+          </details>
         </div>
       </div>
     </div>

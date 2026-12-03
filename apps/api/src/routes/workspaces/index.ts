@@ -12,49 +12,34 @@
  * limitations under the License.
  */
 
-import { createWorkspaceSchema } from '@termless/shared'
-import { exec } from 'node:child_process'
-import { promisify } from 'node:util'
-import path from 'node:path'
+import { cloneWorkspaceSchema, createWorkspaceSchema } from '@termless/shared'
 import type { FastifyInstance } from 'fastify'
+import { eventBus } from '../../lib/event-bus.js'
+import { runner } from '../../lib/runner.js'
 import { requireRole } from '../../plugins/rbac.js'
 import { triggerWebhook } from '../webhooks/index.js'
 
-const execAsync = promisify(exec)
+const WORKSPACE_HOME = '/home/node'
 
-const WORKSPACE_ROOT = process.env.WORKSPACE_ROOT || '/workspace'
+const workspacePath = (userId: string, name: string) => `/users/${userId}/workspaces/${name}`
 
-function validateWorkspacePath(workspacePath: string): boolean {
-  // Must be within workspace root
-  if (!workspacePath.startsWith(WORKSPACE_ROOT)) return false
-  // Must not contain path traversal
-  if (workspacePath.includes('..')) return false
-  // Must not escape to system directories
-  const normalized = path.normalize(workspacePath)
-  return normalized.startsWith(WORKSPACE_ROOT)
-}
-
-async function getGitStatus(
-  workspacePath: string,
-  systemUid: number,
-): Promise<{
-  branch: string
-  changedFiles: number
-}> {
-  try {
-    const { stdout: branch } = await execAsync(
-      `sudo -u termless-user-${systemUid} git -C ${workspacePath} branch --show-current`,
-    )
-    const { stdout: status } = await execAsync(
-      `sudo -u termless-user-${systemUid} git -C ${workspacePath} status --porcelain`,
-    )
-    return {
-      branch: branch.trim(),
-      changedFiles: status.split('\n').filter(Boolean).length,
-    }
-  } catch {
-    return { branch: '', changedFiles: 0 }
-  }
+async function addWorkspace(
+  fastify: FastifyInstance,
+  userId: string,
+  name: string,
+  cloneUrl?: string,
+) {
+  await runner('PUT', workspacePath(userId, name), cloneUrl ? { cloneUrl } : {})
+  const workspace = await fastify.prisma.workspace.create({
+    data: { userId, name, path: `${WORKSPACE_HOME}/${name}` },
+  })
+  void triggerWebhook(fastify, 'workspace.created', { workspaceId: workspace.id }, userId)
+  eventBus.publish(userId, {
+    type: 'workspace.created',
+    timestamp: new Date().toISOString(),
+    data: { workspaceId: workspace.id, name },
+  })
+  return workspace
 }
 
 export async function registerWorkspaceRoutes(fastify: FastifyInstance) {
@@ -86,62 +71,81 @@ export async function registerWorkspaceRoutes(fastify: FastifyInstance) {
       const { id } = request.params as { id: string }
       const user = request.user
       if (!user) return reply.code(401).send({ error: 'Unauthorized' })
-      const prisma = fastify.prisma
 
-      const workspace = await prisma.workspace.findFirst({
-        where: { id, userId: user.id },
-      })
-      if (!workspace) {
-        return reply.code(404).send({ error: 'Workspace not found' })
-      }
+      const workspace = await fastify.prisma.workspace.findFirst({ where: { id, userId: user.id } })
+      if (!workspace) return reply.code(404).send({ error: 'Workspace not found' })
 
-      const dbUser = await prisma.user.findUnique({
-        where: { id: user.id },
-        select: { systemUid: true },
-      })
-      const systemUid = dbUser?.systemUid
-      if (!systemUid) {
-        return reply.code(400).send({ error: 'User not provisioned' })
-      }
+      return runner<{ branch: string; changedFiles: number }>(
+        'GET',
+        `${workspacePath(user.id, workspace.name)}/git-status`,
+      )
+    },
+  )
 
-      const gitStatus = await getGitStatus(workspace.path, systemUid)
-      return gitStatus
+  fastify.get(
+    '/api/v1/workspaces/:id/files',
+    {
+      schema: {
+        tags: ['workspaces'],
+        description: 'Get file tree for workspace (shallow, 2 levels)',
+      },
+      preHandler: [requireRole('DEVELOPER')],
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string }
+      const user = request.user
+      if (!user) return reply.code(401).send({ error: 'Unauthorized' })
+
+      const workspace = await fastify.prisma.workspace.findFirst({ where: { id, userId: user.id } })
+      if (!workspace) return reply.code(404).send({ error: 'Workspace not found' })
+
+      return runner<{ entries: unknown[] }>(
+        'GET',
+        `${workspacePath(user.id, workspace.name)}/files`,
+      )
     },
   )
 
   fastify.post(
     '/api/v1/workspaces',
     {
-      schema: { tags: ['workspaces'], description: 'Create workspace' },
+      schema: {
+        body: createWorkspaceSchema,
+        tags: ['workspaces'],
+        description: 'Create workspace',
+      },
       preHandler: [requireRole('DEVELOPER')],
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
     },
     async (request, reply) => {
-      const body = createWorkspaceSchema.parse(request.body)
+      const { name } = createWorkspaceSchema.parse(request.body)
       const user = request.user
       if (!user) return reply.code(401).send({ error: 'Unauthorized' })
-      const prisma = fastify.prisma
 
-      // Workspace isolation verification
-      if (!validateWorkspacePath(body.path)) {
-        void fastify.audit(
-          user.id,
-          'workspace.isolation_violation',
-          { path: body.path },
-          request.ip,
-        )
-        return reply.code(403).send({ error: 'Workspace path must be within workspace root' })
-      }
+      const workspace = await addWorkspace(fastify, user.id, name)
+      void fastify.audit(user.id, 'workspace.create', { name }, request.ip)
+      return reply.code(201).send(workspace)
+    },
+  )
 
-      const workspace = await prisma.workspace.create({
-        data: {
-          userId: user.id,
-          name: body.name,
-          path: body.path,
-        },
-      })
-      void fastify.audit(user.id, 'workspace.create', { name: body.name }, request.ip)
-      void triggerWebhook(fastify, 'workspace.created', { workspaceId: workspace.id }, user.id)
+  fastify.post(
+    '/api/v1/workspaces/clone',
+    {
+      schema: {
+        body: cloneWorkspaceSchema,
+        tags: ['workspaces'],
+        description: 'Clone git repository as workspace',
+      },
+      preHandler: [requireRole('DEVELOPER')],
+      config: { rateLimit: { max: 5, timeWindow: '10 minutes' } },
+    },
+    async (request, reply) => {
+      const user = request.user
+      if (!user) return reply.code(401).send({ error: 'Unauthorized' })
+
+      const { url, name } = cloneWorkspaceSchema.parse(request.body)
+      const workspace = await addWorkspace(fastify, user.id, name, url)
+      void fastify.audit(user.id, 'workspace.clone', { url, name }, request.ip)
       return reply.code(201).send(workspace)
     },
   )
@@ -164,6 +168,11 @@ export async function registerWorkspaceRoutes(fastify: FastifyInstance) {
       await prisma.workspace.delete({ where: { id } })
       void fastify.audit(user.id, 'workspace.delete', { workspaceId: id }, request.ip)
       void triggerWebhook(fastify, 'workspace.deleted', { workspaceId: id }, user.id)
+      eventBus.publish(user.id, {
+        type: 'workspace.deleted',
+        timestamp: new Date().toISOString(),
+        data: { workspaceId: id },
+      })
 
       return { ok: true }
     },

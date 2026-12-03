@@ -14,20 +14,12 @@
 
 import { httpRequestDuration, httpRequestsTotal, register as promRegister } from '@termless/shared'
 import fp from 'fastify-plugin'
-
-function isInternalIP(ip: string): boolean {
-  return (
-    ip === '127.0.0.1' ||
-    ip === '::1' ||
-    ip.startsWith('10.') ||
-    ip.startsWith('172.16.') ||
-    ip.startsWith('192.168.')
-  )
-}
+import { isNonPublicIP } from '../lib/net.js'
 
 export const register = fp(async (fastify) => {
   fastify.addHook('onResponse', (request, reply, done) => {
-    const route = request.routeOptions.url ?? request.url.split('?')[0] ?? 'unknown'
+    // Unmatched paths share one label: anyone could otherwise create unlimited series
+    const route = request.routeOptions.url ?? 'unmatched'
     httpRequestsTotal.inc({
       method: request.method,
       route,
@@ -44,7 +36,7 @@ export const register = fp(async (fastify) => {
       config: { rateLimit: false },
     },
     async (request, reply) => {
-      if (!isInternalIP(request.ip)) {
+      if (!isNonPublicIP(request.ip)) {
         return reply.code(403).send('Forbidden')
       }
       reply.header('Content-Type', promRegister.contentType)
@@ -52,5 +44,3 @@ export const register = fp(async (fastify) => {
     },
   )
 })
-
-export { isInternalIP }

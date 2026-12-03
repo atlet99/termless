@@ -1,0 +1,18 @@
+---
+- name: Add a swap file
+  when: ansible_facts.memtotal_mb < termless_swap_below_mb
+  block:
+    - name: Create and enable the swap file
+      ansible.builtin.shell: |
+        set -eu
+        fallocate -l {{ termless_swap_size | quote }} {{ termless_swap_file | quote }}
+        chmod 600 {{ termless_swap_file | quote }}
+        mkswap {{ termless_swap_file | quote }}
+        swapon {{ termless_swap_file | quote }}
+      args:
+        creates: "{{ termless_swap_file }}"
+
+    - name: Keep the swap file after a reboot
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        line: "{{ termless_swap_file }} none swap sw 0 0"

@@ -12,38 +12,101 @@
  * limitations under the License.
  */
 
+import { isTerminalKey, useLeaveGuard } from '../lib/terminal-keys'
+import { NewSessionDialog } from '../components/NewSessionDialog'
+import { sessionLabel } from '../lib/session-label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { AdminPanel } from '../components/AdminPanel'
 import { CommandPalette } from '../components/CommandPalette'
 import { EmbeddedTerminalLayout } from '../components/EmbeddedTerminalLayout'
+import { EnvVarsManager } from '../components/EnvVarsManager'
+import { LogsPage } from '../components/LogsPage'
+import { OfflineBanner } from '../components/OfflineBanner'
+import { ProcessesPage } from '../components/ProcessesPage'
 import { RecordingsList } from '../components/RecordingsList'
+import { SessionActions } from '../components/SessionActions'
 import { SettingsPanel } from '../components/SettingsPanel'
+import { type NavItem, Sidebar } from '../components/Sidebar'
+import { SnippetManager } from '../components/SnippetManager'
+import { SystemPanel } from '../components/SystemPanel'
+import { TemplatesManager } from '../components/TemplatesManager'
 import { TerminalView } from '../components/Terminal'
+import { TerminalStatusBar } from '../components/TerminalStatusBar'
+import { TerminalTabBar } from '../components/TerminalTabBar'
+import { ToolBadge } from '../components/ToolBadge'
+import { TopBar } from '../components/TopBar'
+import { WebhooksManager } from '../components/WebhooksManager'
 import { WorkspaceManager } from '../components/WorkspaceManager'
 import { api } from '../lib/api'
-import { useNotifications } from '../lib/notifications'
+import { useNotifications, type NotificationEvent } from '../lib/notifications'
 import { useAuthStore } from '../stores/auth'
+import type { TabColor } from '../lib/tab-order'
 
-type Tab = 'sessions' | 'workspaces' | 'recordings'
+interface Session {
+  id: string
+  userId: string
+  name: string | null
+  tool: string
+  color: TabColor | null
+  tmuxSession: string
+  lastSeenAt: string | null
+  createdAt: string
+}
+
+interface SessionTemplate {
+  id: string
+  name: string
+  tool: string
+  workingDir: string
+  envVars: string | null
+  createdAt: string
+  updatedAt: string
+}
 
 export function DashboardPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showPalette, setShowPalette] = useState(false)
-  const [activeTab, setActiveTab] = useState<Tab>('sessions')
-  const token = useAuthStore((s) => s.token)
-  const { events: notifications } = useNotifications(token)
+  const [showSystem, setShowSystem] = useState(false)
+  const [recordingId, setRecordingId] = useState<string | null>(null)
+  const [activeNav, setActiveNav] = useState<NavItem>('sessions')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [isDark, setIsDark] = useState(true)
+  const { events: notifications, connected } = useNotifications(user?.id ?? null)
+  const lastToastedRef = useRef<NotificationEvent | undefined>(undefined)
+
+  // Show toast for new SSE notifications. The list is a sliding window, so its length is no marker
+  useEffect(() => {
+    const seen = lastToastedRef.current ? notifications.indexOf(lastToastedRef.current) : -1
+    for (const n of notifications.slice(seen + 1)) {
+      const message = n.type.replaceAll(/[._]/g, ' ')
+      toast.info(message, { description: JSON.stringify(n.data) })
+    }
+    lastToastedRef.current = notifications.at(-1)
+  }, [notifications])
+
+  const connectionStatus: 'connected' | 'degraded' | 'reconnecting' | 'offline' = connected
+    ? 'connected'
+    : 'reconnecting'
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'p') {
+      // Inside a terminal every key belongs to the program; Shift makes the palette's own combination
+      if (isTerminalKey(e) && !(e.shiftKey && e.key.toLowerCase() === 'k')) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setShowPalette((v) => !v)
+      }
+      if (e.key === 'Escape') {
+        setShowPalette(false)
+        setShowSettings(false)
       }
     }
     window.addEventListener('keydown', handler)
@@ -52,13 +115,7 @@ export function DashboardPage() {
     }
   }, [])
 
-  const toggleLanguage = () => {
-    const newLang = i18n.language === 'en' ? 'ru' : 'en'
-    void i18n.changeLanguage(newLang)
-    localStorage.setItem('termless_lang', newLang)
-  }
-
-  const { data: sessions } = useQuery({
+  const { data: sessions } = useQuery<Session[]>({
     queryKey: ['sessions'],
     queryFn: () => api.getSessions(),
   })
@@ -73,54 +130,206 @@ export function DashboardPage() {
     queryFn: () => api.getSnippets(),
   })
 
-  const updatePreferences = useMutation({
-    mutationFn: (prefs: Record<string, string>) => api.updatePreferences(prefs),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['preferences'] }),
+  const { data: templates } = useQuery<SessionTemplate[]>({
+    queryKey: ['templates'],
+    queryFn: () => api.get('/api/v1/templates'),
   })
 
   const createSession = useMutation({
-    mutationFn: (tool: string) => api.createSession(tool),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
+    mutationFn: (body: { tool: string; templateId?: string; name?: string }) =>
+      api.post<{ id: string }>('/api/v1/sessions', body),
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      setActiveSessionId(created.id)
+      toast.success(t('toast.sessionCreated'))
+    },
+    onError: (err: Error) => {
+      toast.error(err.message)
+    },
   })
 
   const deleteSession = useMutation({
     mutationFn: (id: string) => api.deleteSession(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      toast.success(t('toast.sessionDeleted'))
+    },
+    onError: (err: Error) => {
+      toast.error(err.message)
+    },
   })
 
   const layoutMode = preferences?.layoutMode ?? 'popup'
 
-  const toggleLayoutMode = () => {
-    const newMode = layoutMode === 'popup' ? 'embedded' : 'popup'
-    updatePreferences.mutate({ layoutMode: newMode })
+  const [asking, setAsking] = useState(false)
+  // Ctrl+W and friends belong to the browser: leaving an open terminal asks first
+  useLeaveGuard(activeSessionId !== null)
+
+  // Closed elsewhere (another tab, idle expiry): do not keep showing a terminal that is gone
+  const [missing, setMissing] = useState<string | null>(null)
+  useEffect(() => {
+    if (!activeSessionId || !sessions) return
+    if (sessions.some((s) => s.id === activeSessionId)) {
+      setMissing(null)
+    } else if (missing === activeSessionId) {
+      setActiveSessionId(null)
+      setActiveNav('sessions')
+    } else {
+      // a just created session is not in the list yet: look once more
+      setMissing(activeSessionId)
+      void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+    }
+  }, [sessions, activeSessionId, missing, queryClient])
+
+  const renameSession = useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      api.patch(`/api/v1/sessions/${id}`, { name }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
+    onError: (err: Error) => {
+      toast.error(err.message)
+    },
+  })
+
+  const colorSession = useMutation({
+    mutationFn: ({ id, color }: { id: string; color: TabColor | null }) =>
+      api.patch(`/api/v1/sessions/${id}`, { color }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
+    onError: (err: Error) => {
+      toast.error(err.message)
+    },
+  })
+
+  const arrangeSessions = useMutation({
+    mutationFn: (ids: string[]) => api.put('/api/v1/sessions/order', { ids }),
+    // The tabs move at once; the server's answer settles the order either way
+    onMutate: (ids) => {
+      queryClient.setQueryData<Session[]>(['sessions'], (list) =>
+        list?.toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)),
+      )
+    },
+    onError: (err: Error) => {
+      toast.error(err.message)
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['sessions'] }),
+  })
+
+  const duplicateSession = (id: string) => {
+    const source = sessions?.find((s) => s.id === id)
+    if (!source) return
+    // shortcut: tool and name only; a workspace or template is not carried over until the API
+    // accepts a session to copy
+    createSession.mutate({ tool: source.tool, ...(source.name && { name: source.name }) })
   }
 
+  const askName = (id: string) => {
+    const current = sessions?.find((s) => s.id === id)
+    const name = window.prompt(t('session.renamePrompt'), current ? sessionLabel(current) : '')
+    if (name?.trim()) renameSession.mutate({ id, name: name.trim().slice(0, 100) })
+  }
+
+  /** Ends terminals; if the shown one goes, its nearest neighbour or the session list follows. */
+  const closeTerminals = (ids: string[]) => {
+    const open = sessions ?? []
+    const closing = open.filter((s) => ids.includes(s.id))
+    const [first] = closing
+    if (!first) return
+    const question =
+      closing.length === 1
+        ? t('session.confirmClose', { name: sessionLabel(first) })
+        : t('tabs.confirmCloseMany', { total: closing.length })
+    if (!window.confirm(question)) return
+    for (const session of closing) deleteSession.mutate(session.id)
+    if (!activeSessionId || !ids.includes(activeSessionId)) return
+    const index = open.findIndex((s) => s.id === activeSessionId)
+    const stays = (s: Session) => !ids.includes(s.id)
+    const next = open.slice(index).find(stays) ?? open.slice(0, index).findLast(stays)
+    setRecordingId(null)
+    setActiveSessionId(next?.id ?? null)
+    if (!next) setActiveNav('sessions')
+  }
+
+  const newSessionDialog = asking && (
+    <NewSessionDialog
+      onClose={() => {
+        setAsking(false)
+      }}
+      onCreate={(tool, name) => {
+        createSession.mutate({ tool, ...(name !== undefined && { name }) })
+        setActiveNav('terminal')
+      }}
+    />
+  )
+
+  const setFontSize = useMutation({
+    mutationFn: (terminalSize: number) => api.updatePreferences({ terminalSize }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['preferences'] }),
+  })
+
+  const handleNewSession = (tool: string, templateId?: string) => {
+    // 'ASK': the caller has no particular tool in mind
+    if (tool === 'ASK') {
+      setAsking(true)
+      return
+    }
+    createSession.mutate({ tool, ...(templateId !== undefined && { templateId }) })
+    setActiveNav('terminal')
+  }
+
+  // Popup terminal mode — full screen terminal
   if (activeSessionId && layoutMode === 'popup') {
+    const activeSession = sessions?.find((s) => s.id === activeSessionId)
+    const terminalTabs = (sessions ?? []).map((s) => ({
+      id: s.id,
+      name: sessionLabel(s),
+      tool: s.tool,
+      color: s.color,
+    }))
+
     return (
-      <div className="h-screen flex flex-col bg-zinc-950">
-        <div className="flex items-center gap-4 px-4 py-2 bg-zinc-900 border-b border-zinc-800">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveSessionId(null)
-            }}
-            className="text-sm text-zinc-400 hover:text-zinc-100"
-          >
-            {t('dashboard.back')}
-          </button>
-          <span className="text-sm text-zinc-400">{activeSessionId}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setShowSettings(true)
-            }}
-            className="ml-auto text-sm text-zinc-500 hover:text-zinc-300"
-          >
-            Settings
-          </button>
-        </div>
-        <div className="flex-1">
+      <div className="relative h-screen flex flex-col bg-[var(--color-bg)]">
+        <TerminalTabBar
+          onBack={() => {
+            setRecordingId(null)
+            setActiveSessionId(null)
+            setActiveNav('sessions')
+          }}
+          actions={
+            <SessionActions
+              sessionId={activeSessionId}
+              recording={recordingId === activeSessionId}
+              onToggleRecording={() => {
+                setRecordingId((id) => (id === activeSessionId ? null : activeSessionId))
+              }}
+            />
+          }
+          tabs={terminalTabs}
+          activeId={activeSessionId}
+          onSelect={(id) => {
+            setRecordingId(null)
+            setActiveSessionId(id)
+          }}
+          onClose={(id) => {
+            closeTerminals([id])
+          }}
+          onCloseMany={closeTerminals}
+          onAdd={() => {
+            handleNewSession('ASK')
+          }}
+          onRename={(id, name) => {
+            renameSession.mutate({ id, name })
+          }}
+          onColor={(id, color) => {
+            colorSession.mutate({ id, color })
+          }}
+          onDuplicate={duplicateSession}
+          onReorder={(ids) => {
+            arrangeSessions.mutate(ids)
+          }}
+        />
+        {newSessionDialog}
+        <div className="flex-1 min-h-0">
           <TerminalView
+            record={recordingId === activeSessionId}
             sessionId={activeSessionId}
             theme={preferences?.terminalTheme ?? 'tokyo-night'}
             fontFamily={preferences?.terminalFont ?? 'JetBrains Mono'}
@@ -128,6 +337,25 @@ export function DashboardPage() {
             cursorStyle={preferences?.cursorStyle ?? 'block'}
           />
         </div>
+        <TerminalStatusBar
+          fontSize={preferences?.terminalSize ?? 15}
+          onFontSize={(size) => {
+            setFontSize.mutate(size)
+          }}
+          onToggleSystem={() => {
+            setShowSystem((v) => !v)
+          }}
+          tool={activeSession?.tool}
+          onKill={() => {
+            deleteSession.mutate(activeSessionId)
+            setActiveSessionId(null)
+          }}
+        />
+        {showSystem && (
+          <div className="h-48 flex-shrink-0">
+            <SystemPanel />
+          </div>
+        )}
         {showSettings && preferences && (
           <SettingsPanel
             preferences={preferences}
@@ -140,38 +368,24 @@ export function DashboardPage() {
     )
   }
 
+  // Embedded terminal mode — sidebar + terminal split
   if (layoutMode === 'embedded') {
     return (
-      <div className="h-screen flex flex-col bg-zinc-950">
-        <header className="border-b border-zinc-800 px-4 py-2 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <h1 className="text-lg font-bold text-zinc-100">Termless</h1>
-            <button
-              type="button"
-              onClick={toggleLayoutMode}
-              className="text-xs px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-zinc-400 hover:text-zinc-100 transition-colors"
-            >
-              Popup
-            </button>
-          </div>
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              className="text-xs px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-zinc-400 hover:text-zinc-100 transition-colors"
-            >
-              {i18n.language === 'en' ? 'RU' : 'EN'}
-            </button>
-            <span className="text-sm text-zinc-400">{user?.email}</span>
-            <button
-              type="button"
-              onClick={logout}
-              className="text-sm text-zinc-500 hover:text-zinc-100"
-            >
-              {t('dashboard.logout')}
-            </button>
-          </div>
-        </header>
+      <div className="h-screen flex flex-col bg-[var(--color-bg)]">
+        <TopBar
+          connectionStatus={connectionStatus}
+          onOpenPalette={() => {
+            setShowPalette(true)
+          }}
+          isDark={isDark}
+          onToggleTheme={() => {
+            setIsDark((d) => !d)
+          }}
+          onLogout={() => {
+            void logout()
+          }}
+          userEmail={user?.email}
+        />
         <div className="flex-1">
           <EmbeddedTerminalLayout
             sessions={sessions ?? []}
@@ -182,149 +396,122 @@ export function DashboardPage() {
             }}
           />
         </div>
+        {showPalette && (
+          <CommandPalette
+            snippets={snippets ?? []}
+            onNavigate={(page) => {
+              setShowPalette(false)
+              setActiveNav(page)
+            }}
+            onNewSession={(tool) => {
+              setShowPalette(false)
+              handleNewSession(tool)
+            }}
+            onSelectSnippet={(command) => {
+              setShowPalette(false)
+              if (activeSessionId) {
+                void api.post(`/api/v1/sessions/${activeSessionId}/exec`, { command })
+              }
+            }}
+            onClose={() => {
+              setShowPalette(false)
+            }}
+          />
+        )}
       </div>
     )
   }
 
+  // Main dashboard layout — sidebar + topbar + content
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <header className="border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <h1 className="text-xl font-bold text-zinc-100">Termless</h1>
-          <button
-            type="button"
-            onClick={toggleLayoutMode}
-            className="text-xs px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-zinc-400 hover:text-zinc-100 transition-colors"
-          >
-            Embedded
-          </button>
-        </div>
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={toggleLanguage}
-            className="text-xs px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-zinc-400 hover:text-zinc-100 transition-colors"
-          >
-            {i18n.language === 'en' ? 'RU' : 'EN'}
-          </button>
-          <span className="text-sm text-zinc-400">{user?.email}</span>
-          <button
-            type="button"
-            onClick={logout}
-            className="text-sm text-zinc-500 hover:text-zinc-100"
-          >
-            {t('dashboard.logout')}
-          </button>
-        </div>
-      </header>
+    <div className="h-screen flex flex-col bg-[var(--color-bg)]">
+      <TopBar
+        onLogout={() => {
+          void logout()
+        }}
+        connectionStatus={connectionStatus}
+        onOpenPalette={() => {
+          setShowPalette(true)
+        }}
+        isDark={isDark}
+        onToggleTheme={() => {
+          setIsDark((d) => !d)
+        }}
+        userEmail={user?.email}
+      />
 
-      <main className="max-w-6xl mx-auto p-6">
-        {notifications.length > 0 && (
-          <div className="mb-4 p-2 bg-zinc-900 border border-zinc-800 rounded text-xs text-zinc-400">
-            {notifications.slice(-3).map((n) => (
-              <div key={`${n.type}-${n.timestamp}`}>
-                {n.type}: {JSON.stringify(n.data)}
-              </div>
-            ))}
+      <OfflineBanner status={connectionStatus} />
+
+      <div className="flex flex-1 overflow-hidden">
+        <Sidebar
+          active={activeNav}
+          onNav={setActiveNav}
+          collapsed={sidebarCollapsed}
+          onToggle={() => {
+            setSidebarCollapsed((c) => !c)
+          }}
+          onNewSession={handleNewSession}
+          isAdmin={user?.role === 'ADMIN'}
+        />
+        {newSessionDialog}
+
+        <main className="flex-1 overflow-y-auto">
+          {/* Page content */}
+          <div className="p-6">
+            {activeNav === 'sessions' && (
+              <SessionsView
+                sessions={sessions ?? []}
+                templates={templates}
+                onCreateSession={(tool, templateId) => {
+                  createSession.mutate({
+                    tool,
+                    ...(templateId !== undefined && { templateId }),
+                  })
+                }}
+                onConnect={(id) => {
+                  setActiveSessionId(id)
+                }}
+                onDelete={(id) => {
+                  deleteSession.mutate(id)
+                }}
+                onRename={askName}
+                isPending={createSession.isPending}
+              />
+            )}
+
+            {activeNav === 'workspaces' && <WorkspaceManager />}
+            {activeNav === 'recordings' && <RecordingsList />}
+            {activeNav === 'webhooks' && <WebhooksManager />}
+            {activeNav === 'env-vars' && <EnvVarsManager />}
+            {activeNav === 'snippets' && <SnippetManager />}
+            {activeNav === 'templates' && <TemplatesManager />}
+            {activeNav === 'processes' && <ProcessesPage />}
+            {activeNav === 'logs' && <LogsPage />}
+            {activeNav === 'admin' && user?.role === 'ADMIN' && <AdminPanel />}
+            {activeNav === 'settings' && preferences && (
+              <SettingsPanel
+                preferences={preferences}
+                onClose={() => {
+                  setActiveNav('sessions')
+                }}
+              />
+            )}
           </div>
-        )}
-
-        <div className="flex gap-4 mb-6 border-b border-zinc-800 pb-2">
-          {(['sessions', 'workspaces', 'recordings'] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => {
-                setActiveTab(tab)
-              }}
-              className={`text-sm pb-1 border-b-2 transition-colors ${
-                activeTab === tab
-                  ? 'border-purple-500 text-purple-400'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-300'
-              }`}
-            >
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
-            </button>
-          ))}
-        </div>
-
-        {activeTab === 'workspaces' && <WorkspaceManager />}
-        {activeTab === 'recordings' && <RecordingsList />}
-        {activeTab === 'sessions' && (
-          <>
-            <div className="flex gap-4 mb-8">
-              {(['OPENCODE', 'CLAUDE', 'BASH'] as const).map((tool) => (
-                <button
-                  key={tool}
-                  type="button"
-                  onClick={() => {
-                    createSession.mutate(tool)
-                  }}
-                  disabled={createSession.isPending}
-                  className="px-4 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-zinc-100 hover:bg-zinc-700 transition-colors"
-                >
-                  {t(`session.new${tool.charAt(0) + tool.slice(1).toLowerCase()}`)}
-                </button>
-              ))}
-            </div>
-
-            <h2 className="text-lg font-semibold text-zinc-200 mb-4">
-              {t('dashboard.activeSessions')}
-            </h2>
-            <div className="space-y-2">
-              {sessions?.map((session: any) => (
-                <div
-                  key={session.id}
-                  className="flex items-center justify-between p-4 bg-zinc-900 border border-zinc-800 rounded-lg"
-                >
-                  <div className="flex items-center gap-4">
-                    <span className="px-2 py-1 bg-zinc-800 rounded text-xs font-mono text-purple-400">
-                      {session.tool}
-                    </span>
-                    <span className="text-sm text-zinc-400">{session.name ?? session.id}</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveSessionId(session.id)
-                      }}
-                      className="px-3 py-1 text-sm bg-purple-600 hover:bg-purple-700 rounded text-white transition-colors"
-                    >
-                      {t('dashboard.connect')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        deleteSession.mutate(session.id)
-                      }}
-                      className="px-3 py-1 text-sm bg-zinc-800 hover:bg-red-600 rounded text-zinc-400 hover:text-white transition-colors"
-                    >
-                      {t('dashboard.delete')}
-                    </button>
-                  </div>
-                </div>
-              ))}
-              {(!sessions || sessions.length === 0) && (
-                <p className="text-zinc-500 text-sm">{t('dashboard.noSessions')}</p>
-              )}
-            </div>
-          </>
-        )}
-
-        {user?.role === 'ADMIN' && (
-          <div className="mt-8">
-            <a href="#/admin/audit" className="text-sm text-purple-400 hover:text-purple-300">
-              View Audit Log
-            </a>
-          </div>
-        )}
-      </main>
+        </main>
+      </div>
 
       {showPalette && (
         <CommandPalette
           snippets={snippets ?? []}
-          onSelect={(command) => {
+          onNavigate={(page) => {
+            setShowPalette(false)
+            setActiveNav(page)
+          }}
+          onNewSession={(tool) => {
+            setShowPalette(false)
+            handleNewSession(tool)
+          }}
+          onSelectSnippet={(command) => {
             setShowPalette(false)
             if (activeSessionId) {
               void api.post(`/api/v1/sessions/${activeSessionId}/exec`, { command })
@@ -335,6 +522,126 @@ export function DashboardPage() {
           }}
         />
       )}
+    </div>
+  )
+}
+
+/* ── Sessions view (inline component) ── */
+
+interface SessionsViewProps {
+  sessions: Session[]
+  templates: SessionTemplate[] | undefined
+  onCreateSession: (tool: string, templateId?: string) => void
+  onConnect: (id: string) => void
+  onDelete: (id: string) => void
+  onRename: (id: string) => void
+  isPending: boolean
+}
+
+function SessionsView({
+  sessions,
+  templates,
+  onCreateSession,
+  onConnect,
+  onDelete,
+  onRename,
+  isPending,
+}: SessionsViewProps) {
+  const { t } = useTranslation()
+
+  return (
+    <div>
+      {/* New session buttons */}
+      <div className="flex gap-3 mb-6">
+        {(['BASH', 'CLAUDE', 'OPENCODE'] as const).map((tool) => (
+          <button
+            key={tool}
+            type="button"
+            onClick={() => {
+              onCreateSession(tool)
+            }}
+            disabled={isPending}
+            className="px-4 py-2 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg text-[var(--color-text)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors text-sm"
+          >
+            {t(`session.new${tool.charAt(0) + tool.slice(1).toLowerCase()}`)}
+          </button>
+        ))}
+      </div>
+
+      {/* Templates */}
+      {templates && templates.length > 0 && (
+        <div className="mb-6">
+          <h3 className="text-sm font-medium text-[var(--color-text-dim)] mb-2">From Template</h3>
+          <div className="flex flex-wrap gap-2">
+            {templates.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => {
+                  onCreateSession(tpl.tool, tpl.id)
+                }}
+                className="px-3 py-1.5 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded text-xs text-[var(--color-text)] hover:border-[var(--color-accent)] transition-colors"
+              >
+                {tpl.name} ({tpl.tool})
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Active sessions */}
+      <h2 className="text-lg font-semibold text-[var(--color-text)] mb-4">
+        {t('dashboard.activeSessions')}
+      </h2>
+      <div className="space-y-2">
+        {sessions.map((session) => (
+          <div
+            key={session.id}
+            className="flex items-center justify-between p-4 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl transition-colors hover:border-[var(--color-accent)]"
+          >
+            <div className="flex items-center gap-4">
+              <ToolBadge tool={session.tool} />
+              <span className="text-sm text-[var(--color-text)]">{sessionLabel(session)}</span>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onConnect(session.id)
+                }}
+                className="px-3 py-1 text-sm rounded transition-colors"
+                style={{
+                  background: 'var(--color-accent)',
+                  color: 'var(--color-text-inverse)',
+                }}
+              >
+                {t('dashboard.connect')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onRename(session.id)
+                }}
+                className="px-3 py-1 text-sm border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] transition-colors"
+              >
+                {t('session.rename')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDelete(session.id)
+                }}
+                className="px-3 py-1 text-sm border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] transition-colors"
+              >
+                {t('dashboard.delete')}
+              </button>
+            </div>
+          </div>
+        ))}
+        {sessions.length === 0 && (
+          <p className="text-[var(--color-text-dim)] text-sm">{t('dashboard.noSessions')}</p>
+        )}
+      </div>
     </div>
   )
 }

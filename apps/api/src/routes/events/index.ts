@@ -25,6 +25,8 @@ export async function registerNotificationRoutes(fastify: FastifyInstance) {
       const user = request.user
       if (!user) return reply.code(401).send({ error: 'Unauthorized' })
 
+      // The response is written directly from here on
+      reply.hijack()
       reply.raw.setHeader('Content-Type', 'text/event-stream')
       reply.raw.setHeader('Cache-Control', 'no-cache')
       reply.raw.setHeader('Connection', 'keep-alive')
@@ -46,8 +48,6 @@ export async function registerNotificationRoutes(fastify: FastifyInstance) {
         clearInterval(heartbeat)
         unsubscribe()
       })
-
-      return reply
     },
   )
 }

@@ -12,20 +12,13 @@
 
 set -euo pipefail
 
-WORKSPACE_ROOT="${WORKSPACE_ROOT:-/workspace}"
-APP_ROOT="$(dirname "$(readlink -f "$0")")"
-cd "$APP_ROOT"
-
-ln -sf prisma/schema.prisma schema.prisma
-
-echo "[entrypoint] Ensuring workspace root: ${WORKSPACE_ROOT}"
-mkdir -p "${WORKSPACE_ROOT}"
+cd /app
 
 echo "[entrypoint] Running Prisma migrations..."
-npx prisma migrate deploy || true
+./node_modules/.bin/prisma migrate deploy
 
 echo "[entrypoint] Running database seed..."
-npx prisma db seed || true
+./node_modules/.bin/prisma db seed
 
 echo "[entrypoint] Starting API server"
 exec "$@"

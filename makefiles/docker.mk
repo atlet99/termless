@@ -16,37 +16,45 @@ PROJECT_NAME    := termless
 DOCKER_REGISTRY ?= ghcr.io/atlet99/termless
 VOLUMES_DIR     := test_results/volumes
 
+TERMLESS_ENV_FILE ?= .env
+
 define generate_env
-@if [ ! -f .env ]; then \
-	echo "  Generating .env from .env.example with random secrets..."; \
-	_pg_pass=$$(openssl rand -hex 32) && \
-	_redis_pass=$$(openssl rand -hex 32) && \
-	cp .env.example .env && \
-	sed -i '' \
-		-e "s/^SESSION_SECRET=.*/SESSION_SECRET=$$(openssl rand -hex 32)/" \
+@if [ ! -f $(TERMLESS_ENV_FILE) ]; then \
+	echo "  Generating $(TERMLESS_ENV_FILE) from .env.example with random secrets..."; \
+	umask 077; \
+	_pg_pass=$$(openssl rand -hex 32); \
+	_redis_pass=$$(openssl rand -hex 32); \
+	sed \
+		-e "s/^RUNNER_TOKEN=.*/RUNNER_TOKEN=$$(openssl rand -hex 32)/" \
+		-e "s/^ENCRYPTION_KEY=.*/ENCRYPTION_KEY=$$(openssl rand -hex 32)/" \
+		-e "s/^INITIAL_ADMIN_PASSWORD=.*/INITIAL_ADMIN_PASSWORD=$$(openssl rand -hex 16)/" \
 		-e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$$_pg_pass/" \
 		-e "s/^REDIS_PASSWORD=.*/REDIS_PASSWORD=$$_redis_pass/" \
 		-e "s|^DATABASE_URL=.*|DATABASE_URL=postgresql://termless:$$_pg_pass@postgres:5432/termless|" \
 		-e "s|^REDIS_URL=.*|REDIS_URL=redis://:$$_redis_pass@redis:6379|" \
-		-e "s|^WORKSPACE_ROOT=.*|WORKSPACE_ROOT=/workspace|" \
-		.env; \
-	echo "  .env created. Edit it to set ANTHROPIC_API_KEY etc."; \
+		.env.example > $(TERMLESS_ENV_FILE); \
+	echo "  $(TERMLESS_ENV_FILE) created. Initial admin password is in INITIAL_ADMIN_PASSWORD."; \
 fi
 endef
 
 ##@ Docker
 
+env:  ## Create .env with random secrets if missing
+	$(generate_env)
+
+.PHONY: env
+
 up:  ## Start all services (production mode)
 	$(call log_step, "Starting Termless services")
 	$(generate_env)
-	@mkdir -p $(VOLUMES_DIR)/{workspace,postgres,redis}
+	@mkdir -p $(VOLUMES_DIR)/{postgres,redis}
 	@$(COMPOSE) up -d
 	$(call log_ok, "Services started. Run 'make logs' to follow output")
 
-up-dev:  ## Start in dev mode (with hot reload)
+up-dev:  ## Start containers with service ports exposed (hot reload: make dev)
 	$(call log_step, "Starting Termless in dev mode")
 	$(generate_env)
-	@mkdir -p $(VOLUMES_DIR)/{workspace,postgres,redis}
+	@mkdir -p $(VOLUMES_DIR)/{postgres,redis}
 	@$(COMPOSE_DEV) up -d
 	$(call log_ok, "Dev services started — http://localhost:80")
 
@@ -58,6 +66,7 @@ quickstart: build up-dev  ## Build images and start dev environment in one go
 
 down:  ## Stop all services
 	$(call log_step, "Stopping services")
+	@docker ps -q --filter label=termless.user | xargs -r docker stop
 	@$(COMPOSE) down
 	$(call log_ok, "Services stopped")
 
@@ -81,11 +90,10 @@ build:  ## Build all Docker images
 	@$(COMPOSE) build --no-cache
 	$(call log_ok, "Build complete")
 
-build-push:  ## Build and push images to registry
+build-push:  ## Build and push images to registry (CI does this on every push)
 	$(call log_step, "Building and pushing images")
-	@$(COMPOSE) build
-	@docker push $(DOCKER_REGISTRY)/api:latest
-	@docker push $(DOCKER_REGISTRY)/dashboard:latest
+	@$(COMPOSE) -f docker-compose.yml -f docker-compose.registry.yml build
+	@$(COMPOSE) -f docker-compose.yml -f docker-compose.registry.yml push api runner workspace-image egress dashboard
 	$(call log_ok, "Images pushed to $(DOCKER_REGISTRY)")
 
 logs:  ## Follow logs of all services
@@ -102,5 +110,18 @@ ps:  ## Show container status
 
 pull:  ## Update base images
 	@$(COMPOSE) pull
+
+backup:  ## Back up database, recordings and home volumes into backups/
+	@sh hack/backup.sh backup
+
+restore:  ## Restore a backup: make restore BACKUP=backups/<dir> (⚠ replaces data)
+	@sh hack/backup.sh restore "$(BACKUP)"
+
+.PHONY: backup restore
+
+verify-isolation:  ## Check the isolation of user containers on the running stack
+	@sh hack/verify-isolation.sh
+
+.PHONY: verify-isolation
 
 .PHONY: up up-dev quickstart down down-volumes restart restart-api build build-push logs logs-api logs-db ps pull

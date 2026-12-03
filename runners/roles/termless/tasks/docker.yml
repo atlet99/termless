@@ -1,0 +1,66 @@
+---
+- name: Look for an existing daemon configuration
+  ansible.builtin.stat:
+    path: /etc/docker/daemon.json
+  register: termless_daemon_file
+
+- name: Read the existing daemon configuration
+  ansible.builtin.slurp:
+    src: /etc/docker/daemon.json
+  register: termless_daemon_content
+  when: termless_daemon_file.stat.exists
+
+- name: Look at the installed packages
+  ansible.builtin.package_facts:
+
+# Replacing docker.io under a running docker.socket leaves the socket dead and Docker CE unstartable
+- name: Stop the distribution's Docker before it is replaced
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+  loop: [docker.socket, docker.service]
+  when: "'docker.io' in ansible_facts.packages"
+
+- name: Clear a failed state of an earlier run
+  ansible.builtin.command: systemctl reset-failed docker.socket docker.service
+  changed_when: false
+  failed_when: false
+
+# Turned on by a reload first: the restart that follows a changed file then keeps containers running
+- name: Keep containers running through the coming Docker restart
+  when:
+    - termless_daemon_file.stat.exists
+    - "'docker-ce' in ansible_facts.packages"
+    - not (termless_daemon_content.content | b64decode | from_json).get('live-restore', false)
+  block:
+    - name: Add live-restore to the daemon configuration
+      ansible.builtin.copy:
+        content: >-
+          {{ termless_daemon_content.content | b64decode | from_json
+             | combine({'live-restore': true}) | to_nice_json }}
+        dest: /etc/docker/daemon.json
+        mode: "0644"
+
+    - name: Let the running daemon read it
+      ansible.builtin.systemd_service:
+        name: docker
+        state: reloaded
+
+# geerlingguy.docker replaces daemon.json: what is already set has to be passed back
+- name: Install Docker CE (replaces the distribution's docker.io, keeps /var/lib/docker)
+  ansible.builtin.include_role:
+    name: geerlingguy.docker
+    apply:
+      tags: [docker]
+  vars:
+    docker_daemon_options: >-
+      {{ ((termless_daemon_content.content | b64decode | from_json) if termless_daemon_file.stat.exists else {})
+         | combine(termless_docker_daemon_options) }}
+
+- name: Apply a changed daemon configuration now
+  ansible.builtin.meta: flush_handlers
+
+- name: Install the tools of the deployment
+  ansible.builtin.apt:
+    name: [make, openssl, python3-requests]
+    state: present

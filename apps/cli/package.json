@@ -14,13 +14,15 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "lint": "eslint . --max-warnings=0",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@termless/eslint-config": "workspace:*",
-    "@types/node": "^24.0.0",
+    "@types/node": "catalog:",
     "eslint": "catalog:",
-    "tsup": "^8.0.0",
-    "typescript": "catalog:"
+    "tsup": "^8.5.1",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

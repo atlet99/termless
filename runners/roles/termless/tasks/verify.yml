@@ -1,0 +1,21 @@
+---
+- name: Wait for the public address
+  ansible.builtin.uri:
+    url: "https://{{ termless_domain }}/ready"
+  register: termless_ready
+  until: termless_ready.status == 200
+  retries: 20
+  delay: 6
+  delegate_to: localhost
+  become: false
+
+- name: Check the isolation of user containers
+  ansible.builtin.command:
+    cmd: sh hack/verify-isolation.sh
+    chdir: "{{ termless_dir }}"
+  register: termless_isolation
+  changed_when: false
+
+- name: Show the result
+  ansible.builtin.debug:
+    msg: "{{ termless_isolation.stdout_lines + ['URL: https://' ~ termless_domain] }}"

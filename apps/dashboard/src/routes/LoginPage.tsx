@@ -12,9 +12,9 @@
  * limitations under the License.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api } from '../lib/api'
+import { api, ApiError } from '../lib/api'
 import { useAuthStore } from '../stores/auth'
 
 import type { SyntheticEvent } from 'react'
@@ -25,16 +25,36 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const setAuth = useAuthStore((s) => s.setAuth)
+  const [totpCode, setTotpCode] = useState('')
+  const [totp, setTotp] = useState(false)
+  const [oidc, setOidc] = useState(false)
+  const setUser = useAuthStore((s) => s.setUser)
+
+  useEffect(() => {
+    api
+      .getAuthConfig()
+      .then((config) => {
+        setOidc(config.oidc)
+      })
+      .catch(() => {
+        // local login stays available
+      })
+  }, [])
 
   const handleSubmit = async (e: SyntheticEvent) => {
     e.preventDefault()
     setError('')
     setLoading(true)
     try {
-      const data = await api.login(email, password)
-      setAuth(data.token, data.user)
+      const data = await api.login(email, password, totpCode)
+      setUser(data.user)
     } catch (err: unknown) {
+      const body = err instanceof ApiError ? err.body : {}
+      if (body.code === 'TOTP_REQUIRED') {
+        const firstPrompt = !totp
+        setTotp(true)
+        if (firstPrompt) return
+      }
       setError(err instanceof Error ? err.message : t('auth.loginFailed'))
     } finally {
       setLoading(false)
@@ -42,12 +62,18 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-zinc-950">
-      <div className="w-full max-w-md p-8 bg-zinc-900 rounded-xl border border-zinc-800">
-        <h1 className="text-2xl font-bold text-zinc-100 mb-6">{t('app.title')}</h1>
+    <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg)]">
+      <div
+        className="w-full max-w-md p-8 rounded-xl"
+        style={{
+          background: 'var(--color-surface)',
+          border: '1px solid var(--color-border)',
+        }}
+      >
+        <h1 className="text-2xl font-bold text-[var(--color-text)] mb-6">{t('app.title')}</h1>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="email" className="block text-sm text-zinc-400 mb-1">
+            <label htmlFor="email" className="block text-sm text-[var(--color-text-dim)] mb-1">
               {t('auth.email')}
             </label>
             <input
@@ -57,12 +83,23 @@ export function LoginPage() {
               onChange={(e) => {
                 setEmail(e.target.value)
               }}
-              className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-zinc-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full px-3 py-2 rounded-lg text-sm outline-none transition-colors"
+              style={{
+                background: 'var(--color-surface-2)',
+                border: '1px solid var(--color-border)',
+                color: 'var(--color-text)',
+              }}
+              onFocus={(e) => {
+                e.currentTarget.style.borderColor = 'var(--color-accent)'
+              }}
+              onBlur={(e) => {
+                e.currentTarget.style.borderColor = 'var(--color-border)'
+              }}
               required
             />
           </div>
           <div>
-            <label htmlFor="password" className="block text-sm text-zinc-400 mb-1">
+            <label htmlFor="password" className="block text-sm text-[var(--color-text-dim)] mb-1">
               {t('auth.password')}
             </label>
             <input
@@ -72,19 +109,69 @@ export function LoginPage() {
               onChange={(e) => {
                 setPassword(e.target.value)
               }}
-              className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-zinc-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full px-3 py-2 rounded-lg text-sm outline-none transition-colors"
+              style={{
+                background: 'var(--color-surface-2)',
+                border: '1px solid var(--color-border)',
+                color: 'var(--color-text)',
+              }}
+              onFocus={(e) => {
+                e.currentTarget.style.borderColor = 'var(--color-accent)'
+              }}
+              onBlur={(e) => {
+                e.currentTarget.style.borderColor = 'var(--color-border)'
+              }}
               required
             />
           </div>
-          {error && <p className="text-red-400 text-sm">{error}</p>}
+          {totp && (
+            <div>
+              <label htmlFor="totp" className="block text-sm text-[var(--color-text-dim)] mb-1">
+                {t('auth.totpOrBackup')}
+              </label>
+              <input
+                id="totp"
+                autoComplete="one-time-code"
+                maxLength={20}
+                value={totpCode}
+                onChange={(e) => {
+                  setTotpCode(e.target.value)
+                }}
+                className="w-full px-3 py-2 rounded-lg text-sm outline-none focus:ring-2"
+                style={{
+                  background: 'var(--color-surface-2)',
+                  border: '1px solid var(--color-border)',
+                  color: 'var(--color-text)',
+                }}
+                required
+              />
+            </div>
+          )}
+          {error && (
+            <p className="text-[var(--color-red)] text-sm" role="alert" aria-live="polite">
+              {error}
+            </p>
+          )}
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2 px-4 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 rounded-lg text-white font-medium transition-colors"
+            className="w-full py-2 px-4 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+            style={{
+              background: 'var(--color-accent)',
+              color: 'var(--color-text-inverse)',
+            }}
           >
             {loading ? t('auth.signingIn') : t('auth.signIn')}
           </button>
         </form>
+        {oidc && (
+          <a
+            href="/auth/oidc/start"
+            className="mt-4 block text-center text-sm text-[var(--color-accent)]"
+          >
+            {t('auth.signInOidc')}
+          </a>
+        )}
       </div>
     </div>
   )

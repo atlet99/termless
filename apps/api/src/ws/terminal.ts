@@ -12,195 +12,174 @@
  * limitations under the License.
  */
 
-import { getRedisClient, getSession } from '@termless/auth'
-import { terminalConnectionsTotal, terminalDuration } from '@termless/shared'
-import { startRecording } from '@termless/worker'
+import { getRedisClient } from '@termless/auth'
+import { hasRole, terminalConnectionsTotal, terminalDuration } from '@termless/shared'
+
+import { bridge } from '../lib/bridge.js'
+import { eventBus } from '../lib/event-bus.js'
+import { parseResize, startRecording } from '../lib/recording.js'
+import { attachTerminal, ensureTerminal } from '../lib/runner.js'
+import { closeWhenLoggedOut, closeWhenRevoked, linkKey } from '../lib/share-links.js'
 import { triggerWebhook } from '../routes/webhooks/index.js'
-import type { FastifyInstance } from 'fastify'
-import WebSocket from 'ws'
 
-const SESSION_IDLE_TIMEOUT_MS = Number(process.env.SESSION_IDLE_TIMEOUT_MS ?? 30 * 60 * 1000) // 30 mins default
-const SESSION_AUTO_PAUSE_MS = Number(process.env.SESSION_AUTO_PAUSE_MS ?? 60 * 60 * 1000) // 60 mins default
+import type { Recording, TerminalSize } from '../lib/recording.js'
+import type { Session } from '@prisma/client'
+import type { Role } from '@termless/shared'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type { WebSocket } from 'ws'
 
-/**
- * Checks for idle sessions and logs auto-pause events
- */
-async function checkAndPauseIdleSessions(fastify: FastifyInstance): Promise<void> {
-  if (SESSION_AUTO_PAUSE_MS <= 0) return
-
-  const idleThreshold = new Date(Date.now() - SESSION_AUTO_PAUSE_MS)
-  const idleSessions = await fastify.prisma.session.findMany({
-    where: {
-      lastSeenAt: { lt: idleThreshold },
-      ttydPort: { not: null },
-    },
-    select: { id: true, userId: true },
-  })
-
-  for (const session of idleSessions) {
-    void fastify.audit(session.userId, 'session.auto_pause', { sessionId: session.id }, 'system')
-  }
-}
-
-async function authenticateUser(request: any, redisUrl: string | undefined) {
-  const user = request.user
-  if (user) return user
-  if (!redisUrl) return null
-
-  const subprotocol = request.headers['sec-websocket-protocol']
-  if (!subprotocol?.startsWith('bearer.')) return null
-
-  const token = subprotocol.slice(7)
-  return token ? getSession(redisUrl, token) : null
-}
-
-async function hasSessionAccess(
+/** Not even ADMIN joins another user's terminal without the owner's invite. */
+async function hasInvite(
   sessionId: string,
-  _userId: string,
-  role: string,
+  role: Role,
   inviteToken: string | undefined,
-  redisUrl: string | undefined,
 ): Promise<boolean> {
-  if (role === 'ADMIN') return true
-
-  if (!inviteToken) return false
-  if (!redisUrl) return false
+  const redisUrl = process.env.REDIS_URL
+  if (!inviteToken || !redisUrl || !hasRole(role, 'DEVELOPER')) return false
 
   const client = await getRedisClient(redisUrl)
-  const inviteData = await client.get(`termless:invite:${inviteToken}`)
+  const inviteData = await client.get(linkKey('invite', inviteToken))
   if (!inviteData) return false
 
   const invite = JSON.parse(inviteData) as { sessionId: string }
   return invite.sessionId === sessionId
 }
 
-export async function registerTerminalWs(fastify: FastifyInstance) {
-  const redisUrl = process.env.REDIS_URL
+async function saveRecording(
+  fastify: FastifyInstance,
+  recording: Recording,
+  session: Session,
+  ip: string,
+) {
+  const { duration, sizeBytes } = await recording.stop()
+  const { userId, id: sessionId } = session
+  const data = {
+    userId,
+    title: session.name ?? session.tool,
+    filePath: recording.filePath,
+    duration,
+    sizeBytes,
+  }
+  // Closing a session ends the recording: the session row may already be gone
+  await fastify.prisma.recording
+    .create({ data: { ...data, sessionId } })
+    .catch(() => fastify.prisma.recording.create({ data }))
+  void fastify.audit(userId, 'recording.stop', { sessionId, duration }, ip)
+  void triggerWebhook(fastify, 'recording.completed', { sessionId, duration, sizeBytes }, userId)
+  eventBus.publish(userId, {
+    type: 'recording.completed',
+    timestamp: new Date().toISOString(),
+    data: { sessionId, duration, sizeBytes },
+  })
+}
 
-  // Schedule periodic auto-pause check for idle sessions
-  if (SESSION_AUTO_PAUSE_MS > 0) {
-    setInterval(() => {
-      void checkAndPauseIdleSessions(fastify)
-    }, 60 * 1000) // Check every minute
+const unsaved = new Set<Promise<void>>()
+
+/** Resolves once every recording that was started has been stored. */
+export const recordingsSaved = async () => {
+  await Promise.all(unsaved)
+}
+
+/** Registered at the start of a recording, so that a shutdown cannot overtake the close event. */
+function saveOnClose(
+  fastify: FastifyInstance,
+  socket: WebSocket,
+  recording: Recording,
+  session: Session,
+  ip: string,
+) {
+  const saved = new Promise<void>((resolve) => socket.once('close', () => resolve()))
+    .then(() => saveRecording(fastify, recording, session, ip))
+    .catch((error: unknown) => {
+      fastify.log.error({ error, sessionId: session.id }, 'Failed to save recording')
+    })
+  unsaved.add(saved)
+  void saved.finally(() => unsaved.delete(saved))
+}
+
+async function handleTerminal(
+  fastify: FastifyInstance,
+  socket: WebSocket,
+  request: FastifyRequest,
+) {
+  let recording: Recording | null = null
+  let size: TerminalSize = { cols: 80, rows: 24 }
+  const pipe = bridge(socket, (data, isBinary) => {
+    const next = isBinary ? undefined : parseResize(data)
+    if (next) {
+      size = next
+      recording?.resize(next)
+    }
+    return true
+  })
+  const user = request.user
+  if (!user) {
+    socket.close(4001, 'Unauthorized')
+    return
   }
 
-  fastify.get(
-    '/ws/terminal/:sessionId',
-    { websocket: true } as never,
-    async (socket: any, request: any) => {
-      const user = await authenticateUser(request, redisUrl)
-      if (!user) {
-        socket.close(4001, 'Unauthorized')
-        return
-      }
+  const { sessionId } = request.params as { sessionId: string }
+  const query = request.query as { inviteToken?: string; record?: string }
+  const session = await fastify.prisma.session.findUnique({ where: { id: sessionId } })
+  if (!session) {
+    socket.close(4004, 'Session not found')
+    return
+  }
 
-      const { sessionId } = request.params
-      const session = await fastify.prisma.session.findUnique({ where: { id: sessionId } })
-      if (!session) {
-        socket.close(4004, 'Session not found')
-        return
-      }
+  if (request.loginId) closeWhenLoggedOut(socket, fastify.prisma, request.loginId)
+  const isOwner = session.userId === user.id
+  if (!isOwner) {
+    if (!(await hasInvite(sessionId, user.role, query.inviteToken))) {
+      socket.close(4003, 'Forbidden')
+      return
+    }
+    const redisUrl = process.env.REDIS_URL ?? ''
+    closeWhenRevoked(socket, redisUrl, linkKey('invite', query.inviteToken ?? ''))
+  }
 
-      const isOwner = session.userId === user.id
-      if (!isOwner) {
-        const inviteToken = request.query.inviteToken as string | undefined
-        const hasAccess = await hasSessionAccess(
-          sessionId,
-          user.id,
-          user.role,
-          inviteToken,
-          redisUrl,
-        )
-        if (!hasAccess) {
-          socket.close(4003, 'Forbidden')
-          return
-        }
-      }
+  try {
+    await ensureTerminal(fastify, session)
+  } catch (error) {
+    request.log.error({ error, sessionId }, 'Terminal is not available')
+    socket.close(1011, 'Terminal is not available')
+    return
+  }
+  if (socket.readyState !== socket.OPEN) return
 
-      if (!session.ttydPort) {
-        socket.close(4005, 'Session not ready')
-        return
-      }
+  if (query.record === 'true' && isOwner) {
+    recording = startRecording(user.id, sessionId, size)
+    saveOnClose(fastify, socket, recording, session, request.ip)
+    void fastify.audit(user.id, 'recording.start', { sessionId }, request.ip)
+  }
 
-      // Check idle timeout
-      if (SESSION_IDLE_TIMEOUT_MS > 0 && session.lastSeenAt) {
-        const idleMs = Date.now() - session.lastSeenAt.getTime()
-        if (idleMs > SESSION_IDLE_TIMEOUT_MS) {
-          socket.close(4006, 'Session idle timeout')
-          return
-        }
-      }
-
-      const shouldRecord = request.query.record === 'true' && isOwner
-      let recording: ReturnType<typeof startRecording> | null = null
-
-      if (shouldRecord) {
-        recording = startRecording(user.id, sessionId, 80, 24)
-        void fastify.audit(user.id, 'recording.start', { sessionId }, request.ip)
-      }
-
-      const ttydUrl = `ws://127.0.0.1:${session.ttydPort}/ws`
-      const ttydSocket = new WebSocket(ttydUrl, 'tty')
-
-      terminalConnectionsTotal.inc({ tool: session.tool })
-      const connectionStart = Date.now()
-
-      socket.send(JSON.stringify({ type: 'connected', sessionId, recording: !!recording }))
-
-      ttydSocket.on('message', (data: WebSocket.Data) => {
-        const payload = typeof data === 'string' ? data : Buffer.from(data as Buffer).toString()
-        socket.send(payload)
-        if (recording) {
-          recording.write(payload)
-        }
+  const touch = () => {
+    fastify.prisma.session
+      .update({ where: { id: sessionId }, data: { lastSeenAt: new Date() } })
+      .catch(() => {
+        // the session may have been deleted meanwhile
       })
+  }
+  touch()
+  // While somebody is connected the terminal is in use, even without a keystroke
+  const alive = setInterval(touch, 5 * 60 * 1000)
+  terminalConnectionsTotal.inc({ tool: session.tool })
+  const connectionStart = Date.now()
+  socket.on('close', () => {
+    clearInterval(alive)
+    terminalDuration.observe({ tool: session.tool }, (Date.now() - connectionStart) / 1000)
+    touch()
+  })
 
-      socket.on('message', (data: unknown) => {
-        if (typeof data === 'string') {
-          ttydSocket.send(data)
-        }
-        // Update last seen timestamp for idle timeout
-        if (session && SESSION_IDLE_TIMEOUT_MS > 0) {
-          fastify.prisma.session.update({
-            where: { id: session.id },
-            data: { lastSeenAt: new Date() },
-          })
-        }
-      })
+  pipe.connect(attachTerminal(session), (data) => {
+    recording?.write(data)
+  })
+}
 
-      ttydSocket.on('close', () => {
-        socket.close()
-      })
-
-      socket.on('close', async () => {
-        const durationSeconds = (Date.now() - connectionStart) / 1000
-        terminalDuration.observe({ tool: session.tool }, durationSeconds)
-        ttydSocket.close()
-
-        if (recording) {
-          const { duration, sizeBytes } = recording.stop()
-          await fastify.prisma.recording.create({
-            data: {
-              userId: user.id,
-              sessionId,
-              filePath: recording.filePath,
-              duration,
-              sizeBytes,
-            },
-          })
-          void fastify.audit(user.id, 'recording.stop', { sessionId, duration }, request.ip)
-          void triggerWebhook(
-            fastify,
-            'recording.completed',
-            { sessionId, duration, sizeBytes },
-            user.id,
-          )
-        }
-      })
-
-      ttydSocket.on('error', () => {
-        socket.close(5000, 'ttyd connection error')
-      })
-    },
-  )
+export async function registerTerminalWs(fastify: FastifyInstance) {
+  fastify.get('/ws/terminal/:sessionId', { websocket: true }, (socket: WebSocket, request) => {
+    handleTerminal(fastify, socket, request).catch((error: unknown) => {
+      request.log.error({ error }, 'Terminal connection failed')
+      socket.close(1011, 'Internal error')
+    })
+  })
 }

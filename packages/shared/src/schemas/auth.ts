@@ -17,7 +17,13 @@ import { z } from 'zod'
 export const loginSchema = z.object({
   email: z.email('Invalid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
-  totpCode: z.string().length(6).optional(),
+  /** A code of the authenticator app, or one of the backup codes */
+  totpCode: z.string().min(6).max(20).optional(),
+})
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: z.string().min(12, 'Password must be at least 12 characters').max(128),
 })
 
 export const loginResponseSchema = z.object({
@@ -38,6 +44,10 @@ export const oidcCallbackSchema = z.object({
 export type LoginInput = z.infer<typeof loginSchema>
 export type LoginResponse = z.infer<typeof loginResponseSchema>
 export type OidcCallbackInput = z.infer<typeof oidcCallbackSchema>
+
+export const passwordConfirmSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+})
 
 export const totpSetupSchema = z.object({
   totpCode: z.string().length(6),

@@ -1,36 +1,32 @@
-# Replace hub.example.com with your actual domain
-hub.example.com {
-    handle /api/* {
-        reverse_proxy api:3000 {
-            transport http {
-                read_timeout  3600s
-                write_timeout 3600s
-            }
-            header_up X-Real-IP        {remote_host}
-            header_up X-Forwarded-Proto https
-        }
-    }
+# infra/caddy/Caddyfile
+# Termless — Caddy 2.9 reverse proxy
 
-    handle /ws/* {
-        reverse_proxy api:3000
-    }
-
-    handle {
-        reverse_proxy dashboard:3001
-    }
-
+{$SITE_ADDRESS::80} {
     header {
         Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
         X-Content-Type-Options    "nosniff"
         X-Frame-Options           "DENY"
         Referrer-Policy           "strict-origin-when-cross-origin"
-        Permissions-Policy        "clipboard-read=(), clipboard-write=(), camera=(), microphone=()"
-        Content-Security-Policy   "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://hub.example.com; font-src 'self' data:;"
+        Permissions-Policy        "clipboard-read=(self), clipboard-write=(self), camera=(), microphone=()"
         -Server
     }
 
-    log {
-        output stdout
-        format console
+    # The recording player needs WebAssembly; no inline or evaluated script otherwise
+    @dashboard not path /reference /reference/*
+    header @dashboard Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+
+    # /metrics is deliberately not proxied: scrape api:3000 from the internal network
+    @api path /api/* /auth/* /ws/* /health /ready /openapi.json /reference /reference/*
+    handle @api {
+        reverse_proxy api:3000 {
+            transport http {
+                read_timeout  3600s
+                write_timeout 3600s
+            }
+        }
+    }
+
+    handle {
+        reverse_proxy dashboard:80
     }
 }

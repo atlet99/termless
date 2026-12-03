@@ -1,0 +1,8 @@
+# For a Linux Docker host with userns-remap enabled: see docs/isolation.md
+#   docker compose -f docker-compose.yml -f docker-compose.hardened.yml up -d
+services:
+  runner:
+    # The Docker socket belongs to the host's root, which a remapped container is not
+    userns_mode: host
+    environment:
+      WORKSPACE_RUNTIME: ${WORKSPACE_RUNTIME:-runsc}

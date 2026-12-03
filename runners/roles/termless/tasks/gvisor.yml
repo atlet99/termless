@@ -1,0 +1,38 @@
+---
+# https://gvisor.dev/docs/user_guide/install/ and docs/isolation.md
+- name: Add the gVisor repository
+  ansible.builtin.deb822_repository:
+    name: gvisor
+    types: deb
+    uris: https://storage.googleapis.com/gvisor/releases
+    suites: release
+    components: main
+    signed_by: https://gvisor.dev/archive.key
+  register: termless_gvisor_repository
+
+- name: Install runsc
+  ansible.builtin.apt:
+    name: runsc
+    state: present
+    update_cache: "{{ termless_gvisor_repository is changed }}"
+
+- name: Look at the runtimes Docker knows
+  ansible.builtin.command: docker info --format '{% raw %}{{json .Runtimes}}{% endraw %}'
+  register: termless_runtimes
+  changed_when: false
+
+- name: Register runsc with Docker
+  when: >-
+    termless_gvisor_args | difference((termless_runtimes.stdout | from_json).get('runsc', {})
+    .get('runtimeArgs', [])) | length > 0 or 'runsc' not in (termless_runtimes.stdout | from_json)
+  block:
+    - name: Add the runtime to daemon.json
+      ansible.builtin.command:
+        argv: "{{ ['runsc', 'install', '--'] + termless_gvisor_args }}"
+      changed_when: true
+
+    # Runtimes are re-read on reload: running containers stay up
+    - name: Reload Docker
+      ansible.builtin.systemd_service:
+        name: docker
+        state: reloaded

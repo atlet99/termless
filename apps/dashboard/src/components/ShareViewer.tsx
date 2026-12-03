@@ -14,9 +14,11 @@
 
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import { useEffect, useRef } from 'react'
+import { applyTerminalFont } from '../lib/terminal-font'
+import { openTerminalSocket } from '../lib/terminal-socket'
+import { TERMINAL_THEMES } from '../lib/terminal-themes'
 
 interface ShareViewerProps {
   shareToken: string
@@ -31,22 +33,8 @@ export function ShareViewer({ shareToken }: ShareViewerProps) {
     const term = new Terminal({
       cursorBlink: false,
       fontSize: 15,
-      fontFamily: 'JetBrains Mono, Cascadia Code, monospace',
-      theme: {
-        foreground: '#a9b1d6',
-        background: '#1a1b26',
-        cursor: '#c0caf5',
-        cursorAccent: '#1a1b26',
-        selectionBackground: '#33467c',
-        black: '#15161e',
-        red: '#f7768e',
-        green: '#9ece6a',
-        yellow: '#e0af68',
-        blue: '#7aa2f7',
-        magenta: '#bb9af7',
-        cyan: '#7dcfff',
-        white: '#a9b1d6',
-      },
+      fontFamily: 'monospace',
+      theme: TERMINAL_THEMES['tokyo-night'] ?? {},
       disableStdin: true,
     })
 
@@ -58,33 +46,19 @@ export function ShareViewer({ shareToken }: ShareViewerProps) {
 
     term.open(containerRef.current)
 
-    try {
-      term.loadAddon(new WebglAddon())
-    } catch {
-      // WebGL not available
-    }
-
     fitAddon.fit()
+    let disposed = false
+    void applyTerminalFont(term, fitAddon, 'JetBrains Mono', () => disposed)
 
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const wsUrl = `${protocol}//${window.location.host}/ws/view/${shareToken}`
-    const socket = new WebSocket(wsUrl)
+    const connection = openTerminalSocket(term, `/ws/view/${shareToken}`)
 
-    socket.onopen = () => {
+    connection.socket.addEventListener('open', () => {
       term.writeln('\x1b[1;33m[Read-Only Viewer]\x1b[0m\r')
-    }
+    })
 
-    socket.onmessage = (event) => {
-      const data =
-        typeof event.data === 'string'
-          ? event.data
-          : new TextDecoder().decode(event.data as ArrayBuffer)
-      term.write(data)
-    }
-
-    socket.onclose = () => {
+    connection.socket.addEventListener('close', () => {
       term.writeln('\r\n\x1b[1;31m[Connection closed]\x1b[0m\r')
-    }
+    })
 
     const resizeObserver = new ResizeObserver(() => {
       fitAddon.fit()
@@ -92,18 +66,28 @@ export function ShareViewer({ shareToken }: ShareViewerProps) {
     resizeObserver.observe(containerRef.current)
 
     return () => {
+      disposed = true
       resizeObserver.disconnect()
-      socket.close()
+      connection.dispose()
       term.dispose()
     }
   }, [shareToken])
 
   return (
-    <div className="h-screen flex flex-col bg-zinc-950">
-      <header className="border-b border-zinc-800 px-4 py-2 flex items-center justify-between">
+    <div className="h-screen flex flex-col bg-[var(--color-bg)]">
+      <header
+        className="px-4 py-2 flex items-center justify-between"
+        style={{ borderBottom: '1px solid var(--color-border)' }}
+      >
         <div className="flex items-center gap-2">
-          <span className="text-sm font-medium text-zinc-300">Termless</span>
-          <span className="px-2 py-0.5 bg-yellow-600/20 text-yellow-400 text-xs rounded">
+          <span className="text-sm font-medium text-[var(--color-text)]">Termless</span>
+          <span
+            className="px-2 py-0.5 text-xs rounded"
+            style={{
+              background: 'var(--color-yellow-muted)',
+              color: 'var(--color-yellow)',
+            }}
+          >
             Read-Only
           </span>
         </div>

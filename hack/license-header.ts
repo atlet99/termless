@@ -145,6 +145,8 @@ const SKIP_DIRS = new Set([
   'test_results',
   'prisma',
   'packages/sdk/src',
+  '.venv',
+  '.ansible',
 ])
 
 const SKIP_FILES = new Set(['.DS_Store', 'Thumbs.db', 'eslint.config.ts'])

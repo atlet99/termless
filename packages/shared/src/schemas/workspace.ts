@@ -14,9 +14,16 @@
 
 import { z } from 'zod'
 
+// The name becomes a directory in the user's home, so it is restricted
+const workspaceNameSchema = z.string().regex(/^[\w-]{1,100}$/, 'Use letters, digits, - and _')
+
 export const createWorkspaceSchema = z.object({
-  name: z.string().min(1).max(100),
-  path: z.string().min(1),
+  name: workspaceNameSchema,
+})
+
+export const cloneWorkspaceSchema = z.object({
+  url: z.url().or(z.string().regex(/^git@\S+$/)),
+  name: workspaceNameSchema,
 })
 
 export const workspaceSchema = z.object({

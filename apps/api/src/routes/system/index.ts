@@ -12,8 +12,9 @@
  * limitations under the License.
  */
 
-import { execFileSync } from 'node:child_process'
+import { statfs } from 'node:fs/promises'
 import type { FastifyInstance } from 'fastify'
+import { runner } from '../../lib/runner.js'
 
 const startTime = Date.now()
 
@@ -34,10 +35,23 @@ export async function registerSystemRoutes(fastify: FastifyInstance) {
   )
 
   fastify.get(
+    '/api/v1/me/stats',
+    {
+      schema: { tags: ['system'], description: 'Resource usage of the own terminal container' },
+    },
+    async (request, reply) => {
+      const user = request.user
+      if (!user) return reply.code(401).send({ error: 'Unauthorized' })
+      return runner('GET', `/users/${user.id}/stats`)
+    },
+  )
+
+  fastify.get(
     '/ready',
     {
       schema: { tags: ['system'], description: 'Readiness probe' },
     },
+    // eslint-disable-next-line sonarjs/cognitive-complexity -- a flat list of independent probes
     async (_request, reply) => {
       const checks: Record<string, { status: string; latencyMs?: number; freeGb?: number }> = {}
       let overallStatus: 'ok' | 'degraded' | 'down' = 'ok'
@@ -66,11 +80,16 @@ export async function registerSystemRoutes(fastify: FastifyInstance) {
       }
 
       try {
-        const workspaceRoot = process.env.WORKSPACE_ROOT ?? '/workspace'
-        // eslint-disable-next-line sonarjs/no-os-command-from-path -- df is a standard system utility
-        const df = execFileSync('df', ['-BG', workspaceRoot], { encoding: 'utf8' })
-        const parts = df.trim().split(/\s+/)
-        const freeGb = Number.parseFloat(parts[3]?.replace('G', '') ?? '0')
+        await runner('GET', '/health')
+        checks.runner = { status: 'ok' }
+      } catch {
+        checks.runner = { status: 'down' }
+        overallStatus = overallStatus === 'down' ? 'down' : 'degraded'
+      }
+
+      try {
+        const { bavail, bsize } = await statfs(process.env.RECORDINGS_DIR ?? '/tmp')
+        const freeGb = Math.floor((bavail * bsize) / 1024 ** 3)
         checks.disk = { status: freeGb > 1 ? 'ok' : 'degraded', freeGb }
         if (freeGb <= 1) overallStatus = overallStatus === 'down' ? 'down' : 'degraded'
       } catch {
@@ -83,44 +102,6 @@ export async function registerSystemRoutes(fastify: FastifyInstance) {
         checks,
         timestamp: new Date().toISOString(),
       })
-    },
-  )
-
-  fastify.get(
-    '/openapi.json',
-    {
-      schema: { hide: true },
-    },
-    async (request, reply) => {
-      const spec = fastify.swagger()
-
-      const ROLE_VISIBLE_TAGS: Record<string, string[]> = {
-        VIEWER: ['auth', 'system'],
-        DEVELOPER: ['auth', 'sessions', 'workspaces', 'system'],
-        OPERATOR: ['auth', 'sessions', 'workspaces', 'system'],
-        ADMIN: ['auth', 'sessions', 'workspaces', 'admin', 'system'],
-      }
-
-      const role = request.user?.role ?? 'VIEWER'
-      const allowedTags = ROLE_VISIBLE_TAGS[role] ?? []
-
-      const filteredPaths: Record<string, unknown> = {}
-      for (const [path, methods] of Object.entries(spec.paths ?? {})) {
-        const filteredMethods: Record<string, unknown> = {}
-        for (const [method, operation] of Object.entries(
-          methods as Record<string, { tags?: string[] }>,
-        )) {
-          const opTags: string[] = operation.tags ?? []
-          if (opTags.length === 0 || opTags.some((t) => allowedTags.includes(t))) {
-            filteredMethods[method] = operation
-          }
-        }
-        if (Object.keys(filteredMethods).length > 0) {
-          filteredPaths[path] = filteredMethods
-        }
-      }
-
-      return reply.send({ ...spec, paths: filteredPaths })
     },
   )
 }

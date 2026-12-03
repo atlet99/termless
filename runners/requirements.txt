@@ -1,0 +1,3 @@
+# Python tools of the deployment, installed into runners/.venv (Python 3.13+)
+ansible-core==2.22.1
+ansible-lint==26.11.1

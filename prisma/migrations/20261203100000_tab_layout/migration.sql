@@ -1,0 +1,1 @@
+ALTER TABLE "Session" ADD COLUMN "color" TEXT, ADD COLUMN "position" INTEGER;

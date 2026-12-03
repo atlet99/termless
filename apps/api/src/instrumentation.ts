@@ -12,42 +12,36 @@
  * limitations under the License.
  */
 
-import { NodeSDK } from '@opentelemetry/sdk-node'
-import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http'
 import { PgInstrumentation } from '@opentelemetry/instrumentation-pg'
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
 import { resourceFromAttributes } from '@opentelemetry/resources'
+import { NodeSDK } from '@opentelemetry/sdk-node'
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions'
-
-const serviceVersion = process.env.npm_package_version ?? '0.1.0'
 
 /* eslint-disable @typescript-eslint/naming-convention -- OTel semantic convention attributes */
 const resource = resourceFromAttributes({
   [ATTR_SERVICE_NAME]: 'termless-api',
-  [ATTR_SERVICE_VERSION]: serviceVersion,
-  'deployment.environment': process.env.NODE_ENV ?? 'production',
+  [ATTR_SERVICE_VERSION]: process.env.npm_package_version ?? '0.1.0',
+  'deployment.environment.name': process.env.NODE_ENV ?? 'production',
 })
 /* eslint-enable @typescript-eslint/naming-convention */
 
-const otlpEndpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT ?? 'http://localhost:4318/v1/traces'
+const configured =
+  process.env.OTEL_EXPORTER_OTLP_ENDPOINT ?? process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
 
-const sdk = new NodeSDK({
-  resource,
-  traceExporter: new OTLPTraceExporter({ url: otlpEndpoint }),
-  instrumentations: [
-    new HttpInstrumentation(),
-    new PgInstrumentation({ enhancedDatabaseReporting: true }),
-  ],
-})
+// The exporter reads the OTEL_EXPORTER_OTLP_* variables itself and appends /v1/traces.
+// enhancedDatabaseReporting stays off: it would export query parameters, including secrets
+const sdk = configured
+  ? new NodeSDK({
+      resource,
+      traceExporter: new OTLPTraceExporter(),
+      instrumentations: [new HttpInstrumentation(), new PgInstrumentation()],
+    })
+  : undefined
 
-sdk.start()
+sdk?.start()
 
-process.on('SIGTERM', () => {
-  void sdk.shutdown()
-})
-
-process.on('SIGINT', () => {
-  void sdk.shutdown()
-})
-
-export { sdk }
+export const shutdownTracing = async () => {
+  await sdk?.shutdown()
+}

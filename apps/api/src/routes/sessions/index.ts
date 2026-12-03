@@ -12,53 +12,34 @@
  * limitations under the License.
  */
 
-import { createSessionSchema } from '@termless/shared'
-import { activeSessionsTotal } from '@termless/shared'
-import { provisionOsUser, startTtyd } from '@termless/worker'
+import { createSessionSchema, execCommandSchema, patchSessionSchema } from '@termless/shared'
+import { activeSessionsTotal, isHomeDirectory, sessionOrderSchema } from '@termless/shared'
+import crypto from 'node:crypto'
+import type { Session } from '@prisma/client'
 import type { FastifyInstance } from 'fastify'
+import { eventBus } from '../../lib/event-bus.js'
+import { ensureTerminal, runner, sessionPath } from '../../lib/runner.js'
 import { requireRole } from '../../plugins/rbac.js'
 import { triggerWebhook } from '../webhooks/index.js'
-import { exec } from 'node:child_process'
-import { promisify } from 'node:util'
 
-const execAsync = promisify(exec)
-
-const SYSTEM_UID_MIN = 2000
-const SYSTEM_UID_MAX = 60000
-const DEFAULT_DISK_QUOTA_MB = 1024 // 1GB default
-
-/**
- * Checks disk usage against quota for a user's workspace using dust
- */
-async function checkDiskQuota(
-  workspacePath: string,
-  quotaMb: number,
-): Promise<{ allowed: boolean; usageMb: number }> {
+/** The template's start-up commands, in the order they were chosen. */
+async function runSnippets(fastify: FastifyInstance, session: Session, ids: string[]) {
+  if (ids.length === 0) return
+  const snippets = await fastify.prisma.snippet.findMany({
+    where: { id: { in: ids }, userId: session.userId },
+  })
   try {
-    // Use dust for faster disk usage calculation
-    // dust -o m outputs size in MiB (e.g., "1024.5 /path")
-    const { stdout } = await execAsync(
-      `dust -o m --skip-total "${workspacePath}" 2>/dev/null || echo "0 /"`,
-    )
-    // Parse: "1024.5 /path" or "1.2G /path"
-    const match = stdout
-      .split('\n')[0]
-      ?.trim()
-      .match(/^([\d.]+)\s/)
-    const usageMb = match?.[1] ? Math.ceil(Number.parseFloat(match[1])) : 0
-    return { allowed: usageMb < quotaMb, usageMb }
-  } catch {
-    return { allowed: true, usageMb: 0 }
+    for (const id of ids) {
+      const command = snippets.find((snippet) => snippet.id === id)?.command
+      if (command) await runner('POST', `${sessionPath(session)}/command`, { command })
+    }
+  } catch (error) {
+    // The terminal already works: a failed start-up command must not remove it
+    fastify.log.error({ error, sessionId: session.id }, 'Template command failed')
   }
 }
 
-async function getDiskQuotaMb(): Promise<number> {
-  return Number(process.env.DISK_QUOTA_MB) || DEFAULT_DISK_QUOTA_MB
-}
-
 export async function registerSessionRoutes(fastify: FastifyInstance) {
-  const workspaceRoot = process.env.WORKSPACE_ROOT || '/workspace'
-
   fastify.get(
     '/api/v1/sessions',
     {
@@ -71,16 +52,41 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
       if (!userId) return []
       const sessions = await prisma.session.findMany({
         where: { userId },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ position: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
       })
       return sessions
+    },
+  )
+
+  fastify.put(
+    '/api/v1/sessions/order',
+    {
+      schema: { body: sessionOrderSchema, tags: ['sessions'], description: 'Arrange tabs' },
+      preHandler: [requireRole('DEVELOPER')],
+    },
+    async (request, reply) => {
+      const user = request.user
+      if (!user) return reply.code(401).send({ error: 'Unauthorized' })
+      const { ids } = sessionOrderSchema.parse(request.body)
+      const prisma = fastify.prisma
+      // All or nothing; the owner filter makes foreign ids change nothing
+      await prisma.$transaction(
+        ids.map((id, position) =>
+          prisma.session.updateMany({ where: { id, userId: user.id }, data: { position } }),
+        ),
+      )
+      return { ok: true }
     },
   )
 
   fastify.post(
     '/api/v1/sessions',
     {
-      schema: { tags: ['sessions'], description: 'Create terminal session' },
+      schema: {
+        body: createSessionSchema,
+        tags: ['sessions'],
+        description: 'Create terminal session',
+      },
       preHandler: [requireRole('DEVELOPER')],
       config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
     },
@@ -90,83 +96,62 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
       if (!user) return reply.code(401).send({ error: 'Unauthorized' })
       const prisma = fastify.prisma
 
+      const template = body.templateId
+        ? await prisma.sessionTemplate.findFirst({
+            where: { id: body.templateId, userId: user.id },
+          })
+        : null
+      if (body.templateId && !template) {
+        return reply.code(404).send({ error: 'Template not found' })
+      }
+      if (template && !isHomeDirectory(template.workingDir)) {
+        return reply.code(400).send({
+          error: 'Edit the template: its directory must be relative to the home directory',
+        })
+      }
+      const tool = template?.tool ?? body.tool
+
+      const workspace = body.workspaceId
+        ? await prisma.workspace.findFirst({ where: { id: body.workspaceId, userId: user.id } })
+        : null
+
       const maxSessions = Number(process.env.MAX_SESSIONS_PER_USER) || 5
-      const currentCount = await prisma.session.count({ where: { userId: user.id } })
-      if (currentCount >= maxSessions) {
-        return reply.code(429).send({ error: 'Session limit reached' })
-      }
-
-      let systemUid = user.systemUid
-
-      if (!systemUid) {
-        /* eslint-disable @typescript-eslint/naming-convention -- Prisma aggregate API */
-        const maxResult = await prisma.user.aggregate({
-          _max: { systemUid: true },
+      // Parallel requests would all pass a plain count: serialize them per user
+      const session = await prisma.$transaction(async (transaction) => {
+        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`
+        const count = await transaction.session.count({ where: { userId: user.id } })
+        if (count >= maxSessions) return null
+        return transaction.session.create({
+          data: {
+            userId: user.id,
+            name: body.name ?? template?.name ?? null,
+            notes: body.notes ?? null,
+            tool,
+            tmuxSession: `termless-${crypto.randomUUID()}`,
+            workspace: workspace?.name ?? (template?.workingDir || null),
+            envVars: template?.envVars ?? null,
+            lastSeenAt: new Date(),
+          },
         })
-        /* eslint-enable @typescript-eslint/naming-convention */
-        const nextUid = Math.max(
-          SYSTEM_UID_MIN,
-          (maxResult._max.systemUid || SYSTEM_UID_MIN - 1) + 1,
-        )
-        if (nextUid > SYSTEM_UID_MAX) {
-          return reply.code(503).send({ error: 'User capacity exhausted' })
-        }
-        await prisma.user.update({
-          where: { id: user.id },
-          data: { systemUid: nextUid },
-        })
-        systemUid = nextUid
-      }
-
-      let workspacePath = `${workspaceRoot}/termless-user-${systemUid}`
-
-      if (body.workspaceId) {
-        const workspace = await prisma.workspace.findFirst({
-          where: { id: body.workspaceId, userId: user.id },
-        })
-        if (workspace?.path.startsWith(workspaceRoot)) {
-          workspacePath = workspace.path
-        }
-      }
-
-      // Check disk quota before provisioning
-      const quotaMb = await getDiskQuotaMb()
-      const { allowed, usageMb } = await checkDiskQuota(workspacePath, quotaMb)
-      if (!allowed) {
-        return reply.code(507).send({
-          error: 'Disk quota exceeded',
-          usageMb,
-          quotaMb,
-        })
-      }
-
-      await provisionOsUser(systemUid, workspacePath, user.role)
-
-      const session = await prisma.session.create({
-        data: {
-          userId: user.id,
-          name: body.name ?? null,
-          tool: body.tool,
-          tmuxSession: `termless-${systemUid}-${body.tool}-${Date.now()}`,
-          lastSeenAt: new Date(),
-        },
       })
+      if (!session) return reply.code(429).send({ error: 'Session limit reached' })
 
-      const port = 10000 + Math.floor(Math.random() * 50000)
-      startTtyd({
-        port,
-        userId: systemUid,
-        tmuxSession: session.tmuxSession,
-        workspacePath,
-      })
-      await prisma.session.update({
-        where: { id: session.id },
-        data: { ttydPort: port },
-      })
+      try {
+        await ensureTerminal(fastify, session)
+      } catch (error) {
+        await prisma.session.delete({ where: { id: session.id } })
+        throw error
+      }
+      if (template) await runSnippets(fastify, session, template.snippetIds)
 
-      activeSessionsTotal.inc({ tool: body.tool, role: user.role })
-      void fastify.audit(user.id, 'session.create', { tool: body.tool }, request.ip)
+      activeSessionsTotal.inc({ tool, role: user.role })
+      void fastify.audit(user.id, 'session.create', { tool }, request.ip)
       void triggerWebhook(fastify, 'session.created', { sessionId: session.id }, user.id)
+      eventBus.publish(user.id, {
+        type: 'session.created',
+        timestamp: new Date().toISOString(),
+        data: { sessionId: session.id, tool },
+      })
 
       return {
         id: session.id,
@@ -197,32 +182,92 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
         return reply.code(403).send({ error: 'Forbidden' })
       }
 
-      if (session.ttydPort) {
-        const { stopTtyd } = await import('@termless/worker')
-        stopTtyd(session.ttydPort)
-      }
-
+      await runner('DELETE', sessionPath(session))
       await prisma.session.delete({ where: { id } })
-
-      const remainingSessions = await prisma.session.count({
-        where: { userId: session.userId },
-      })
-      if (remainingSessions === 0) {
-        const sessionUser = await prisma.user.findUnique({
-          where: { id: session.userId },
-          select: { systemUid: true },
-        })
-        if (sessionUser?.systemUid) {
-          const { removeSudoersFile } = await import('@termless/worker')
-          await removeSudoersFile(sessionUser.systemUid)
-        }
-      }
 
       activeSessionsTotal.dec({ tool: session.tool, role: user.role })
       void fastify.audit(user.id, 'session.delete', { sessionId: id }, request.ip)
       void triggerWebhook(fastify, 'session.terminated', { sessionId: id }, user.id)
+      eventBus.publish(user.id, {
+        type: 'session.terminated',
+        timestamp: new Date().toISOString(),
+        data: { sessionId: id },
+      })
 
       return { ok: true }
+    },
+  )
+
+  fastify.post(
+    '/api/v1/sessions/:id/exec',
+    {
+      schema: {
+        body: execCommandSchema,
+        tags: ['sessions'],
+        description: 'Execute command in terminal session',
+      },
+      preHandler: [requireRole('DEVELOPER')],
+      config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string }
+      const user = request.user
+      if (!user) return reply.code(401).send({ error: 'Unauthorized' })
+
+      const body = execCommandSchema.parse(request.body)
+
+      const prisma = fastify.prisma
+      const session = await prisma.session.findUnique({ where: { id } })
+      if (!session) return reply.code(404).send({ error: 'Session not found' })
+      if (session.userId !== user.id) {
+        return reply.code(403).send({ error: 'Forbidden' })
+      }
+
+      await ensureTerminal(fastify, session)
+      await runner('POST', `${sessionPath(session)}/command`, { command: body.command })
+
+      void fastify.audit(
+        user.id,
+        'session.exec',
+        { sessionId: id, command: body.command },
+        request.ip,
+      )
+
+      return { ok: true }
+    },
+  )
+
+  fastify.patch(
+    '/api/v1/sessions/:id',
+    {
+      schema: {
+        body: patchSessionSchema,
+        tags: ['sessions'],
+        description: 'Update session name, notes or tab colour',
+      },
+      preHandler: [requireRole('DEVELOPER')],
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string }
+      const user = request.user
+      if (!user) return reply.code(401).send({ error: 'Unauthorized' })
+
+      const body = patchSessionSchema.parse(request.body)
+      const prisma = fastify.prisma
+
+      const session = await prisma.session.findUnique({ where: { id } })
+      if (!session) return reply.code(404).send({ error: 'Session not found' })
+      if (session.userId !== user.id && user.role !== 'ADMIN') {
+        return reply.code(403).send({ error: 'Forbidden' })
+      }
+
+      const data: Record<string, unknown> = {}
+      if (body.name !== undefined) data.name = body.name
+      if (body.notes !== undefined) data.notes = body.notes
+      if (body.color !== undefined) data.color = body.color
+
+      const updated = await prisma.session.update({ where: { id }, data })
+      return updated
     },
   )
 }

@@ -1,0 +1,46 @@
+---
+- name: Describe the daily backup
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/termless-backup.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Termless backup
+      Requires=docker.service
+      After=docker.service
+
+      [Service]
+      Type=oneshot
+      WorkingDirectory={{ termless_dir }}
+      Environment=BACKUP_PREFIX=auto-daily- BACKUP_KEEP={{ termless_backup_keep }}
+      ExecStart=/bin/sh hack/backup.sh backup
+      # Terminals come first on a small server
+      Nice=10
+      IOSchedulingClass=idle
+  register: termless_backup_service
+
+- name: Describe its schedule
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/termless-backup.timer
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Daily Termless backup
+
+      [Timer]
+      OnCalendar={{ termless_backup_time }}
+      # A run missed while the server was down happens after boot
+      Persistent=true
+      RandomizedDelaySec=15m
+
+      [Install]
+      WantedBy=timers.target
+  register: termless_backup_timer
+
+- name: Run backups on schedule
+  ansible.builtin.systemd_service:
+    name: termless-backup.timer
+    enabled: true
+    state: "{{ 'restarted' if termless_backup_timer is changed else 'started' }}"
+    daemon_reload: "{{ termless_backup_service is changed or termless_backup_timer is changed }}"
+  when: not ansible_check_mode

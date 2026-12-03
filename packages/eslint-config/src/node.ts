@@ -19,7 +19,7 @@ import { defineConfig } from 'eslint/config'
 export default defineConfig([
   {
     name: 'termless/node',
-    files: ['apps/api/**/*.ts', 'packages/worker/**/*.ts', 'packages/auth/**/*.ts'],
+    files: ['apps/api/**/*.ts', 'apps/runner/**/*.ts', 'packages/auth/**/*.ts'],
     plugins: { n: nodePlugin },
     languageOptions: {
       globals: {

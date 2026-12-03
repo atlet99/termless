@@ -52,7 +52,12 @@ export default defineConfig([
             'vite.config.ts',
             'vitest.config.ts',
             'test/*.test.ts',
+            'test/fake-redis.ts',
+            'test/auth-store.ts',
           ],
+          // shortcut: test files have no tsconfig of their own; add test/tsconfig.json per
+          // package if linting gets slow
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 50,
         },
       },
     },
@@ -163,7 +168,7 @@ export default defineConfig([
   },
   {
     name: 'termless/node',
-    files: ['apps/api/**/*.ts', 'packages/worker/**/*.ts', 'packages/auth/**/*.ts'],
+    files: ['apps/api/**/*.ts', 'apps/runner/**/*.ts', 'packages/auth/**/*.ts'],
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',

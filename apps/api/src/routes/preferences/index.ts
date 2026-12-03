@@ -22,7 +22,7 @@ const updatePreferencesSchema = z.object({
   terminalFont: z
     .enum(['JetBrains Mono', 'Cascadia Code', 'Fira Code', 'IBM Plex Mono'])
     .optional(),
-  terminalSize: z.number().min(12).max(20).optional(),
+  terminalSize: z.number().min(12).max(28).optional(),
   cursorStyle: z.enum(['block', 'underline', 'bar']).optional(),
   layoutMode: z.enum(['popup', 'embedded']).optional(),
 })
@@ -56,7 +56,11 @@ export async function registerPreferencesRoutes(fastify: FastifyInstance) {
   fastify.patch(
     '/api/v1/me/preferences',
     {
-      schema: { tags: ['preferences'], description: 'Update current user preferences' },
+      schema: {
+        body: updatePreferencesSchema,
+        tags: ['preferences'],
+        description: 'Update current user preferences',
+      },
     },
     async (request, reply) => {
       const user = request.user

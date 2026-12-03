@@ -12,26 +12,97 @@
  * limitations under the License.
  */
 
+import type { TabColor } from './tab-order'
 const API_BASE = ''
 
+export interface User {
+  id: string
+  email: string
+  displayName: string | null
+  role: string
+  createdAt: string
+}
+
+export interface Session {
+  id: string
+  userId: string
+  name: string | null
+  notes: string | null
+  tool: string
+  color: TabColor | null
+  tmuxSession: string
+  lastSeenAt: string | null
+  createdAt: string
+}
+
+export interface Workspace {
+  id: string
+  userId: string
+  name: string
+  path: string
+  createdAt: string
+}
+
+export interface Snippet {
+  id: string
+  userId: string
+  name: string
+  command: string
+  tags: string[]
+  createdAt: string
+}
+
+export interface Preferences {
+  terminalTheme: string
+  terminalFont: string
+  terminalSize: number
+  cursorStyle: string
+  layoutMode: string
+}
+
+export interface LoginResponse {
+  token: string
+  user: User
+}
+
+export interface CreateSessionResponse {
+  id: string
+  wsUrl: string
+}
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly body: Record<string, string>
+
+  constructor(status: number, body: Record<string, string>) {
+    super(body.message ?? body.error ?? `HTTP ${status}`)
+    this.status = status
+    this.body = body
+  }
+}
+
+// Auth is the HttpOnly session cookie, which the browser attaches to same-origin requests
 async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
-  const token = localStorage.getItem('termless_token')
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options?.body ? { 'Content-Type': 'application/json' } : {}),
       ...options?.headers,
     },
   })
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    throw new Error(body.message ?? body.error ?? `HTTP ${res.status}`)
+    throw new ApiError(res.status, await res.json().catch(() => ({})))
   }
   return res.json()
 }
 
 export const api = {
+  changePassword: (currentPassword: string, newPassword: string) =>
+    fetchApi<Pick<LoginResponse, 'user'>>('/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+
   get: <T>(path: string) => fetchApi<T>(path),
 
   post: <T>(path: string, body?: unknown) =>
@@ -40,68 +111,65 @@ export const api = {
       ...(body ? { body: JSON.stringify(body) } : {}),
     }),
 
-  login: (email: string, password: string) =>
-    fetchApi<{ token: string; user: any }>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
+  put: <T>(path: string, body?: unknown) =>
+    fetchApi<T>(path, {
+      method: 'PUT',
+      ...(body ? { body: JSON.stringify(body) } : {}),
     }),
 
-  getMe: () => fetchApi<{ user: any }>('/auth/me'),
+  patch: <T>(path: string, body?: unknown) =>
+    fetchApi<T>(path, {
+      method: 'PATCH',
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    }),
 
-  getSessions: () => fetchApi<any[]>('/api/v1/sessions'),
+  delete: <T>(path: string) => fetchApi<T>(path, { method: 'DELETE' }),
 
-  createSession: (tool: string) =>
-    fetchApi<any>('/api/v1/sessions', {
+  login: (email: string, password: string, totpCode?: string) =>
+    fetchApi<LoginResponse>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ tool }),
+      body: JSON.stringify({ email, password, ...(totpCode ? { totpCode } : {}) }),
+    }),
+
+  logout: () => fetchApi<{ ok: boolean }>('/auth/logout', { method: 'POST' }),
+
+  getAuthConfig: () => fetchApi<{ oidc: boolean }>('/auth/config'),
+
+  getMe: () => fetchApi<{ user: User }>('/auth/me'),
+
+  getSessions: () => fetchApi<Session[]>('/api/v1/sessions'),
+
+  createSession: (tool: string, templateId?: string) =>
+    fetchApi<CreateSessionResponse>('/api/v1/sessions', {
+      method: 'POST',
+      body: JSON.stringify({ tool, templateId }),
     }),
 
   deleteSession: (id: string) => fetchApi<void>(`/api/v1/sessions/${id}`, { method: 'DELETE' }),
 
-  getWorkspaces: () => fetchApi<any[]>('/api/v1/workspaces'),
+  getWorkspaces: () => fetchApi<Workspace[]>('/api/v1/workspaces'),
 
-  createWorkspace: (name: string, path: string) =>
-    fetchApi<any>('/api/v1/workspaces', {
+  createWorkspace: (name: string) =>
+    fetchApi<Workspace>('/api/v1/workspaces', {
       method: 'POST',
-      body: JSON.stringify({ name, path }),
+      body: JSON.stringify({ name }),
     }),
 
-  getPreferences: () =>
-    fetchApi<{
-      terminalTheme: string
-      terminalFont: string
-      terminalSize: number
-      cursorStyle: string
-      layoutMode: string
-    }>('/api/v1/me/preferences'),
+  getPreferences: () => fetchApi<Preferences>('/api/v1/me/preferences'),
 
-  updatePreferences: (prefs: {
-    terminalTheme?: string
-    terminalFont?: string
-    terminalSize?: number
-    cursorStyle?: string
-    layoutMode?: string
-  }) =>
-    fetchApi<any>('/api/v1/me/preferences', {
+  updatePreferences: (prefs: Partial<Preferences>) =>
+    fetchApi<Preferences>('/api/v1/me/preferences', {
       method: 'PATCH',
       body: JSON.stringify(prefs),
     }),
 
-  getSnippets: () => fetchApi<any[]>('/api/v1/snippets'),
+  getSnippets: () => fetchApi<Snippet[]>('/api/v1/snippets'),
 
   createSnippet: (data: { name: string; command: string; tags?: string[] }) =>
-    fetchApi<any>('/api/v1/snippets', {
+    fetchApi<Snippet>('/api/v1/snippets', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+
   deleteSnippet: (id: string) => fetchApi<void>(`/api/v1/snippets/${id}`, { method: 'DELETE' }),
-
-  createShare: (sessionId: string, expiresIn: string) =>
-    fetchApi<{ shareToken: string; url: string }>(`/api/v1/sessions/${sessionId}/share`, {
-      method: 'POST',
-      body: JSON.stringify({ expiresIn }),
-    }),
-
-  revokeShare: (sessionId: string, token: string) =>
-    fetchApi<void>(`/api/v1/sessions/${sessionId}/share?token=${token}`, { method: 'DELETE' }),
 }

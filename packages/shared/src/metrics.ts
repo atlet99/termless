@@ -12,7 +12,7 @@
  * limitations under the License.
  */
 
-import { Counter, Gauge, Histogram, collectDefaultMetrics } from 'prom-client'
+import { Counter, Gauge, Histogram, collectDefaultMetrics } from '@prometheus-io/client'
 
 collectDefaultMetrics({ prefix: 'termless_' })
 
@@ -52,12 +52,6 @@ export const terminalDuration = new Histogram({
   help: 'Terminal session duration in seconds',
   labelNames: ['tool'],
   buckets: [60, 300, 600, 1800, 3600, 7200, 14_400],
-})
-
-export const workerProcessesTotal = new Gauge({
-  name: 'termless_worker_processes_total',
-  help: 'Total worker processes (ttyd instances)',
-  labelNames: ['tool'],
 })
 
 export const dbConnectionPoolSize = new Gauge({
@@ -137,4 +131,4 @@ export const recordingsStorageBytes = new Gauge({
   help: 'Total recordings storage size in bytes',
 })
 
-export { register } from 'prom-client'
+export { register } from '@prometheus-io/client'

@@ -44,7 +44,7 @@ export default defineConfig([
   },
   {
     name: 'termless/worker-strict',
-    files: ['packages/worker/**/*.ts'],
+    files: ['apps/runner/**/*.ts'],
     rules: {
       'unicorn/prefer-child-process-exec-file': 'error',
       '@typescript-eslint/no-floating-promises': 'error',

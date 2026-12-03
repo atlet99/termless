@@ -11,5 +11,7 @@ paths = [
   '''yarn.lock''',
   '''dist/''',
   '''coverage/''',
-  '''node_modules/'''
+  '''node_modules/''',
+  '''test_results/''',
+  '''runners/\.(venv|ansible)/'''
 ]

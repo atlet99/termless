@@ -12,26 +12,11 @@
  * limitations under the License.
  */
 
-import crypto from 'node:crypto'
+import { hasRole } from '@termless/shared'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-
-function getInviteTtl(expiresIn: string): number {
-  switch (expiresIn) {
-    case '1h': {
-      return 3600
-    }
-    case '24h': {
-      return 86_400
-    }
-    case '7d': {
-      return 604_800
-    }
-    default: {
-      return 3600
-    }
-  }
-}
+import { eventBus } from '../../lib/event-bus.js'
+import { createLink, linkKey, LINK_TTL_SECONDS } from '../../lib/share-links.js'
 
 const createInviteSchema = z.object({
   expiresIn: z.enum(['1h', '24h', '7d']),
@@ -41,7 +26,11 @@ export async function registerInviteRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/sessions/:id/invite',
     {
-      schema: { tags: ['sharing'], description: 'Create invite for interactive session sharing' },
+      schema: {
+        body: createInviteSchema,
+        tags: ['sharing'],
+        description: 'Create invite for interactive session sharing',
+      },
     },
     async (request, reply) => {
       const user = request.user
@@ -52,35 +41,32 @@ export async function registerInviteRoutes(fastify: FastifyInstance) {
 
       const session = await fastify.prisma.session.findUnique({ where: { id } })
       if (!session) return reply.code(404).send({ error: 'Session not found' })
-      if (session.userId !== user.id && user.role !== 'ADMIN') {
+      if (session.userId !== user.id) {
         return reply.code(403).send({ error: 'Forbidden' })
       }
 
       const redisUrl = process.env.REDIS_URL
       if (!redisUrl) return reply.code(500).send({ error: 'Redis not configured' })
 
-      const { getRedisClient } = await import('@termless/auth')
-      const client = await getRedisClient(redisUrl)
-
-      const token = crypto.randomBytes(32).toString('hex')
-      const key = `termless:invite:${token}`
-      const ttl = getInviteTtl(body.expiresIn)
-
-      await client.set(
-        key,
-        JSON.stringify({
-          sessionId: id,
-          inviterId: user.id,
-          createdAt: Date.now(),
-        }),
-        { EX: ttl },
+      const token = await createLink(
+        redisUrl,
+        'invite',
+        { sessionId: id, inviterId: user.id },
+        LINK_TTL_SECONDS[body.expiresIn],
       )
 
       void fastify.audit(user.id, 'session.invite_sent', { sessionId: id }, request.ip)
 
+      eventBus.publish(user.id, {
+        type: 'session.invite_sent',
+        timestamp: new Date().toISOString(),
+        data: { sessionId: id, inviteToken: token },
+      })
+
       return reply.code(201).send({
         inviteToken: token,
         expiresIn: body.expiresIn,
+        url: `/#/invite/${token}`,
       })
     },
   )
@@ -93,6 +79,7 @@ export async function registerInviteRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const user = request.user
       if (!user) return reply.code(401).send({ error: 'Unauthorized' })
+      if (!hasRole(user.role, 'DEVELOPER')) return reply.code(403).send({ error: 'Forbidden' })
 
       const { token } = request.params as { token: string }
 
@@ -102,8 +89,7 @@ export async function registerInviteRoutes(fastify: FastifyInstance) {
       const { getRedisClient } = await import('@termless/auth')
       const client = await getRedisClient(redisUrl)
 
-      const key = `termless:invite:${token}`
-      const data = await client.get(key)
+      const data = await client.get(linkKey('invite', token))
       if (!data) return reply.code(404).send({ error: 'Invite not found or expired' })
 
       const inviteData = JSON.parse(data) as { sessionId: string; inviterId: string }

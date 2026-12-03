@@ -16,7 +16,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import './i18n'
+import '@fontsource/cascadia-code/400.css'
+import '@fontsource/cascadia-code/700.css'
+import '@fontsource/fira-code/400.css'
+import '@fontsource/fira-code/700.css'
+import '@fontsource/ibm-plex-mono/400.css'
+import '@fontsource/ibm-plex-mono/700.css'
+import '@fontsource/jetbrains-mono/400.css'
+import '@fontsource/jetbrains-mono/700.css'
 import '@xterm/xterm/css/xterm.css'
 import './main.css'
 
@@ -30,8 +39,10 @@ const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('Root element not found')
 createRoot(rootElement).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </ErrorBoundary>
   </StrictMode>,
 )

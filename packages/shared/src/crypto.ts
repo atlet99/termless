@@ -23,17 +23,17 @@ const getSecretKey = (): Buffer => {
   if (key?.length === 64) {
     return Buffer.from(key, 'hex')
   }
-  console.warn(
-    'WARNING: Using ephemeral encryption key. Set ENCRYPTION_KEY env var (64 hex chars).',
+  throw new Error(
+    'ENCRYPTION_KEY must be set to a 64-character hex string (32 bytes). ' +
+      'Generate with: openssl rand -hex 32',
   )
-  return crypto.randomBytes(32)
 }
 
 const SECRET_KEY = getSecretKey()
 
 export function encryptEnvVariable(value: string): string {
   const iv = crypto.randomBytes(IV_LENGTH)
-  const cipher = crypto.createCipheriv(ALGORITHM, SECRET_KEY, iv)
+  const cipher = crypto.createCipheriv(ALGORITHM, SECRET_KEY, iv, { authTagLength: TAG_LENGTH })
   const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()])
   const tag = cipher.getAuthTag()
   return Buffer.concat([iv, tag, encrypted]).toString('hex')
@@ -44,7 +44,8 @@ export function decryptEnvVariable(encrypted: string): string {
   const iv = buffer.subarray(0, IV_LENGTH)
   const tag = buffer.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH)
   const encryptedData = buffer.subarray(IV_LENGTH + TAG_LENGTH)
-  const decipher = crypto.createDecipheriv(ALGORITHM, SECRET_KEY, iv)
+  // Without authTagLength Node accepts shortened, forgeable tags
+  const decipher = crypto.createDecipheriv(ALGORITHM, SECRET_KEY, iv, { authTagLength: TAG_LENGTH })
   decipher.setAuthTag(tag)
   return Buffer.concat([decipher.update(encryptedData), decipher.final()]).toString('utf8')
 }

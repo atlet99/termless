@@ -48,7 +48,11 @@ export async function registerEnvVariableRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/env-vars',
     {
-      schema: { tags: ['env-vars'], description: 'Create/update environment variable' },
+      schema: {
+        body: envVariableSchema,
+        tags: ['env-vars'],
+        description: 'Create/update environment variable',
+      },
       preHandler: [requireRole('DEVELOPER')],
     },
     async (request, reply) => {
@@ -57,19 +61,12 @@ export async function registerEnvVariableRoutes(fastify: FastifyInstance) {
       const { name, value } = envVariableSchema.parse(request.body)
 
       const encrypted = encryptEnvVariable(value)
-      const existing = await fastify.prisma.userEnvVar.findUnique({
+      const envVariable = await fastify.prisma.userEnvVar.upsert({
         // eslint-disable-next-line @typescript-eslint/naming-convention -- Prisma composite key
         where: { userId_name: { userId: user.id, name } },
+        create: { userId: user.id, name, encryptedVal: encrypted },
+        update: { encryptedVal: encrypted },
       })
-
-      const envVariable = existing
-        ? await fastify.prisma.userEnvVar.update({
-            where: { id: existing.id },
-            data: { encryptedVal: encrypted },
-          })
-        : await fastify.prisma.userEnvVar.create({
-            data: { userId: user.id, name, encryptedVal: encrypted },
-          })
 
       void fastify.audit(user.id, 'env_var.upsert', { name }, request.ip)
 

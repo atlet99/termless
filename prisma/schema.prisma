@@ -7,26 +7,38 @@ datasource db {
 }
 
 model User {
-  id               String           @id @default(cuid())
-  email            String           @unique
-  displayName      String?
-  passwordHash     String?
-  totpSecret       String?
-  totpVerified     Boolean          @default(false)
-  role             Role             @default(DEVELOPER)
-  systemUid        Int?             @unique
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  sessions         Session[]
-  workspaces       Workspace[]
-  auditLogs        AuditLog[]
-  preferences      UserPreference?
-  snippets         Snippet[]
-  recordings       Recording[]
-  apiTokens        ApiToken[]
-  envVars          UserEnvVar[]
-  sessionTemplates SessionTemplate[]
-  webhooks         Webhook[]
+  id                 String            @id @default(cuid())
+  email              String            @unique
+  displayName        String?
+  passwordHash       String?
+  mustChangePassword Boolean           @default(false)
+  totpSecret         String?
+  totpVerified       Boolean           @default(false)
+  totpBackupCodes    String[]          @default([])
+  oidcIssuer         String?
+  oidcSubject        String?
+  role               Role              @default(DEVELOPER)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  sessions           Session[]
+  workspaces         Workspace[]
+  auditLogs          AuditLog[]
+  preferences        UserPreference?
+  snippets           Snippet[]
+  recordings         Recording[]
+  apiTokens          ApiToken[]
+  envVars            UserEnvVar[]
+  sessionTemplates   SessionTemplate[]
+  webhooks           Webhook[]
+  // Tables of better-auth (docs/auth-migration.md)
+  emailVerified      Boolean           @default(false)
+  image              String?
+  twoFactorEnabled   Boolean           @default(false)
+  authSessions       AuthSession[]
+  accounts           Account[]
+  twoFactors         TwoFactor[]
+
+  @@unique([oidcIssuer, oidcSubject])
 }
 
 model Session {
@@ -34,15 +46,23 @@ model Session {
   userId      String
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   name        String?
+  notes       String?
   tool        Tool
   tmuxSession String      @unique
-  ttydPort    Int?
+  workspace   String?
+  // Variables of the template the session was created from, "KEY=VALUE, ..."
+  envVars     String?
+  // Tab colour and place chosen by the owner; unplaced terminals follow in creation order
+  color       String?
+  position    Int?
   lastSeenAt  DateTime?
   recordings  Recording[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
   @@index([userId])
+  @@index([tool])
+  @@index([createdAt])
 }
 
 model Workspace {
@@ -86,14 +106,16 @@ enum Tool {
 }
 
 model UserPreference {
-  userId        String   @id
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  terminalTheme String   @default("tokyo-night")
-  terminalFont  String   @default("JetBrains Mono")
-  terminalSize  Int      @default(15)
-  cursorStyle   String   @default("block")
-  layoutMode    String   @default("popup")
-  updatedAt     DateTime @updatedAt
+  userId          String   @id
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  terminalTheme   String   @default("tokyo-night")
+  terminalFont    String   @default("JetBrains Mono")
+  terminalSize    Int      @default(15)
+  cursorStyle     String   @default("block")
+  layoutMode      String   @default("popup")
+  claudeVersion   String   @default("image")
+  opencodeVersion String   @default("image")
+  updatedAt       DateTime @updatedAt
 }
 
 model Snippet {
@@ -111,32 +133,35 @@ model Snippet {
 }
 
 model Recording {
-  id         String    @id @default(cuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sessionId  String
-  session    Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  title      String?
-  filePath   String
-  duration   Int?
-  sizeBytes  Int       @default(0)
-  createdAt  DateTime  @default(now())
-
-  @@index([userId])
-  @@index([sessionId])
-}
-
-model ApiToken {
   id        String   @id @default(cuid())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name      String
-  tokenHash String   @unique
-  lastUsed  DateTime?
-  expiresAt DateTime?
+  // A recording outlives its session
+  sessionId String?
+  session   Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  title     String?
+  filePath  String
+  duration  Int?
+  sizeBytes Int      @default(0)
   createdAt DateTime @default(now())
 
   @@index([userId])
+  @@index([sessionId])
+  @@index([createdAt])
+}
+
+model ApiToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  tokenHash String    @unique
+  lastUsed  DateTime?
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model UserEnvVar {
@@ -153,16 +178,16 @@ model UserEnvVar {
 }
 
 model SessionTemplate {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name        String
-  tool        Tool
-  workingDir  String
-  envVars     String?
-  snippetIds  String[] @default([])
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  tool       Tool
+  workingDir String
+  envVars    String?
+  snippetIds String[] @default([])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@unique([userId, name])
   @@index([userId])
@@ -176,8 +201,70 @@ model Webhook {
   events    String[]
   secret    String
   active    Boolean  @default(true)
+  // Set after the last retry of a delivery failed
+  failing   Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+}
+
+/// Login sessions of better-auth; `Session` is a terminal session
+model AuthSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId             String
+  providerId            String
+  password              String?
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model TwoFactor {
+  id                      String    @id @default(cuid())
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secret                  String
+  backupCodes             String
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+
+  @@index([userId])
+  @@index([secret])
 }

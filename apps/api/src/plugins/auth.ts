@@ -13,33 +13,35 @@
  */
 
 import cookie from '@fastify/cookie'
-import session from '@fastify/session'
 import crypto from 'node:crypto'
 import type { AuthenticatedUser } from '@termless/shared'
-import { getSession } from '@termless/auth'
 import fp from 'fastify-plugin'
+import { authHeaders, profileOf, sendCookies } from '../auth/http.js'
+import type { FastifyRequest } from 'fastify'
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+/** Browsers always send Origin on cross-site writes and WebSocket upgrades; CLI clients send none. */
+function isForeignOrigin(request: FastifyRequest): boolean {
+  const { origin, upgrade } = request.headers
+  if (!origin || (SAFE_METHODS.has(request.method) && upgrade !== 'websocket')) return false
+  if (!URL.canParse(origin)) return true
+  const trusted = [process.env.API_PUBLIC_URL, process.env.FRONTEND_URL]
+    .filter((url): url is string => !!url && URL.canParse(url))
+    .map((url) => new URL(url).host)
+  return ![request.host, ...trusted].includes(new URL(origin).host)
+}
 
 export const register = fp(async (fastify) => {
   await fastify.register(cookie)
-  await fastify.register(session, {
-    secret: process.env.SESSION_SECRET ?? 'change-me-in-production',
-    cookie: {
-      secure: process.env.NODE_ENV === 'production',
-      httpOnly: true,
-      sameSite: 'lax',
-      maxAge: 8 * 60 * 60 * 1000,
-    },
-  })
 
   fastify.decorateRequest('user', undefined as unknown as AuthenticatedUser)
 
-  const redisUrl = process.env.REDIS_URL
-  const sessionTtlSeconds = Number(process.env.SESSION_TTL_HOURS ?? 8) * 60 * 60
-
-  fastify.addHook('onRequest', async (request, _reply) => {
-    if (!redisUrl) return
+  fastify.addHook('onRequest', async (request, reply) => {
+    if (isForeignOrigin(request)) {
+      return reply.code(403).send({ error: 'Forbidden origin' })
+    }
     const authHeader = request.headers.authorization
-    const cookieToken = request.cookies.termless_session
 
     if (authHeader?.startsWith('Bearer ')) {
       const token = authHeader.slice(7)
@@ -58,31 +60,41 @@ export const register = fp(async (fastify) => {
             email: apiToken.user.email,
             displayName: apiToken.user.displayName ?? null,
             role: apiToken.user.role,
+            ...(apiToken.user.mustChangePassword && { mustChangePassword: true }),
           }
           request.user = user
 
           // Update last used asynchronously
-          void fastify.prisma.apiToken.update({
-            where: { tokenHash },
-            data: { lastUsed: new Date() },
-          })
+          fastify.prisma.apiToken
+            .update({ where: { tokenHash }, data: { lastUsed: new Date() } })
+            .catch((error: unknown) => {
+              request.log.warn({ error }, 'Failed to record API token use')
+            })
           return
         }
       }
-
-      const user = await getSession(redisUrl, token, sessionTtlSeconds)
-      if (user) {
-        request.user = user
-        return
-      }
     }
 
-    if (cookieToken) {
-      const user = await getSession(redisUrl, cookieToken, sessionTtlSeconds)
-      if (user) {
-        request.user = user
-        return
-      }
-    }
+    if (!authHeader && !request.headers.cookie?.includes('session_token')) return
+    const found = await fastify.auth.api.getSession({
+      headers: authHeaders(request),
+      returnHeaders: true,
+    })
+    if (!found.response) return
+    // A refreshed login comes with a new cookie
+    sendCookies(reply, found.headers)
+    Object.assign(request, {
+      user: profileOf(found.response.user),
+      loginId: found.response.session.id,
+    })
+  })
+
+  // Enforced here, not by the page: with a default password only /auth/ works
+  fastify.addHook('onRequest', async (request, reply) => {
+    if (!request.user?.mustChangePassword) return
+    if (!/^\/(api|ws)\//.test(request.routeOptions.url ?? '')) return
+    return reply
+      .code(403)
+      .send({ error: 'Password change required', code: 'PASSWORD_CHANGE_REQUIRED' })
   })
 })

@@ -16,19 +16,38 @@ import { z } from 'zod'
 
 export const toolSchema = z.enum(['OPENCODE', 'CLAUDE', 'BASH'])
 
+/** `image`: what the terminal image carries; otherwise a release the user chose. */
+export const toolVersionSchema = z.object({
+  tool: z.enum(['claude', 'opencode']),
+  version: z.string().regex(/^(image|latest|(?:\d{1,5}\.){2}\d{1,5})$/, 'Unknown version'),
+})
+
+export const tabColorSchema = z.enum(['red', 'orange', 'yellow', 'green', 'blue', 'purple'])
+
+/** Every tab of the owner, left to right. */
+export const sessionOrderSchema = z.object({
+  ids: z
+    .array(z.string())
+    .min(1)
+    .max(100)
+    .refine((ids) => new Set(ids).size === ids.length, 'Repeated session'),
+})
+
 export const createSessionSchema = z.object({
   tool: toolSchema,
   name: z.string().max(100).optional(),
   workspaceId: z.string().optional(),
+  notes: z.string().max(200).optional(),
+  templateId: z.string().optional(),
 })
 
 export const sessionSchema = z.object({
   id: z.string(),
   userId: z.string(),
   name: z.string().nullable(),
+  notes: z.string().nullable(),
   tool: toolSchema,
   tmuxSession: z.string(),
-  ttydPort: z.number().nullable(),
   lastSeenAt: z.string().nullable(),
   createdAt: z.string(),
 })
@@ -38,7 +57,7 @@ export const sessionListSchema = z.array(sessionSchema)
 export const recordingSchema = z.object({
   id: z.string(),
   userId: z.string(),
-  sessionId: z.string(),
+  sessionId: z.string().nullable(),
   title: z.string().nullable(),
   filePath: z.string(),
   duration: z.number().nullable(),
@@ -46,12 +65,19 @@ export const recordingSchema = z.object({
   createdAt: z.string(),
 })
 
-export const createPlaybackShareSchema = z.object({
-  recordingId: z.string(),
-  expiresIn: z.enum(['1h', '24h', '7d']),
+export const execCommandSchema = z.object({
+  command: z.string().min(1).max(10_000),
 })
 
+export const patchSessionSchema = z.object({
+  name: z.string().max(100).optional(),
+  notes: z.string().max(200).optional(),
+  color: tabColorSchema.nullable().optional(),
+})
+
+export type TabColor = z.infer<typeof tabColorSchema>
 export type CreateSessionInput = z.infer<typeof createSessionSchema>
 export type Session = z.infer<typeof sessionSchema>
 export type Recording = z.infer<typeof recordingSchema>
-export type CreatePlaybackShareInput = z.infer<typeof createPlaybackShareSchema>
+export type ExecCommandInput = z.infer<typeof execCommandSchema>
+export type PatchSessionInput = z.infer<typeof patchSessionSchema>

@@ -12,37 +12,14 @@
  * limitations under the License.
  */
 
-import Fastify from 'fastify'
-import { register as registerOpenapi } from '../plugins/openapi.js'
-import { registerAdminRoutes } from '../routes/admin/index.js'
-import { registerAuthRoutes } from '../routes/auth/index.js'
-import { registerEnvVariableRoutes } from '../routes/env-vars/index.js'
-import { registerSessionRoutes } from '../routes/sessions/index.js'
-import { registerSystemRoutes } from '../routes/system/index.js'
-import { registerTemplateRoutes } from '../routes/templates/index.js'
-import { registerTokenRoutes } from '../routes/tokens/index.js'
-import { registerWebhookRoutes } from '../routes/webhooks/index.js'
-import { registerWorkspaceRoutes } from '../routes/workspaces/index.js'
+/* The spec comes from the same application that serves requests; nothing is connected */
+process.env.ENCRYPTION_KEY ??= '0'.repeat(64)
+delete process.env.REDIS_URL
 
-async function main() {
-  const fastify = Fastify({ logger: false })
+const { buildApp } = await import('../app.js')
 
-  await registerOpenapi(fastify)
-  await registerSystemRoutes(fastify)
-  await registerAuthRoutes(fastify)
-  await registerSessionRoutes(fastify)
-  await registerWorkspaceRoutes(fastify)
-  await registerAdminRoutes(fastify)
-  await registerWebhookRoutes(fastify)
-  await registerTokenRoutes(fastify)
-  await registerTemplateRoutes(fastify)
-  await registerEnvVariableRoutes(fastify)
-  await fastify.ready()
-
-  const spec = fastify.swagger()
-  process.stdout.write(JSON.stringify(spec, null, 2))
-
-  await fastify.close()
-}
-
-main()
+// eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- never queried
+const fastify = await buildApp({} as Parameters<typeof buildApp>[0])
+await fastify.ready()
+process.stdout.write(JSON.stringify(fastify.swagger(), null, 2))
+await fastify.close()

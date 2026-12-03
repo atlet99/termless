@@ -24,10 +24,15 @@ ifeq ($(NVMRC),)
 endif
 
 # Ensure node from nvm is used - executed at Makefile parse time
-$(shell [ -s "$(NVM_DIR)/nvm.sh" ] && . "$(NVM_DIR)/nvm.sh" && nvm use --silent 2>/dev/null || nvm install --lts 2>/dev/null)
+# Anything printed here would be parsed as Makefile text
+$(shell { [ -s "$(NVM_DIR)/nvm.sh" ] && . "$(NVM_DIR)/nvm.sh" && nvm use --silent || nvm install --lts; } >/dev/null 2>&1)
 
 # Export PATH with nvm node for all recipe lines
-export PATH := $(shell bash -lc '[ -s "$(NVM_DIR)/nvm.sh" ] && . "$(NVM_DIR)/nvm.sh" && nvm use --silent >/dev/null 2>&1 && echo $$PATH')
+NVM_PATH := $(shell bash -lc '[ -s "$(NVM_DIR)/nvm.sh" ] && . "$(NVM_DIR)/nvm.sh" && nvm use --silent >/dev/null 2>&1 && echo $$PATH')
+# Without nvm (a server that only runs Docker) the system PATH must stay
+ifneq ($(NVM_PATH),)
+export PATH := $(NVM_PATH)
+endif
 export NVM_DIR
 
 include makefiles/colors.mk
@@ -38,6 +43,9 @@ include makefiles/lint.mk
 include makefiles/db.mk
 include makefiles/openapi.mk
 include makefiles/checks.mk
+include makefiles/packages.mk
+include makefiles/runners.mk
+include makefiles/local.mk
 
 ##@ Compound
 
@@ -45,9 +53,6 @@ setup: install db-generate db-migrate db-seed license-add  ## Full initial proje
 	$(call log_section, "Termless setup complete!")
 	$(call log_info, "Run 'make up-dev' to start in dev mode")
 	$(call log_info, "Run 'make up' to start in production mode")
-
-ci: lint typecheck test openapi-ci docs-lint knip  ## Full CI pipeline check
-	$(call log_section, "CI checks passed!")
 
 ci-security: packages-audit  ## Security-focused CI checks
 	$(call log_section, "Security checks passed!")
@@ -58,7 +63,7 @@ sdk-ci: sdk-gen lint  ## SDK generation and lint check
 check-env:  ## Check required environment variables
 	$(call log_step, "Checking environment")
 	@[ -f .env ] || ($(call log_error, ".env file not found. Copy from .env.example"); exit 1)
-	@for var in AUTH_MODE DATABASE_URL REDIS_URL ANTHROPIC_API_KEY; do \
+	@for var in AUTH_MODE DATABASE_URL REDIS_URL ENCRYPTION_KEY RUNNER_TOKEN; do \
 		grep -q "^$$var=" .env || (printf "$(BRED)✗$(RESET) Missing: $$var\n"; exit 1); \
 		printf "$(BGREEN)✓$(RESET) $$var\n"; \
 	done

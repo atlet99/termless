@@ -3,24 +3,24 @@ packages:
   - 'packages/*'
 
 catalog:
-  typescript: ^5.8.3
-  eslint: ^10.4.0
-  typescript-eslint: ^8.59.4
-  '@typescript-eslint/eslint-plugin': ^8.59.4
-  '@typescript-eslint/parser': ^8.59.4
-  '@types/node': ^24.0.0
-  zod: ^4.4.3
-  fastify: ^5.8.5
-  pino: ^9.6.0
-  prom-client: ^15.1.0
-  vitest: ^3.2.0
-  '@hey-api/openapi-ts': ^0.53.0
-  '@hey-api/client-fetch': ^0.8.0
+  typescript: ^5.9.3
+  eslint: ^10.16.0
+  typescript-eslint: ^8.74.0
+  '@typescript-eslint/eslint-plugin': ^8.74.0
+  '@typescript-eslint/parser': ^8.74.0
+  '@types/node': ^24.19.4
+  zod: ^4.6.7
+  fastify: ^5.12.8
+  pino: ^9.14.0
+  '@prometheus-io/client': ^0.16.1
+  vitest: ^4.1.12
+  '@hey-api/client-fetch': ^0.8.4
 
 allowBuilds:
   '@biomejs/biome': true
   '@prisma/engines': true
   argon2: true
+  node-pty: true
   core-js: true
   esbuild: true
   lefthook: true
@@ -35,4 +35,7 @@ peerDependencyRules:
     - eslint-plugin-vitest
 
 overrides:
-  '@hono/node-server': '>=1.19.13'
+  '@hono/node-server': ^1.19.13
+  effect: ^3.22.1
+  fast-uri@3: ^3.1.7
+  cross-spawn@7: ^7.1.2

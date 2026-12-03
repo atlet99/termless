@@ -19,7 +19,6 @@ const HASH_OPTIONS = {
   memoryCost: 65536,
   timeCost: 3,
   parallelism: 4,
-  saltLength: 32,
 }
 
 export async function hashPassword(password: string): Promise<string> {

@@ -12,17 +12,21 @@
  * limitations under the License.
  */
 
+import { handleTerminalKey } from '../lib/terminal-keys'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import { useEffect, useRef, useState } from 'react'
-import i18n from '../i18n'
+import { copySelection, enableClipboard } from '../lib/terminal-clipboard'
+import { applyTerminalFont } from '../lib/terminal-font'
+import { openTerminalSocket } from '../lib/terminal-socket'
 import { TERMINAL_THEMES } from '../lib/terminal-themes'
 
 interface TerminalViewProps {
   sessionId: string
+  inviteToken?: string
+  record?: boolean
   theme?: string
   fontFamily?: string
   fontSize?: number
@@ -31,6 +35,8 @@ interface TerminalViewProps {
 
 export function TerminalView({
   sessionId,
+  inviteToken,
+  record = false,
   theme = 'tokyo-night',
   fontFamily = 'JetBrains Mono',
   fontSize = 15,
@@ -54,7 +60,9 @@ export function TerminalView({
       cursorBlink: cursorStyle !== 'block',
       cursorStyle: cursorStyle as 'block' | 'underline' | 'bar',
       fontSize,
-      fontFamily: `${fontFamily}, Cascadia Code, monospace`,
+      fontFamily: 'monospace',
+      // Option+B, Option+F, Option+Enter: Alt shortcuts of shells and AI tools on macOS
+      macOptionIsMeta: true,
       theme: termTheme,
     })
 
@@ -65,67 +73,53 @@ export function TerminalView({
     term.loadAddon(fitAddon)
     term.loadAddon(webLinksAddon)
     term.loadAddon(searchAddon)
+    enableClipboard(term)
     searchAddonRef.current = searchAddon
 
     term.open(containerRef.current)
 
-    try {
-      term.loadAddon(new WebglAddon())
-    } catch {
-      // WebGL not available, fallback to canvas
-    }
-
     fitAddon.fit()
     termRef.current = term
 
-    let socket: WebSocket | null = null
+    let connection: ReturnType<typeof openTerminalSocket> | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
     let attempt = 0
+    let disposed = false
 
     function connect() {
-      const token = localStorage.getItem('termless_token')
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-      const wsUrl = `${protocol}//${window.location.host}/ws/terminal/${sessionId}`
-      socket = new WebSocket(wsUrl, ['bearer', token ?? ''].join('.'))
+      const parameters = new URLSearchParams({
+        ...(inviteToken ? { inviteToken } : {}),
+        ...(record ? { record: 'true' } : {}),
+      })
+      const query = parameters.size > 0 ? `?${parameters.toString()}` : ''
+      connection = openTerminalSocket(term, `/ws/terminal/${sessionId}${query}`)
+      const { socket } = connection
 
-      socket.onopen = () => {
+      socket.addEventListener('open', () => {
         attempt = 0
         setReconnectAttempt(0)
         setIsConnected(true)
-        term.writeln(`\x1b[1;32m${i18n.t('session.connected')}\x1b[0m\r`)
-      }
+        // tmux redraws the screen on attach
+        term.reset()
+      })
 
-      socket.onmessage = (event) => {
-        const data =
-          typeof event.data === 'string'
-            ? event.data
-            : new TextDecoder().decode(event.data as ArrayBuffer)
-        term.write(data)
-      }
-
-      socket.onclose = () => {
+      socket.addEventListener('close', (event) => {
+        if (disposed) return
+        connection?.dispose()
         setIsConnected(false)
+        // 4001/4003/4004: retrying cannot help
+        if (event.code >= 4000 && event.code < 5000) {
+          term.writeln(`\r\n\x1b[1;31m${event.reason}\x1b[0m\r`)
+          return
+        }
         attempt++
         setReconnectAttempt(attempt)
-        const delay = Math.min(1000 * 2 ** (attempt - 1), 30_000)
-        term.writeln(
-          `\r\n\x1b[1;33mReconnecting... (attempt ${attempt}, ${Math.round(delay / 1000)}s)\x1b[0m\r`,
-        )
-        reconnectTimer = setTimeout(connect, delay)
-      }
-
-      socket.onerror = () => {
-        socket?.close()
-      }
+        reconnectTimer = setTimeout(connect, Math.min(1000 * 2 ** (attempt - 1), 30_000))
+      })
     }
 
     connect()
-
-    term.onData((data) => {
-      if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(data)
-      }
-    })
+    void applyTerminalFont(term, fitAddon, fontFamily, () => disposed)
 
     term.onSelectionChange(() => {
       const sel = term.getSelection()
@@ -137,23 +131,15 @@ export function TerminalView({
     })
 
     term.attachCustomKeyEventHandler((e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'v') {
+      const modifier = e.ctrlKey || e.metaKey
+      // Returning false without preventDefault leaves paste to the browser; xterm then applies
+      // bracketed paste only when the application asked for it
+      if (modifier && e.key.toLowerCase() === 'v') return false
+      if (copySelection(term, e) || handleTerminalKey(term, e)) return false
+      // Plain Ctrl+F belongs to the shell
+      if (modifier && (e.metaKey || e.shiftKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault()
-        navigator.clipboard
-          .readText()
-          .then((text) => {
-            if (socket?.readyState === WebSocket.OPEN) {
-              socket.send(`\x1b[200~${text}\x1b[201~`)
-            }
-          })
-          .catch(() => {
-            // ignore clipboard read errors
-          })
-        return false
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
-        e.preventDefault()
-        setShowSearch((prev) => !prev)
+        if (e.type === 'keydown') setShowSearch((prev) => !prev)
         return false
       }
       return true
@@ -166,17 +152,24 @@ export function TerminalView({
 
     return () => {
       resizeObserver.disconnect()
+      disposed = true
       if (reconnectTimer) clearTimeout(reconnectTimer)
-      socket?.close()
+      connection?.dispose()
       term.dispose()
     }
-  }, [sessionId, theme, fontFamily, fontSize, cursorStyle])
+  }, [sessionId, inviteToken, record, theme, fontFamily, fontSize, cursorStyle])
 
   return (
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
       {showSearch && (
-        <div className="absolute top-2 right-2 flex items-center gap-2 rounded-lg bg-zinc-800 border border-zinc-700 px-3 py-2 shadow-lg">
+        <div
+          className="absolute top-2 right-2 flex items-center gap-2 rounded-lg px-3 py-2 shadow-lg"
+          style={{
+            background: 'var(--color-surface-2)',
+            border: '1px solid var(--color-border)',
+          }}
+        >
           <input
             type="text"
             value={searchQuery}
@@ -198,7 +191,8 @@ export function TerminalView({
               }
             }}
             placeholder="Search..."
-            className="w-48 bg-transparent text-sm text-zinc-100 outline-none placeholder:text-zinc-500"
+            className="w-48 bg-transparent text-sm outline-none"
+            style={{ color: 'var(--color-text)' }}
             ref={(input) => {
               if (input) input.focus()
             }}
@@ -208,7 +202,7 @@ export function TerminalView({
             onClick={() => {
               searchAddonRef.current?.findPrevious(searchQuery)
             }}
-            className="text-zinc-400 hover:text-zinc-100"
+            className="text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
           >
             &uarr;
           </button>
@@ -217,7 +211,7 @@ export function TerminalView({
             onClick={() => {
               searchAddonRef.current?.findNext(searchQuery)
             }}
-            className="text-zinc-400 hover:text-zinc-100"
+            className="text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
           >
             &darr;
           </button>
@@ -227,17 +221,28 @@ export function TerminalView({
               setShowSearch(false)
               setSearchQuery('')
             }}
-            className="text-zinc-400 hover:text-zinc-100"
+            className="text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
           >
             &times;
           </button>
         </div>
       )}
       {!isConnected && reconnectAttempt > 0 && (
-        <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/80 backdrop-blur-sm">
+        <div
+          className="absolute inset-0 flex items-center justify-center backdrop-blur-sm"
+          style={{ background: 'var(--color-overlay)' }}
+        >
           <div className="flex flex-col items-center gap-3">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-600 border-t-purple-500" />
-            <p className="text-sm text-zinc-400">Reconnecting... (attempt {reconnectAttempt})</p>
+            <div
+              className="h-8 w-8 animate-spin rounded-full border-2"
+              style={{
+                borderColor: 'var(--color-text-dim)',
+                borderTopColor: 'var(--color-accent)',
+              }}
+            />
+            <p className="text-sm text-[var(--color-text-dim)]">
+              Reconnecting... (attempt {reconnectAttempt})
+            </p>
           </div>
         </div>
       )}
