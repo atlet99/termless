@@ -38,6 +38,7 @@ make dev            # Start dev servers (API + Dashboard)
 make up             # Start services (production mode)
 make up-dev         # Start services (dev mode with hot reload)
 make down           # Stop all services
+make backup         # Back up database, recordings and home volumes
 make logs           # Follow logs
 ```
 
@@ -71,6 +72,16 @@ Makefile automatically switches to the version in `.nvmrc` via nvm. No manual `n
 ## pnpm Overrides
 
 All `@typescript-eslint/*` packages are forced to v8 for ESLint 10 compatibility via `.npmrc`.
+
+## Isolation of user containers
+
+- Role OPERATOR or ADMIN gets `sudo` inside the own container; changing the role replaces the
+  container, `$HOME` survives, `~/.termless/setup.sh` runs on creation to restore packages.
+- In compose, containers reach the internet only through `infra/egress` (HTTP/HTTPS to the domains
+  in `allowlist.txt`; no SSH). Docker 28+ is required.
+- Without Docker `userns-remap`, root in a `sudo` container is the host's uid 0 with reduced
+  capabilities: enable remapping or gVisor (`WORKSPACE_RUNTIME`) before inviting outsiders.
+- `make backup` / `make restore BACKUP=backups/<dir>`; `.env` is not part of a backup.
 
 ## External Dependencies
 
