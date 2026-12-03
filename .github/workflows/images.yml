@@ -17,15 +17,26 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       TERMLESS_TAG: ${{ github.sha }}
       # Compose refuses to parse the file without it; nothing is started here
       RUNNER_TOKEN: unused-during-build
     steps:
-      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: touch .env
-      - run: docker compose -f docker-compose.yml -f docker-compose.registry.yml build
-      - run: docker compose -f docker-compose.yml -f docker-compose.registry.yml push api runner workspace-image egress dashboard
+      - run: docker buildx create --use
+      # With the registry cache unchanged layers keep their digests: a server downloads only changes
+      - name: Build and push
+        run: |
+          cache=()
+          for target in api:api runner:runner workspace-image:workspace egress:egress dashboard:dashboard; do
+            ref="ghcr.io/atlet99/termless/${target#*:}:buildcache"
+            cache+=(--set "${target%:*}.cache-from=type=registry,ref=$ref")
+            cache+=(--set "${target%:*}.cache-to=type=registry,ref=$ref,mode=max")
+          done
+          docker buildx bake -f docker-compose.yml -f docker-compose.registry.yml "${cache[@]}" \
+            --push api runner workspace-image egress dashboard
