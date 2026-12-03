@@ -44,7 +44,8 @@
     "admin": "Admin",
     "settings": "Settings",
     "newSession": "New Session",
-    "quickLaunch": "Quick Launch"
+    "quickLaunch": "Quick Launch",
+    "webhooks": "Webhooks"
   },
   "workspaces": {
     "title": "Workspaces",
@@ -151,5 +152,13 @@
     "serverDisk": "Server disk",
     "free": "free",
     "stopped": "Container is not running"
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "events": "Events",
+    "add": "Add webhook",
+    "secretOnce": "Signing secret. Copy it now, it is not shown again.",
+    "failing": "Delivery is failing",
+    "empty": "No webhooks yet"
   }
 }

@@ -35,6 +35,7 @@ import { TerminalStatusBar } from '../components/TerminalStatusBar'
 import { TerminalTabBar } from '../components/TerminalTabBar'
 import { ToolBadge } from '../components/ToolBadge'
 import { TopBar } from '../components/TopBar'
+import { WebhooksManager } from '../components/WebhooksManager'
 import { WorkspaceManager } from '../components/WorkspaceManager'
 import { api } from '../lib/api'
 import { useNotifications } from '../lib/notifications'
@@ -347,6 +348,7 @@ export function DashboardPage() {
 
             {activeNav === 'workspaces' && <WorkspaceManager />}
             {activeNav === 'recordings' && <RecordingsList />}
+            {activeNav === 'webhooks' && <WebhooksManager />}
             {activeNav === 'env-vars' && <EnvVarsManager />}
             {activeNav === 'snippets' && <SnippetManager />}
             {activeNav === 'templates' && <TemplatesManager />}

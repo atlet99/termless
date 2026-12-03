@@ -20,6 +20,7 @@ export type NavItem =
   | 'workspaces'
   | 'templates'
   | 'recordings'
+  | 'webhooks'
   | 'env-vars'
   | 'snippets'
   | 'processes'
@@ -44,6 +45,7 @@ const NAV_ITEMS: { id: NavItem; labelKey: string; icon: string }[] = [
   { id: 'recordings', labelKey: 'sidebar.recordings', icon: 'rec' },
   { id: 'env-vars', labelKey: 'sidebar.envVars', icon: 'settings' },
   { id: 'snippets', labelKey: 'sidebar.snippets', icon: 'snippets' },
+  { id: 'webhooks', labelKey: 'sidebar.webhooks', icon: 'logs' },
   { id: 'processes', labelKey: 'sidebar.processes', icon: 'processes' },
   { id: 'logs', labelKey: 'sidebar.logs', icon: 'logs' },
 ]
