@@ -101,6 +101,8 @@ docker compose exec postgres psql -U termless -d termless -c \
 
 ## Operating
 
+Failures, recovery and backups: `reliability.md`.
+
 On the server, in `/opt/termless`, plain `docker compose ps|logs` and `make backup` work.
 `.env` holds `ENCRYPTION_KEY`: keep a copy elsewhere, backups do not contain it.
 

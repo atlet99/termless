@@ -15,6 +15,8 @@ termless_swap_file: /swapfile-termless
 
 # Merged over the existing /etc/docker/daemon.json
 termless_docker_daemon_options:
+  # Terminals keep running while Docker is restarted or upgraded
+  live-restore: true
   log-driver: json-file
   log-opts:
     max-size: 10m
@@ -23,6 +25,11 @@ termless_docker_daemon_options:
 # Memory of a user's terminals, at most 2 GB. Two thirds of the host suits a single user; lower it
 # with REMOTE_APP_WORKSPACE_MEMORY when several work at once
 termless_workspace_memory: "{{ [2048, ansible_facts.memtotal_mb * 2 // 3] | min }}m"
+
+# Daily backup on the server (systemd calendar time) and how many of each kind are kept
+termless_backup_time: "*-*-* 03:30:00"
+termless_backup_keep: 3
+termless_deploy_backup_keep: 2
 
 # Files of the repository the server needs; images come from the registry
 termless_files:

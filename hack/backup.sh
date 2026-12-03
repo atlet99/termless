@@ -28,14 +28,30 @@ volume_tar() {
   docker run --rm -i --network none -v "$volume:/data:$mode" alpine:3.22 "$@"
 }
 
+# Removes the oldest backups of one prefix; backups made by hand are never touched
+prune() {
+  [ -n "${BACKUP_KEEP:-}" ] || return 0
+  find backups -mindepth 1 -maxdepth 1 -type d -name "${BACKUP_PREFIX:?}*" | sort -r |
+    tail -n "+$((BACKUP_KEEP + 1))" | while read -r old; do rm -rf "$old"; done
+}
+
+# A directory under its final name is complete: it is written elsewhere and renamed
 backup() {
-  directory="backups/$(date +%Y%m%d-%H%M%S)"
-  mkdir -p "$directory/homes"
-  docker compose exec -T postgres pg_dump -U termless -Fc termless >"$directory/postgres.dump"
-  docker compose exec -T api tar -C /data -czf - . >"$directory/recordings.tar.gz"
+  stamp=$(date +%Y%m%d-%H%M%S)
+  directory="backups/${BACKUP_PREFIX:-}$stamp"
+  partial="backups/.partial-$stamp"
+  mkdir -p "$partial/homes"
+  find backups -mindepth 1 -maxdepth 1 -name '.partial-*' -mtime +0 -exec rm -rf {} +
+  docker compose exec -T postgres pg_dump -U termless -Fc termless >"$partial/postgres.dump"
+  docker compose exec -T postgres pg_restore --list <"$partial/postgres.dump" >/dev/null
+  docker compose exec -T api tar -C /data -czf - . >"$partial/recordings.tar.gz"
   for volume in $(docker volume ls -q --filter name=termless-home-); do
-    volume_tar "$volume" ro tar -C /data -czf - . >"$directory/homes/$volume.tar.gz"
+    # Caches and chosen tool releases can be downloaded again
+    volume_tar "$volume" ro tar -C /data --exclude=./.npm --exclude=./.cache \
+      --exclude=./.termless/tools --exclude='*.partial' -czf - . >"$partial/homes/$volume.tar.gz"
   done
+  mv "$partial" "$directory"
+  prune
   echo "Backup saved to $directory"
 }
 

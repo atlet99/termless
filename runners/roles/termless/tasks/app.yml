@@ -62,6 +62,26 @@
   when: termless_registry_item | length > 0
   no_log: true
 
+- name: Look for a running database
+  ansible.builtin.command:
+    cmd: docker compose ps --quiet --status running postgres
+    chdir: "{{ termless_dir }}"
+  register: termless_database
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# Migrations of the new release run on this data
+- name: Back up before the services change
+  ansible.builtin.command:
+    cmd: sh hack/backup.sh backup
+    chdir: "{{ termless_dir }}"
+  environment:
+    BACKUP_PREFIX: auto-deploy-
+    BACKUP_KEEP: "{{ termless_deploy_backup_keep }}"
+  when: termless_database.stdout | default('') | length > 0
+  changed_when: true
+
 - name: Pull and start the services
   community.docker.docker_compose_v2:
     project_src: "{{ termless_dir }}"

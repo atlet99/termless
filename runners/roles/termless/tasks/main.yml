@@ -27,6 +27,10 @@
   ansible.builtin.import_tasks: app.yml
   tags: [app]
 
+- name: Schedule backups
+  ansible.builtin.import_tasks: backup.yml
+  tags: [backup]
+
 - name: Verify the deployment
   ansible.builtin.import_tasks: verify.yml
   tags: [verify]

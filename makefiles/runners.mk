@@ -44,6 +44,16 @@ admin-password:  ## Copy the server's administrator password to the clipboard
 		| sh hack/remote.sh root | pbcopy
 	@echo "Password copied"
 
+# The only copy that survives the loss of the server. It holds users' files: keep it private
+server-backup:  ## Back up the server and download the copy to backups/server/
+	@umask 077; mkdir -p backups/server; \
+	partial=backups/server/.partial.tar; \
+	echo 'cd /opt/termless && BACKUP_PREFIX=auto-pull- BACKUP_KEEP=1 sh hack/backup.sh backup >&2 && cd backups && tar -cf - "$$(ls -1d auto-pull-* | sort | tail -n 1)"' \
+		| sh hack/remote.sh root >$$partial \
+	&& tar -tf $$partial >/dev/null \
+	&& target=backups/server/$$(date +%Y%m%d-%H%M%S).tar \
+	&& mv $$partial $$target && echo "Saved to $$target"
+
 ship:  ## Push, wait for the images of this commit, deploy
 	@test -z "$$(git status --porcelain)" || { echo "Commit first"; exit 1; }
 	@git push
@@ -55,4 +65,4 @@ ship:  ## Push, wait for the images of this commit, deploy
 	gh run watch $$id --exit-status --interval 20
 	@$(MAKE) deploy
 
-.PHONY: deploy-setup deploy-lint deploy-check deploy admin-hash admin-password ship
+.PHONY: deploy-setup deploy-lint deploy-check deploy admin-hash admin-password server-backup ship

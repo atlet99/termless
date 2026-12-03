@@ -66,6 +66,7 @@ make local-password  # Its admin password, to the clipboard
 make local-down      # Stop it (local-reset removes data)
 make ship            # Push, wait for images, deploy to the server from .env
 make admin-password  # Server admin password, to the clipboard
+make server-backup   # Back up the server and keep a copy here (docs/reliability.md)
 ```
 
 ## Daily Workflow
