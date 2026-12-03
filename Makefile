@@ -43,6 +43,7 @@ include makefiles/db.mk
 include makefiles/openapi.mk
 include makefiles/checks.mk
 include makefiles/packages.mk
+include makefiles/runners.mk
 
 ##@ Compound
 

@@ -51,3 +51,7 @@ test_results/
 
 # Knip
 .knip/
+
+# Ansible environment of runners/
+runners/.venv/
+runners/.ansible/

@@ -16,5 +16,7 @@ globs:
   - "!**/coverage/**"
   - "!**/.turbo/**"
   - "!**/test_results/**"
+  - "!runners/.venv/**"
+  - "!runners/.ansible/**"
   - "!**/.*-docs.md"
   - "!AGENTS.md"

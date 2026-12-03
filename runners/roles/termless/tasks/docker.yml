@@ -1,0 +1,30 @@
+---
+- name: Look for an existing daemon configuration
+  ansible.builtin.stat:
+    path: /etc/docker/daemon.json
+  register: termless_daemon_file
+
+- name: Read the existing daemon configuration
+  ansible.builtin.slurp:
+    src: /etc/docker/daemon.json
+  register: termless_daemon_content
+  when: termless_daemon_file.stat.exists
+
+# geerlingguy.docker replaces daemon.json: what is already set has to be passed back
+- name: Install Docker CE (replaces the distribution's docker.io, keeps /var/lib/docker)
+  ansible.builtin.include_role:
+    name: geerlingguy.docker
+    apply:
+      tags: [docker]
+  vars:
+    docker_daemon_options: >-
+      {{ ((termless_daemon_content.content | b64decode | from_json) if termless_daemon_file.stat.exists else {})
+         | combine(termless_docker_daemon_options) }}
+
+- name: Apply a changed daemon configuration now
+  ansible.builtin.meta: flush_handlers
+
+- name: Install the tools of the deployment
+  ansible.builtin.apt:
+    name: [make, openssl, python3-requests]
+    state: present

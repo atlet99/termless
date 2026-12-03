@@ -1,0 +1,32 @@
+---
+termless_dir: /opt/termless
+termless_registry: ghcr.io/atlet99/termless
+
+# Swap is added to hosts with less memory than this (MB)
+termless_swap_below_mb: 3072
+termless_swap_size: 2G
+termless_swap_file: /swapfile-termless
+
+# Merged over the existing /etc/docker/daemon.json
+termless_docker_daemon_options:
+  log-driver: json-file
+  log-opts:
+    max-size: 10m
+    max-file: "3"
+
+# A third of the memory per user terminal, at most 2 GB
+termless_workspace_memory: "{{ [2048, ansible_facts.memtotal_mb // 3] | min }}m"
+
+# Files of the repository the server needs; images come from the registry
+termless_files:
+  - .env.example
+  - .nvmrc
+  - Makefile
+  - makefiles
+  - docker-compose.yml
+  - docker-compose.public.yml
+  - docker-compose.registry.yml
+  - hack/backup.sh
+  - hack/verify-isolation.sh
+  - infra/caddy/Caddyfile
+  - infra/egress/allowlist.txt

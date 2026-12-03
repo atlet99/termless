@@ -1,0 +1,27 @@
+---
+- name: Check the system
+  ansible.builtin.assert:
+    that: ansible_facts.distribution in ['Ubuntu', 'Debian']
+    fail_msg: Only Ubuntu and Debian are supported
+    quiet: true
+
+# The firewall comes first: nothing is started on an open host
+- name: Configure the firewall
+  ansible.builtin.import_tasks: firewall.yml
+  tags: [firewall]
+
+- name: Add swap on small hosts
+  ansible.builtin.import_tasks: swap.yml
+  tags: [swap]
+
+- name: Install Docker
+  ansible.builtin.import_tasks: docker.yml
+  tags: [docker]
+
+- name: Run Termless
+  ansible.builtin.import_tasks: app.yml
+  tags: [app]
+
+- name: Verify the deployment
+  ansible.builtin.import_tasks: verify.yml
+  tags: [verify]

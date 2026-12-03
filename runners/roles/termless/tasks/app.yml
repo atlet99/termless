@@ -1,0 +1,71 @@
+---
+- name: Create the directories
+  ansible.builtin.file:
+    path: "{{ termless_dir }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["", hack, infra/caddy, infra/egress, makefiles]
+
+- name: Copy the files the server needs
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../{{ item }}{{ '/' if item == 'makefiles' else '' }}"
+    dest: "{{ termless_dir }}/{{ item }}{{ '/' if item == 'makefiles' else '' }}"
+    mode: "0644"
+  loop: "{{ termless_files }}"
+  register: termless_copied
+
+- name: Generate the secrets on the first deployment
+  ansible.builtin.command:
+    cmd: make env
+    chdir: "{{ termless_dir }}"
+    creates: "{{ termless_dir }}/.env"
+
+- name: Write the managed settings
+  ansible.builtin.lineinfile:
+    path: "{{ termless_dir }}/.env"
+    regexp: "^{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+    mode: "0600"
+  loop: "{{ settings | combine(termless_app_settings) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  no_log: true
+  vars:
+    settings:
+      COMPOSE_PROJECT_NAME: termless
+      COMPOSE_FILE: docker-compose.yml:docker-compose.public.yml:docker-compose.registry.yml
+      SITE_ADDRESS: "{{ termless_domain }}"
+      API_PUBLIC_URL: "https://{{ termless_domain }}"
+      WORKSPACE_MEMORY: "{{ termless_workspace_memory }}"
+      TERMLESS_REGISTRY: "{{ termless_registry }}"
+      TERMLESS_TAG: "{{ termless_tag }}"
+
+- name: Sign in to a private registry
+  community.docker.docker_login:
+    registry_url: ghcr.io
+    username: >-
+      {{ lookup('ansible.builtin.pipe', 'security find-generic-password -s '
+         ~ (termless_registry_item | quote)) | regex_search('"acct"<blob>="([^"]*)"', '\1') | first }}
+    password: >-
+      {{ lookup('ansible.builtin.pipe', 'security find-generic-password -w -s '
+         ~ (termless_registry_item | quote)) }}
+  when: termless_registry_item | length > 0
+  no_log: true
+
+- name: Pull and start the services
+  community.docker.docker_compose_v2:
+    project_src: "{{ termless_dir }}"
+    pull: always
+    build: never
+    remove_orphans: true
+    # A changed Caddyfile or allowlist is only read by a new container
+    recreate: "{{ 'always' if termless_copied is changed else 'auto' }}"
+    wait: true
+    wait_timeout: 300
+
+- name: Remove images of earlier releases
+  community.docker.docker_prune:
+    images: true
+    images_filters:
+      dangling: false
+      label: org.opencontainers.image.source=https://github.com/atlet99/termless

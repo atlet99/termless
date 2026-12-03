@@ -1,0 +1,47 @@
+---
+- name: Install ufw
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# SSH is allowed before anything that could lock us out
+- name: Allow SSH with rate limiting
+  community.general.ufw:
+    rule: limit
+    port: "{{ termless_ssh_port }}"
+    proto: tcp
+
+- name: Close ports that Docker publishes unless a route rule allows them
+  ansible.builtin.blockinfile:
+    path: "/etc/ufw/{{ item.file }}"
+    marker: "# {mark} UFW AND DOCKER"
+    block: "{{ lookup('ansible.builtin.template', 'ufw-docker.j2', template_vars=item) }}"
+  loop:
+    - { file: after.rules, chain: ufw, private: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16] }
+    - { file: after6.rules, chain: ufw6, private: ["fd00::/8"] }
+  notify: Reload ufw
+
+# IPv6 reaches docker-proxy on the host, IPv4 is forwarded to the container
+- name: Allow HTTPS to the host
+  community.general.ufw:
+    rule: allow
+    port: "443"
+    proto: tcp
+    comment: termless https
+
+- name: Allow HTTPS to published containers from the public interface only
+  community.general.ufw:
+    rule: allow
+    route: true
+    interface_in: "{{ ansible_facts.default_ipv4.interface }}"
+    port: "443"
+    proto: tcp
+    comment: termless https (docker)
+
+- name: Deny other incoming traffic and enable ufw
+  community.general.ufw:
+    state: enabled
+    default: deny
+    direction: incoming

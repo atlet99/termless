@@ -14,3 +14,5 @@ coverage
 .idea
 backups
 test_results
+runners/.venv
+runners/.ansible

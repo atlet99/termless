@@ -1,0 +1,18 @@
+*filter
+:{{ chain }}-user-forward - [0:0]
+:{{ chain }}-docker-logging-deny - [0:0]
+:DOCKER-USER - [0:0]
+-A DOCKER-USER -j {{ chain }}-user-forward
+-A DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+-A DOCKER-USER -m conntrack --ctstate INVALID -j DROP
+-A DOCKER-USER -i docker0 -o docker0 -j ACCEPT
+{% for range in private %}
+-A DOCKER-USER -j RETURN -s {{ range }}
+{% endfor %}
+{% for range in private %}
+-A DOCKER-USER -j {{ chain }}-docker-logging-deny -m conntrack --ctstate NEW -d {{ range }}
+{% endfor %}
+-A DOCKER-USER -j RETURN
+-A {{ chain }}-docker-logging-deny -m limit --limit 3/min --limit-burst 10 -j LOG --log-prefix "[UFW DOCKER BLOCK] "
+-A {{ chain }}-docker-logging-deny -j DROP
+COMMIT

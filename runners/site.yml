@@ -1,0 +1,62 @@
+---
+- name: Read the target from .env and the macOS Keychain
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    env_file: "{{ lookup('ansible.builtin.env', 'ENV_FILE') | default(playbook_dir ~ '/../.env', true) }}"
+  tasks:
+    - name: Read the REMOTE_ settings
+      ansible.builtin.set_fact:
+        dotenv: >-
+          {{ dict(lookup('ansible.builtin.file', env_file).splitlines()
+             | select('match', '^REMOTE_[A-Z0-9_]+=') | map('split', '=', 1)) }}
+      no_log: true
+
+    - name: Check the required settings
+      ansible.builtin.assert:
+        that: dotenv[item] | default('') | length > 0
+        fail_msg: "{{ item }} is not set in {{ env_file }}"
+        quiet: true
+      loop: [REMOTE_HOST, REMOTE_PORT, REMOTE_KEYCHAIN_ITEM, REMOTE_DOMAIN]
+      no_log: false
+
+    - name: Read the account of the Keychain item
+      ansible.builtin.command:
+        argv: [security, find-generic-password, -s, "{{ dotenv.REMOTE_KEYCHAIN_ITEM }}"]
+      register: keychain
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Add the server to the inventory
+      ansible.builtin.add_host:
+        name: server
+        groups: termless
+        ansible_host: "{{ dotenv.REMOTE_HOST }}"
+        ansible_port: "{{ dotenv.REMOTE_PORT }}"
+        ansible_user: "{{ keychain.stdout | regex_search('\"acct\"<blob>=\"([^\"]*)\"', '\\1') | first }}"
+        ansible_password: &password >-
+          {{ lookup('ansible.builtin.pipe', 'security find-generic-password -w -s '
+             ~ (dotenv.REMOTE_KEYCHAIN_ITEM | quote)) }}
+        ansible_become_password: *password
+        termless_domain: "{{ dotenv.REMOTE_DOMAIN }}"
+        termless_ssh_port: "{{ dotenv.REMOTE_PORT }}"
+        termless_tag: >-
+          {{ dotenv.REMOTE_IMAGE_TAG | default(lookup('ansible.builtin.pipe',
+             'git -C ' ~ (playbook_dir | quote) ~ ' rev-parse HEAD'), true) }}
+        # REMOTE_APP_<NAME>=value becomes <NAME>=value in the server's .env
+        termless_app_settings: >-
+          {{ dict(dotenv | dict2items | selectattr('key', 'match', '^REMOTE_APP_')
+             | map(attribute='key') | map('regex_replace', '^REMOTE_APP_', '')
+             | zip(dotenv | dict2items | selectattr('key', 'match', '^REMOTE_APP_')
+             | map(attribute='value'))) }}
+        termless_registry_item: "{{ dotenv.REMOTE_REGISTRY_KEYCHAIN_ITEM | default('') }}"
+      changed_when: false
+      no_log: true
+
+- name: Deploy Termless
+  hosts: termless
+  become: true
+  roles:
+    - role: termless
