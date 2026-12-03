@@ -7,7 +7,9 @@ RUN corepack enable
 FROM base AS build
 WORKDIR /app
 COPY . .
-RUN pnpm install --frozen-lockfile --filter='!@termless/runner' && pnpm turbo run build --filter=@termless/dashboard...
+# One download cache for all images: a package is fetched once, also after the lockfile changes
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
+    pnpm install --frozen-lockfile --store-dir=/pnpm-store --network-concurrency=8 --fetch-retries=5 --filter='!@termless/runner' && pnpm turbo run build --filter=@termless/dashboard...
 
 # ── Stage 3: Serve ──────────────────────────────────────────────────────────
 FROM nginx:alpine AS runtime

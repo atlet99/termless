@@ -7,11 +7,14 @@ FROM base AS build
 WORKDIR /app
 COPY . .
 # node-pty (runner only) needs a compiler this image does not have
-RUN pnpm install --frozen-lockfile --filter='!@termless/runner' && pnpm turbo run build --filter=@termless/api...
+# One download cache for all images: a package is fetched once, also after the lockfile changes
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
+    pnpm install --frozen-lockfile --store-dir=/pnpm-store --network-concurrency=8 --fetch-retries=5 --filter='!@termless/runner' && pnpm turbo run build --filter=@termless/api...
 # Only what runs: the server, plus the prisma CLI and tsx for migrations and the seed.
 # pnpm keeps dev dependencies of an existing install, so it starts from an empty node_modules
-RUN find . -name node_modules -type d -prune -exec rm -rf '{}' + \
-    && pnpm install --prod --frozen-lockfile --filter=termless --filter=@termless/api...
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
+    find . -name node_modules -type d -prune -exec rm -rf '{}' + \
+    && pnpm install --prod --prefer-offline --frozen-lockfile --store-dir=/pnpm-store --network-concurrency=8 --fetch-retries=5 --filter=termless --filter=@termless/api...
 
 # ── Stage 2: Runtime ────────────────────────────────────────────────────────
 FROM base AS runtime
