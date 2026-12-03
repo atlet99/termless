@@ -6,7 +6,7 @@ ARG CLAUDE_CODE_VERSION=latest
 ARG OPENCODE_VERSION=latest
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl git less openssh-client procps sudo tmux \
+    && apt-get install -y --no-install-recommends ca-certificates curl git less netcat-openbsd openssh-client procps sudo tmux \
     && rm -rf /var/lib/apt/lists/* \
     && npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" "opencode-ai@${OPENCODE_VERSION}" \
     && claude --version && opencode --version \
@@ -31,6 +31,11 @@ RUN printf '%s\n' 'umask 022' 'export PATH="$HOME/.local/bin:$PATH"' > /etc/prof
       'set -g set-clipboard on' "set -as terminal-features ',xterm-256color:clipboard'" > /etc/tmux.conf \
     # Written after every command: a crash must not take the shell history with it
     && echo 'PROMPT_COMMAND="history -a"' >> /etc/bash.bashrc
+
+COPY --chmod=0755 infra/docker/ssh-proxy.sh /usr/local/bin/termless-ssh-proxy
+RUN printf '%s\n' 'Host *' '  ProxyCommand /usr/local/bin/termless-ssh-proxy %h %p' \
+      > /etc/ssh/ssh_config.d/termless.conf \
+    && chmod 0644 /etc/ssh/ssh_config.d/termless.conf
 
 # Claude Code merges these hooks with the user's own: they only report the state of a terminal
 # Made first: COPY would give a directory it creates the mode of the file

@@ -64,6 +64,9 @@ services:
       context: infra/egress
     restart: unless-stopped
     container_name: ${COMPOSE_PROJECT_NAME}-egress
+    environment:
+      # open: any public address. allowlist: only infra/egress/allowlist.txt (docs/isolation.md)
+      EGRESS_POLICY: ${EGRESS_POLICY:-open}
     volumes:
       - ./infra/egress/allowlist.txt:/etc/squid/allowlist.txt:ro
     healthcheck:

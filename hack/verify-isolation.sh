@@ -81,8 +81,16 @@ check "is limited in processes" refuses equals "$(docker inspect --format '{{.Ho
 check "has no Docker socket" refuses inside "$a" "test -e /var/run/docker.sock"
 
 echo "--- network"
-check "reaches an allowed domain" reaches "$a" https://registry.npmjs.org/
-check "is refused other domains" refuses reaches "$a" https://example.com/
+policy=$(docker compose exec -T egress printenv EGRESS_POLICY)
+echo "egress policy: $policy"
+check "reaches the package registry" reaches "$a" https://registry.npmjs.org/
+if [ "$policy" = allowlist ]; then
+  check "is refused other domains" refuses reaches "$a" https://example.com/
+else
+  check "reaches any public site" reaches "$a" https://example.com/
+fi
+check "is refused private addresses through the proxy" refuses reaches "$a" http://10.0.0.1/
+check "is refused the server's loopback through the proxy" refuses reaches "$a" http://127.0.0.2/
 check "has no direct route out" refuses reaches "$a" "--noproxy '*' https://1.1.1.1/"
 check "cannot reach cloud metadata" refuses reaches "$a" http://169.254.169.254/
 for service in postgres redis api runner "termless-user-$b"; do

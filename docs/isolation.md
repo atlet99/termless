@@ -26,9 +26,21 @@ Changing a role replaces the container at once. `$HOME` survives; installed pack
 
 User networks are created with `--internal` and `gateway_mode_ipv4=isolated` (Docker 28 or newer):
 no route to the internet, the host or cloud metadata. The only peer is the squid proxy in
-`infra/egress`, which allows HTTP and HTTPS to the domains in `allowlist.txt`, refuses private
-destination addresses after DNS resolution and logs every request
-(`docker compose logs egress`). SSH (`git@…`) does not work; use HTTPS.
+`infra/egress`, which refuses private destination addresses after DNS resolution and logs every
+request (`docker compose logs egress`). `EGRESS_POLICY` says what else is reachable:
+
+| Policy | Reachable |
+| --- | --- |
+| `open` (default) | every public address and port, except mail on port 25 |
+| `allowlist` | HTTP and HTTPS to the domains in `allowlist.txt` |
+
+On a server set it with `REMOTE_APP_EGRESS_POLICY` in `.env`. Take `allowlist` when the people
+using the terminals are not trusted: under `open`, whatever runs there can send data anywhere.
+
+Programs reach the internet through `HTTP_PROXY`/`HTTPS_PROXY`; one that ignores them has no
+network. `ssh` goes through the proxy too (`/etc/ssh/ssh_config.d/termless.conf`), so under `open`
+it works with other servers. GitHub addresses in `git@` form are still rewritten to HTTPS, which
+lets plugin marketplaces install without a key.
 
 The proxy has a fixed IP and MAC address on every user network. A deployment replaces its
 container: the runner reconnects it at startup and every 10 seconds. The fixed MAC matters under
@@ -119,5 +131,5 @@ Setting up such a server is described in [remote-testing.md](remote-testing.md).
 
 - Without remapping or gVisor, root in a `packages` container is the host's uid 0 restricted by
   capabilities and seccomp. A kernel vulnerability would reach the host.
-- Domains on the allowlist can receive data: an allowlist is not exfiltration prevention.
+- Under `open` data can be sent anywhere; even the allowlist is not exfiltration prevention.
 - One host: no high availability; containers share the kernel unless gVisor is used.

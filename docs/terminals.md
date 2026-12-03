@@ -47,9 +47,8 @@ claude plugin marketplace add <owner>/<repository>
 claude plugin install <plugin>@<marketplace>
 ```
 
-Downloads pass the egress proxy: GitHub, GitLab, npm, PyPI and the vendors' own domains are in
-`infra/egress/allowlist.txt`. A plugin that needs another domain needs it added there. SSH does not
-work; `git@github.com:` addresses are rewritten to HTTPS.
+Downloads pass the egress proxy, which by default lets every public address through
+([isolation.md](isolation.md#egress)). `git@github.com:` addresses are rewritten to HTTPS.
 
 ## Tabs
 

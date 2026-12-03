@@ -92,8 +92,9 @@ and admin plugin stay out (`docs/auth-migration.md`). `sh hack/test-db.sh` tests
 
 - Role OPERATOR or ADMIN gets `sudo` inside the own container; changing the role replaces the
   container, `$HOME` survives, `~/.termless/setup.sh` runs on creation to restore packages.
-- In compose, containers reach the internet only through `infra/egress` (HTTP/HTTPS to the domains
-  in `allowlist.txt`; no SSH). Docker 28+ is required.
+- In compose, containers reach the internet only through `infra/egress`: every public address by
+  default, `EGRESS_POLICY=allowlist` limits it; private networks are refused. Docker 28+ is
+  required.
 - Without Docker `userns-remap`, root in a `sudo` container is the host's uid 0 with reduced
   capabilities: enable remapping or gVisor (`WORKSPACE_RUNTIME`) before inviting outsiders.
 - `make backup` / `make restore BACKUP=backups/<dir>`; `.env` is not part of a backup.

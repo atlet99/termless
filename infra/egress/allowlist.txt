@@ -1,4 +1,5 @@
-# Domains user containers may reach over HTTP(S). A leading dot includes subdomains.
+# Used with EGRESS_POLICY=allowlist: domains user containers may reach over HTTP(S).
+# A leading dot includes subdomains.
 # Apply changes with: docker compose restart egress
 
 # AI tools
