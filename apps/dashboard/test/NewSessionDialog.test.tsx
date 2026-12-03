@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -24,14 +25,36 @@ beforeAll(() => {
   }
 })
 
+const show = (onCreate: () => void) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NewSessionDialog onClose={vi.fn()} onCreate={onCreate} />
+    </QueryClientProvider>,
+  )
+
 describe('NewSessionDialog', () => {
   it('offers bash first and passes the chosen tool and name', async () => {
     const onCreate = vi.fn()
-    render(<NewSessionDialog onClose={vi.fn()} onCreate={onCreate} />)
+    show(onCreate)
     expect(screen.getByRole('radio', { name: 'Bash' })).toBeChecked()
     await userEvent.click(screen.getByRole('radio', { name: 'Claude Code' }))
-    await userEvent.type(screen.getByRole('textbox'), '  deploy ')
+    await userEvent.type(screen.getByRole('textbox', { name: /name/i }), '  deploy ')
     await userEvent.click(screen.getByRole('button', { name: /create/i }))
     expect(onCreate).toHaveBeenCalledWith('CLAUDE', 'deploy')
+  })
+
+  it('clones a repository into a folder named after it', async () => {
+    const onCreate = vi.fn()
+    show(onCreate)
+    await userEvent.selectOptions(screen.getByRole('combobox'), ':clone')
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /git url/i }),
+      'https://github.com/acme/tool.git',
+    )
+    await userEvent.click(screen.getByRole('button', { name: /create/i }))
+    expect(onCreate).toHaveBeenCalledWith('BASH', undefined, {
+      clone: 'https://github.com/acme/tool.git',
+      folder: 'tool',
+    })
   })
 })

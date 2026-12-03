@@ -31,7 +31,12 @@ const inputStyle = {
   color: 'var(--color-text)',
 }
 
-export function WorkspaceManager() {
+interface WorkspaceManagerProps {
+  /** Opens a terminal that starts in the workspace. */
+  onOpen?: (id: string, name: string) => void
+}
+
+export function WorkspaceManager({ onOpen }: WorkspaceManagerProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [cloneUrl, setCloneUrl] = useState('')
@@ -61,6 +66,9 @@ export function WorkspaceManager() {
       void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       setCloneUrl('')
       setCloneName('')
+    },
+    onError: (err: Error) => {
+      toast.error(err.message)
     },
   })
 
@@ -168,9 +176,21 @@ export function WorkspaceManager() {
                 <div className="text-sm text-[var(--color-text)]">{ws.name}</div>
                 <div className="text-xs text-[var(--color-text-dim)] font-mono mt-1">{ws.path}</div>
               </div>
+              {onOpen && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpen(ws.id, ws.name)
+                  }}
+                  className="ml-auto mr-2 text-xs rounded-full px-3 py-1 bg-[var(--color-accent)] text-[var(--color-text-inverse)]"
+                >
+                  {t('workspaces.open')}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
+                  if (!window.confirm(t('workspaces.confirmDelete', { name: ws.name }))) return
                   deleteWorkspace.mutate(ws.id)
                 }}
                 className="text-xs border border-[var(--color-border)] rounded-full px-3 py-1 text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] transition-colors"

@@ -62,6 +62,19 @@ export async function registerWorkspaceRoutes(fastify: FastifyInstance) {
   )
 
   fastify.get(
+    '/api/v1/folders',
+    {
+      schema: { tags: ['workspaces'], description: 'Directories a terminal can start in' },
+      preHandler: [requireRole('DEVELOPER')],
+      config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    },
+    async (request) => {
+      const userId = request.user?.id
+      return userId ? runner<string[]>('GET', `/users/${userId}/folders`) : []
+    },
+  )
+
+  fastify.get(
     '/api/v1/workspaces/:id/git-status',
     {
       schema: { tags: ['workspaces'], description: 'Get git status for workspace' },

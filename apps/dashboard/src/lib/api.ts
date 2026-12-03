@@ -31,6 +31,7 @@ export interface Session {
   tool: string
   color: TabColor | null
   tmuxSession: string
+  workspace: string | null
   lastSeenAt: string | null
   createdAt: string
 }

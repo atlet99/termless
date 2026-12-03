@@ -25,6 +25,7 @@ import {
   ensureSession,
   gitStatus,
   killSession,
+  listFolders,
   listFiles,
   removeContainer,
   removeUserData,
@@ -99,6 +100,10 @@ export async function buildServer(token: string, logger: FastifyServerOptions['l
 
   app.get('/users/:userId/stats', async (request) =>
     containerStats(z.object({ userId }).parse(request.params).userId),
+  )
+
+  app.get('/users/:userId/folders', async (request) =>
+    listFolders(z.object({ userId }).parse(request.params).userId),
   )
 
   app.get('/users/:userId/activity', async (request) =>

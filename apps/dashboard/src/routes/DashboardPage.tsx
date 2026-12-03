@@ -18,6 +18,7 @@ import { notifyDesktop, useAgentActivity, type AgentState } from '../lib/agent-a
 import { AgentBadge } from '../components/AgentBadge'
 import { NewSessionDialog } from '../components/NewSessionDialog'
 import { sessionLabel } from '../lib/session-label'
+import { preparePlace, type Place } from '../lib/session-place'
 import { besideId, neighbourId } from '../lib/split'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
@@ -64,6 +65,7 @@ interface Session {
   tool: string
   color: TabColor | null
   tmuxSession: string
+  workspace: string | null
   lastSeenAt: string | null
   createdAt: string
 }
@@ -150,8 +152,24 @@ export function DashboardPage() {
   })
 
   const createSession = useMutation({
-    mutationFn: (body: { tool: string; templateId?: string; name?: string }) =>
-      api.post<{ id: string }>('/api/v1/sessions', body),
+    mutationFn: async ({
+      place,
+      ...body
+    }: {
+      tool: string
+      templateId?: string
+      name?: string
+      place?: Place | undefined
+    }) => {
+      // Cloning takes a while: say so, the dialog is already gone
+      const waiting = place && 'clone' in place ? toast.loading(t('session.cloning')) : undefined
+      try {
+        const where = await preparePlace(place)
+        return await api.post<{ id: string }>('/api/v1/sessions', { ...body, ...where })
+      } finally {
+        if (waiting !== undefined) toast.dismiss(waiting)
+      }
+    },
     onSuccess: async (created) => {
       await queryClient.invalidateQueries({ queryKey: ['sessions'] })
       setActiveSessionId(created.id)
@@ -243,9 +261,11 @@ export function DashboardPage() {
   const duplicateSession = (id: string) => {
     const source = sessions?.find((s) => s.id === id)
     if (!source) return
-    // shortcut: tool and name only; a workspace or template is not carried over until the API
-    // accepts a session to copy
-    createSession.mutate({ tool: source.tool, ...(source.name && { name: source.name }) })
+    createSession.mutate({
+      tool: source.tool,
+      ...(source.name && { name: source.name }),
+      ...(source.workspace && { place: { directory: source.workspace } }),
+    })
   }
 
   /** Ends terminals; if the shown one goes, its nearest neighbour or the session list follows. */
@@ -274,8 +294,8 @@ export function DashboardPage() {
       onClose={() => {
         setAsking(false)
       }}
-      onCreate={(tool, name) => {
-        createSession.mutate({ tool, ...(name !== undefined && { name }) })
+      onCreate={(tool, name, place) => {
+        createSession.mutate({ tool, place, ...(name !== undefined && { name }) })
       }}
     />
   )
@@ -629,7 +649,13 @@ export function DashboardPage() {
               />
             )}
 
-            {activeNav === 'workspaces' && <WorkspaceManager />}
+            {activeNav === 'workspaces' && (
+              <WorkspaceManager
+                onOpen={(workspaceId, name) => {
+                  createSession.mutate({ tool: 'BASH', name, place: { workspaceId } })
+                }}
+              />
+            )}
             {activeNav === 'recordings' && <RecordingsList />}
             {activeNav === 'webhooks' && <WebhooksManager />}
             {activeNav === 'env-vars' && <EnvVarsManager />}

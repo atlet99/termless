@@ -139,6 +139,24 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await page.keyboard.press('Escape')
   await expect(page.locator('.xterm-helper-textarea')).toBeFocused()
 
+  // A terminal can start in a new folder, which is offered afterwards
+  await page.getByRole('button', { name: 'New session' }).first().click()
+  await page.getByRole('dialog').getByRole('combobox').selectOption(':create')
+  await page.getByRole('textbox', { name: 'Folder name' }).fill('e2e-project')
+  output = ''
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect.poll(() => output).toContain('e2e-project')
+  page.once('dialog', (dialog) => void dialog.accept())
+  await page
+    .getByRole('button', { name: /^Close bash/ })
+    .last()
+    .click()
+  await expect(page.getByRole('tab')).toHaveCount(2)
+  await page.getByRole('button', { name: 'New session' }).first().click()
+  await expect(page.getByRole('option', { name: '~/e2e-project' })).toBeAttached()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await renamed.click()
+
   // Two terminals side by side; the second side closes without ending its terminal
   await page.getByRole('button', { name: 'Two terminals side by side' }).click()
   await expect(page.locator('.xterm')).toHaveCount(2)

@@ -12,7 +12,10 @@
  * limitations under the License.
  */
 
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
+import { api } from '../lib/api'
+import { repositoryFolder, type Place } from '../lib/session-place'
 import { useTranslation } from 'react-i18next'
 import type { SyntheticEvent } from 'react'
 
@@ -24,16 +27,39 @@ const TOOLS = [
 
 interface NewSessionDialogProps {
   onClose: () => void
-  onCreate: (tool: string, name: string | undefined) => void
+  onCreate: (tool: string, name: string | undefined, place?: Place) => void
 }
 
-/** Asks what to run and how to call it. Mounted only while open. */
+// Values of the folder list that are not folders: no directory name contains ":"
+const CLONE = ':clone'
+const CREATE = ':create'
+
+const FIELD =
+  'mt-1 w-full px-3 py-2 rounded-lg text-sm bg-[var(--color-surface-2)] border border-[var(--color-border)] text-[var(--color-text)]'
+
+function placeOf(choice: string, url: string, folder: string): Place | undefined {
+  if (choice === CLONE) return { clone: url.trim(), folder }
+  if (choice === CREATE) return { create: folder }
+  return choice === '' ? undefined : { directory: choice }
+}
+
+/** Asks what to run, where and how to call it. Mounted only while open. */
 export function NewSessionDialog({ onClose, onCreate }: NewSessionDialogProps) {
   const { t } = useTranslation()
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const [tool, setTool] = useState('BASH')
   const [name, setName] = useState('')
+  const [choice, setChoice] = useState('')
+  const [url, setUrl] = useState('')
+  const [typed, setTyped] = useState('')
+  // Without the list the home directory, a new folder and cloning still work
+  const { data: folders } = useQuery<string[]>({
+    queryKey: ['folders'],
+    queryFn: () => api.get('/api/v1/folders'),
+    staleTime: 0,
+  })
+  const folder = typed || (choice === CLONE ? repositoryFolder(url) : '')
 
   useEffect(() => {
     dialog.current?.showModal()
@@ -56,7 +82,8 @@ export function NewSessionDialog({ onClose, onCreate }: NewSessionDialogProps) {
         className="space-y-4"
         onSubmit={(event: SyntheticEvent) => {
           event.preventDefault()
-          onCreate(tool, name.trim() || undefined)
+          const place = placeOf(choice, url, folder)
+          onCreate(tool, name.trim() || undefined, ...(place ? [place] : []))
           onClose()
         }}
       >
@@ -98,6 +125,61 @@ export function NewSessionDialog({ onClose, onCreate }: NewSessionDialogProps) {
             }}
           />
         </label>
+        <label className="block text-sm text-[var(--color-text-dim)]" htmlFor={`${id}-folder`}>
+          {t('session.folder')}
+          <select
+            id={`${id}-folder`}
+            value={choice}
+            onChange={(event) => {
+              setChoice(event.target.value)
+              setTyped('')
+            }}
+            className={FIELD}
+          >
+            <option value="">{t('session.home')}</option>
+            <option value={CLONE}>{t('session.clone')}</option>
+            <option value={CREATE}>{t('session.newFolder')}</option>
+            {(Array.isArray(folders) ? folders : []).map((path) => (
+              <option key={path} value={path}>
+                ~/{path}
+              </option>
+            ))}
+          </select>
+        </label>
+        {choice === CLONE && (
+          <label className="block text-sm text-[var(--color-text-dim)]" htmlFor={`${id}-url`}>
+            {t('workspaces.gitUrl')}
+            <input
+              id={`${id}-url`}
+              value={url}
+              required
+              pattern="(https?://|git@)\S+"
+              placeholder="https://github.com/owner/repository"
+              autoComplete="off"
+              onChange={(event) => {
+                setUrl(event.target.value)
+              }}
+              className={`${FIELD} font-mono`}
+            />
+          </label>
+        )}
+        {(choice === CLONE || choice === CREATE) && (
+          <label className="block text-sm text-[var(--color-text-dim)]" htmlFor={`${id}-into`}>
+            {t('session.folderName')}
+            <input
+              id={`${id}-into`}
+              value={folder}
+              required
+              pattern="[A-Za-z0-9_\-]{1,100}"
+              title={t('session.folderRule')}
+              autoComplete="off"
+              onChange={(event) => {
+                setTyped(event.target.value)
+              }}
+              className={`${FIELD} font-mono`}
+            />
+          </label>
+        )}
         <div className="flex justify-end gap-2">
           <button
             type="button"

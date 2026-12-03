@@ -20,6 +20,7 @@ import { promisify } from 'node:util'
 
 import { serialized } from './lock.js'
 import { ACTIVITY_FORMAT, parseActivity, type Activity } from './activity.js'
+import { parseFolders } from './folders.js'
 import { scrollbackFile, sessionCommand, SNAPSHOT_SCRIPT, type Tool } from './recovery.js'
 
 const execFileAsync = promisify(execFile)
@@ -431,13 +432,45 @@ export async function sendCommand(userId: string, name: string, command: string)
   await exec(userId, ['tmux', 'send-keys', '-t', `=${name}:`, 'Enter'])
 }
 
+const CLONE_TIMEOUT_MS = 170_000
+
 export async function createWorkspace(userId: string, workspace: string, cloneUrl?: string) {
   await ensureContainer(userId)
   const directory = `${HOME}/${workspace}`
-  await exec(
-    userId,
-    cloneUrl ? ['git', 'clone', '--', cloneUrl, directory] : ['mkdir', '-p', directory],
-  )
+  if (!cloneUrl) {
+    await exec(userId, ['mkdir', '-p', directory])
+    return
+  }
+  // A repository that asks for a password fails at once instead of waiting for nobody
+  const clone = ['env', 'GIT_TERMINAL_PROMPT=0', 'git', 'clone', '--', cloneUrl, directory]
+  await exec(userId, clone, CLONE_TIMEOUT_MS)
+}
+
+/** Directories a terminal can start in: two levels of the home directory, nothing hidden. */
+export async function listFolders(userId: string): Promise<string[]> {
+  await ensureContainer(userId)
+  const output = await exec(userId, [
+    'find',
+    HOME,
+    '-mindepth',
+    '1',
+    '-maxdepth',
+    '2',
+    '(',
+    '-name',
+    '.*',
+    '-o',
+    '-name',
+    'node_modules',
+    ')',
+    '-prune',
+    '-o',
+    '-type',
+    'd',
+    '-printf',
+    String.raw`%P\n`,
+  ])
+  return parseFolders(output)
 }
 
 export async function gitStatus(userId: string, workspace: string) {

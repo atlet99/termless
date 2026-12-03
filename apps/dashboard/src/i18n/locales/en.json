@@ -35,7 +35,14 @@
     "newBash": "+ Bash",
     "connected": "Connected to Termless terminal",
     "notes": "Notes (max 200 chars)",
-    "confirmClose": "Close \"{{name}}\"? What runs in it stops."
+    "confirmClose": "Close \"{{name}}\"? What runs in it stops.",
+    "folder": "Folder",
+    "home": "Home directory",
+    "clone": "Clone a repository…",
+    "newFolder": "New folder…",
+    "folderName": "Folder name",
+    "folderRule": "Letters, digits, - and _",
+    "cloning": "Cloning the repository…"
   },
   "sidebar": {
     "navigation": "Navigation",
@@ -64,7 +71,9 @@
     "newName": "New workspace name",
     "gitUrl": "Git URL",
     "name": "Name",
-    "empty": "No workspaces yet"
+    "empty": "No workspaces yet",
+    "open": "Open terminal",
+    "confirmDelete": "Remove \"{{name}}\" from the list?"
   },
   "recordings": {
     "title": "Recordings",

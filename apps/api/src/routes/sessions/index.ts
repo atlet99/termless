@@ -158,7 +158,7 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
             notes: body.notes ?? null,
             tool,
             tmuxSession: `termless-${crypto.randomUUID()}`,
-            workspace: workspace?.name ?? (template?.workingDir || null),
+            workspace: workspace?.name ?? (body.directory || template?.workingDir || null),
             envVars: template?.envVars ?? null,
             lastSeenAt: new Date(),
           },

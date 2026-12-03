@@ -14,6 +14,8 @@
 
 import { z } from 'zod'
 
+import { isHomeDirectory } from './template-fields.js'
+
 export const toolSchema = z.enum(['OPENCODE', 'CLAUDE', 'BASH'])
 
 /** `image`: what the terminal image carries; otherwise a release the user chose. */
@@ -37,6 +39,11 @@ export const createSessionSchema = z.object({
   tool: toolSchema,
   name: z.string().max(100).optional(),
   workspaceId: z.string().optional(),
+  /** A directory below $HOME to start in, when it is not a registered workspace. */
+  directory: z
+    .string()
+    .refine(isHomeDirectory, 'Use a path relative to the home directory')
+    .optional(),
   notes: z.string().max(200).optional(),
   templateId: z.string().optional(),
 })
