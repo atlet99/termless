@@ -45,7 +45,8 @@ baseline and ask for these in particular:
    through the egress proxy (DNS rebinding, `CONNECT` abuse).
 3. Access to another user's terminal, recording, files or variables, including share and invite
    links and their revocation.
-4. Authentication: TOTP enrolment, OIDC account linking, session revocation, API tokens.
+4. Authentication: optional TOTP (decide whether to require it for privileged roles),
+   OIDC account linking, session revocation, API tokens.
 5. Webhook server-side request forgery.
 6. Denial of service by one tenant against others: processes, memory, disk, recordings, requests.
 

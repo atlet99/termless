@@ -23,6 +23,7 @@ interface User {
   displayName: string | null
   role: string
   createdAt: string
+  totpVerified?: boolean
 }
 
 const ROLES = ['VIEWER', 'DEVELOPER', 'OPERATOR', 'ADMIN'] as const
@@ -66,6 +67,17 @@ export function AdminPanel() {
   const forceLogout = useMutation({
     mutationFn: (userId: string) => api.delete(`/api/v1/admin/users/${userId}/sessions`),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+    },
+    onError: (err: Error) => {
+      toast.error(err.message)
+    },
+  })
+
+  const resetTotp = useMutation({
+    mutationFn: (userId: string) => api.post(`/api/v1/admin/users/${userId}/totp/reset`),
+    onSuccess: () => {
+      toast.success(t('admin.totpReset'))
       void queryClient.invalidateQueries({ queryKey: ['admin-users'] })
     },
     onError: (err: Error) => {
@@ -121,6 +133,19 @@ export function AdminPanel() {
                 >
                   Force Logout
                 </button>
+                {u.totpVerified && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(t('admin.confirmTotpReset', { email: u.email }))) {
+                        resetTotp.mutate(u.id)
+                      }
+                    }}
+                    className="text-xs border border-[var(--color-border)] rounded-full px-3 py-1 text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] transition-colors"
+                  >
+                    {t('admin.resetTotp')}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

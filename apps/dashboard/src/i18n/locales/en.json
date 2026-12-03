@@ -9,8 +9,8 @@
     "password": "Password",
     "loginFailed": "Login failed",
     "totpCode": "Authenticator code",
-    "totpSetup": "Add this key to your authenticator app, then enter the code:",
-    "signInOidc": "Sign in with SSO"
+    "signInOidc": "Sign in with SSO",
+    "totpOrBackup": "Authenticator or backup code"
   },
   "dashboard": {
     "activeSessions": "Active Sessions",
@@ -99,7 +99,10 @@
     "title": "User Management",
     "auditLog": "Audit Log",
     "actionPlaceholder": "Action (e.g. auth.login)",
-    "confirmDelete": "Delete {{email}} with all their files, recordings and settings? This cannot be undone."
+    "confirmDelete": "Delete {{email}} with all their files, recordings and settings? This cannot be undone.",
+    "resetTotp": "Reset 2FA",
+    "totpReset": "Two-factor authentication switched off",
+    "confirmTotpReset": "Switch off two-factor authentication for {{email}}? Their sessions end."
   },
   "invite": {
     "pairSession": "Pair Session",
@@ -174,5 +177,17 @@
     "failed": "The password was not changed",
     "changed": "Password changed",
     "logout": "Sign out"
+  },
+  "twoFactor": {
+    "title": "Two-factor authentication",
+    "off": "Off. With it on, signing in also needs a code from an app such as Google Authenticator.",
+    "on": "On. Backup codes left: {{count}}.",
+    "setUp": "Set up",
+    "enable": "Enable",
+    "disable": "Disable",
+    "qr": "QR code of the authenticator key",
+    "key": "Or type the key:",
+    "codes": "Backup codes",
+    "saveCodes": "Save these backup codes now: each works once, and they are not shown again."
   }
 }

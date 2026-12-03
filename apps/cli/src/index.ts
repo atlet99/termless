@@ -127,11 +127,8 @@ async function login(): Promise<void> {
   try {
     let response = await attempt()
     let body = (await response.json()) as Record<string, string>
-    if (body.code === 'TOTP_SETUP_REQUIRED') {
-      console.log(`Add this key to your authenticator app: ${body.secret}`)
-    }
-    if (body.code === 'TOTP_REQUIRED' || body.code === 'TOTP_SETUP_REQUIRED') {
-      response = await attempt(await prompt('Authenticator code: '))
+    if (body.code === 'TOTP_REQUIRED') {
+      response = await attempt(await prompt('Authenticator or backup code: '))
       body = (await response.json()) as Record<string, string>
     }
     if (!response.ok) {

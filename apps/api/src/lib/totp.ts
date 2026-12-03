@@ -12,8 +12,12 @@
  * limitations under the License.
  */
 
+import { createHash, randomInt } from 'node:crypto'
+
 import { getRedisClient, verifyTotpCode } from '@termless/auth'
 import { decryptEnvVariable, encryptEnvVariable } from '@termless/shared'
+
+import type { PrismaClient, User } from '@prisma/client'
 
 // A code stays valid for the previous, current and next 30 second step
 const CODE_LIFETIME_SECONDS = 90
@@ -39,4 +43,37 @@ export async function useTotpCode(
     expiration: { type: 'EX', value: CODE_LIFETIME_SECONDS },
   })
   return first !== null
+}
+
+// eslint-disable-next-line no-secrets/no-secrets -- letters and digits that cannot be confused
+const BACKUP_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
+// 10 random characters are far beyond guessing at the login rate limit: a fast hash is enough
+const backupHash = (code: string) =>
+  createHash('sha256').update(code.toLowerCase().replaceAll('-', '')).digest('hex')
+
+/** One-time codes for a lost phone: shown once, only their hashes are stored. */
+export function newBackupCodes(count = 8): { codes: string[]; hashes: string[] } {
+  const part = () =>
+    Array.from({ length: 5 }, () => BACKUP_ALPHABET[randomInt(BACKUP_ALPHABET.length)]).join('')
+  const codes = Array.from({ length: count }, () => `${part()}-${part()}`)
+  return { codes, hashes: codes.map((code) => backupHash(code)) }
+}
+
+/** The second factor of a user with 2FA: an authenticator code, or a backup code that is used up. */
+export async function useSecondFactor(
+  prisma: PrismaClient,
+  redisUrl: string,
+  user: User,
+  code: string,
+): Promise<boolean> {
+  if (/^\d{6}$/.test(code)) {
+    return useTotpCode(redisUrl, user.id, openTotpSecret(user.totpSecret ?? ''), code)
+  }
+  const used = backupHash(code)
+  // The condition makes two concurrent logins with one code lose all but one
+  const { count } = await prisma.user.updateMany({
+    where: { id: user.id, totpBackupCodes: { has: used } },
+    data: { totpBackupCodes: user.totpBackupCodes.filter((hash) => hash !== used) },
+  })
+  return count === 1
 }

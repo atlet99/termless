@@ -15,20 +15,14 @@
 import {
   createSession,
   destroySession,
-  generateTotpSecret,
-  getRedisClient,
   verifyPassword,
   hashPassword,
   revokeUserSessions,
 } from '@termless/auth'
-import {
-  authAttemptsTotal,
-  loginSchema,
-  totpSetupSchema,
-  changePasswordSchema,
-} from '@termless/shared'
+import { authAttemptsTotal, loginSchema, changePasswordSchema } from '@termless/shared'
 import type { AuthenticatedUser } from '@termless/shared'
-import { openTotpSecret, sealTotpSecret, useTotpCode } from '../../lib/totp.js'
+import { useSecondFactor } from '../../lib/totp.js'
+import { registerTotpRoutes } from './totp.js'
 import { triggerWebhook } from '../webhooks/index.js'
 import { eventBus } from '../../lib/event-bus.js'
 import type { User } from '@prisma/client'
@@ -38,9 +32,6 @@ const AUTH_LOGIN_ACTION = 'auth.login'
 const SESSION_COOKIE = 'termless_session'
 const OIDC_STATE_COOKIE = 'termless_oidc_state'
 const SESSION_TTL_SECONDS = 8 * 60 * 60
-const TOTP_ENROL_TTL_SECONDS = 10 * 60
-
-const totpPendingKey = (userId: string) => `termless:totp:pending:${userId}`
 
 function cookieOptions(request: FastifyRequest) {
   // Secure follows the real scheme (trustProxy), so plain-HTTP installs can still log in
@@ -72,37 +63,6 @@ async function startSession(
   const token = await createSession(redisUrl, profile, SESSION_TTL_SECONDS)
   reply.setCookie(SESSION_COOKIE, token, { ...cookieOptions(request), maxAge: SESSION_TTL_SECONDS })
   return { token, user: profile }
-}
-
-/** Returns the secret being enrolled, creating it once so a retried login shows the same one. */
-async function pendingTotp(redisUrl: string, user: User) {
-  const redis = await getRedisClient(redisUrl)
-  const stored = await redis.get(totpPendingKey(user.id))
-  if (stored) return JSON.parse(stored) as { secret: string; uri: string }
-  const created = generateTotpSecret(user.email)
-  await redis.set(totpPendingKey(user.id), JSON.stringify(created), {
-    expiration: { type: 'EX', value: TOTP_ENROL_TTL_SECONDS },
-  })
-  return created
-}
-
-async function confirmTotp(
-  fastify: FastifyInstance,
-  redisUrl: string,
-  userId: string,
-  code: string,
-): Promise<boolean> {
-  const redis = await getRedisClient(redisUrl)
-  const stored = await redis.get(totpPendingKey(userId))
-  if (!stored) return false
-  const { secret } = JSON.parse(stored) as { secret: string }
-  if (!(await useTotpCode(redisUrl, userId, secret, code))) return false
-  await fastify.prisma.user.update({
-    where: { id: userId },
-    data: { totpSecret: sealTotpSecret(secret), totpVerified: true },
-  })
-  await redis.del(totpPendingKey(userId))
-  return true
 }
 
 /**
@@ -169,20 +129,8 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
 
       if (user.totpSecret && user.totpVerified) {
         if (!body.totpCode) return fail(401, { error: 'TOTP code required', code: 'TOTP_REQUIRED' })
-        const secret = openTotpSecret(user.totpSecret)
-        if (!(await useTotpCode(redisUrl, user.id, secret, body.totpCode))) {
+        if (!(await useSecondFactor(fastify.prisma, redisUrl, user, body.totpCode))) {
           return fail(401, { error: 'Invalid TOTP code', code: 'TOTP_REQUIRED' })
-        }
-      } else if (user.role === 'ADMIN' || user.role === 'OPERATOR') {
-        // First login of a privileged account: enrol here, no session until the code is confirmed
-        const confirmed =
-          !!body.totpCode && (await confirmTotp(fastify, redisUrl, user.id, body.totpCode))
-        if (!confirmed) {
-          return fail(403, {
-            error: 'TOTP setup required',
-            code: 'TOTP_SETUP_REQUIRED',
-            ...(await pendingTotp(redisUrl, user)),
-          })
         }
       }
 
@@ -401,43 +349,6 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
   )
 
   // Voluntary TOTP enrolment for a logged-in user
-  fastify.post(
-    '/auth/totp/setup',
-    {
-      schema: {
-        tags: ['auth'],
-        description: 'Generate TOTP secret for 2FA setup',
-      },
-    },
-    async (request, reply) => {
-      if (!request.user || !redisUrl) return reply.code(401).send({ error: 'Not authenticated' })
 
-      const dbUser = await fastify.prisma.user.findUnique({ where: { id: request.user.id } })
-      if (!dbUser) return reply.code(404).send({ error: 'User not found' })
-      if (dbUser.totpVerified) return { message: 'TOTP already set up' }
-
-      return pendingTotp(redisUrl, dbUser)
-    },
-  )
-
-  fastify.post(
-    '/auth/totp/verify',
-    {
-      schema: {
-        body: totpSetupSchema,
-        tags: ['auth'],
-        description: 'Verify TOTP code and enable 2FA',
-      },
-      config: { rateLimit: { max: 5, timeWindow: '15 minutes' } },
-    },
-    async (request, reply) => {
-      if (!request.user || !redisUrl) return reply.code(401).send({ error: 'Not authenticated' })
-
-      const { totpCode } = totpSetupSchema.parse(request.body)
-      if (!(await confirmTotp(fastify, redisUrl, request.user.id, totpCode))) {
-        return reply.code(401).send({ error: 'Invalid TOTP code or setup expired' })
-      }
-      return { ok: true }
-    },
-  )
+  await registerTotpRoutes(fastify)
 }

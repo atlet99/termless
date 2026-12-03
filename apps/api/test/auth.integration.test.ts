@@ -23,6 +23,7 @@ import { findOrCreateOidcUser } from '../src/routes/auth/index.js'
 type Row = Record<string, any>
 
 const PASSWORD = 'correct-horse-battery'
+const ADMIN_EMAIL = 'admin@example.com'
 const users: Row[] = []
 const sessions: Row[] = [{ id: 's1', userId: 'dev', tool: 'BASH', tmuxSession: 'termless-s1' }]
 
@@ -42,6 +43,16 @@ function table(rows: Row[]) {
     },
     update: async ({ where, data }: Row) =>
       Object.assign(rows.find((row) => matches(row, where))!, data),
+    updateMany: async ({ where, data }: Row) => {
+      const { totpBackupCodes, ...plain } = where
+      const found = rows.filter(
+        (row) =>
+          matches(row, plain) &&
+          (!totpBackupCodes || row.totpBackupCodes?.includes(totpBackupCodes.has)),
+      )
+      for (const row of found) Object.assign(row, data)
+      return { count: found.length }
+    },
   }
 }
 
@@ -109,26 +120,37 @@ afterAll(async () => {
 })
 
 describe('first login of a privileged account', () => {
-  it('enrols TOTP before any session is issued', async () => {
-    const setup = await login('admin@example.com')
-    expect(setup.statusCode).toBe(403)
-    expect(setup.json().code).toBe('TOTP_SETUP_REQUIRED')
-    expect(setup.cookies).toHaveLength(0)
+  it('leaves two-factor authentication to the user, with backup codes and an ADMIN reset', async () => {
+    const plain = await login(ADMIN_EMAIL)
+    expect(plain.statusCode).toBe(200)
+    expect(plain.cookies[0]).toMatchObject({ name: 'termless_session', httpOnly: true })
+    const cookie = `termless_session=${String(plain.cookies[0]?.value)}`
+    const post = (url: string, payload: Row) =>
+      app.inject({ method: 'POST', url, headers: { cookie }, payload })
 
+    expect((await post('/auth/totp/setup', { currentPassword: 'wrong' })).statusCode).toBe(400)
+    const setup = await post('/auth/totp/setup', { currentPassword: PASSWORD })
     const totp = URI.parse(setup.json().uri) as TOTP
     const code = totp.generate()
-    const done = await login('admin@example.com', code)
-    expect(done.statusCode).toBe(200)
-    // Stored encrypted, and the code just used cannot be replayed
+    const enabled = await post('/auth/totp/verify', { totpCode: code })
+    const [backup = ''] = enabled.json().backupCodes as string[]
+    // Secret and backup codes are not stored as they are
     expect(users[0]?.totpSecret).not.toContain(totp.secret.base32)
-    expect((await login('admin@example.com', code)).statusCode).toBe(401)
-    expect(done.cookies[0]).toMatchObject({ name: 'termless_session', httpOnly: true })
+    expect(users[0]?.totpBackupCodes).not.toContain(backup)
 
-    const cookie = `termless_session=${done.cookies[0]?.value}`
-    const me = await app.inject({ url: '/auth/me', headers: { cookie } })
-    expect(me.json().user.role).toBe('ADMIN')
+    expect((await login(ADMIN_EMAIL)).json().code).toBe('TOTP_REQUIRED')
+    expect((await login(ADMIN_EMAIL, code)).statusCode).toBe(401)
+    expect((await login(ADMIN_EMAIL, backup)).statusCode).toBe(200)
+    expect((await login(ADMIN_EMAIL, backup)).statusCode).toBe(401)
 
-    expect((await login('admin@example.com')).json().code).toBe('TOTP_REQUIRED')
+    const admin = await cookieFor('admin')
+    const reset = await app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/users/admin/totp/reset',
+      headers: { cookie: admin },
+    })
+    expect(reset.statusCode).toBe(200)
+    expect((await login(ADMIN_EMAIL)).statusCode).toBe(200)
   })
 
   it('answers invalid input with 400, not 500', async () => {

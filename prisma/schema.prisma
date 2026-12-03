@@ -14,6 +14,7 @@ model User {
   mustChangePassword Boolean           @default(false)
   totpSecret         String?
   totpVerified       Boolean           @default(false)
+  totpBackupCodes    String[]          @default([])
   oidcIssuer         String?
   oidcSubject        String?
   role               Role              @default(DEVELOPER)

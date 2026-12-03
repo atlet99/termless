@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | Account: email, name, role, OIDC identity | PostgreSQL | password: argon2id |
 | TOTP secret | PostgreSQL | AES-256-GCM with `ENCRYPTION_KEY` |
+| 2FA backup codes | PostgreSQL | SHA-256 hashes, each removed when used |
 | Environment variables (API keys) | PostgreSQL | AES-256-GCM with `ENCRYPTION_KEY` |
 | API tokens | PostgreSQL | SHA-256 hash only |
 | Audit log: action, IP, metadata (includes commands sent through the exec API) | PostgreSQL | none |

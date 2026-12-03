@@ -12,7 +12,6 @@
  * limitations under the License.
  */
 
-import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../lib/api'
@@ -27,9 +26,8 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [totpCode, setTotpCode] = useState('')
-  const [totp, setTotp] = useState<{ secret?: string; uri?: string } | null>(null)
+  const [totp, setTotp] = useState(false)
   const [oidc, setOidc] = useState(false)
-  const [qr, setQr] = useState('')
   const setUser = useAuthStore((s) => s.setUser)
 
   useEffect(() => {
@@ -43,15 +41,6 @@ export function LoginPage() {
       })
   }, [])
 
-  useEffect(() => {
-    if (!totp?.uri) return
-    QRCode.toDataURL(totp.uri, { margin: 1, width: 192 })
-      .then(setQr)
-      .catch(() => {
-        // the key below the code can still be typed in
-      })
-  }, [totp?.uri])
-
   const handleSubmit = async (e: SyntheticEvent) => {
     e.preventDefault()
     setError('')
@@ -61,9 +50,9 @@ export function LoginPage() {
       setUser(data.user)
     } catch (err: unknown) {
       const body = err instanceof ApiError ? err.body : {}
-      if (body.code === 'TOTP_SETUP_REQUIRED' || body.code === 'TOTP_REQUIRED') {
+      if (body.code === 'TOTP_REQUIRED') {
         const firstPrompt = !totp
-        setTotp({ ...totp, ...body })
+        setTotp(true)
         if (firstPrompt) return
       }
       setError(err instanceof Error ? err.message : t('auth.loginFailed'))
@@ -137,30 +126,13 @@ export function LoginPage() {
           </div>
           {totp && (
             <div>
-              {totp.secret && qr && (
-                <img
-                  src={qr}
-                  alt="QR code of the authenticator key"
-                  className="mx-auto mb-2 rounded"
-                />
-              )}
-              {totp.secret && (
-                <p className="mb-2 text-sm text-[var(--color-text-dim)]">
-                  {t('auth.totpSetup')}{' '}
-                  <a href={totp.uri} className="break-all font-mono text-[var(--color-accent)]">
-                    {totp.secret}
-                  </a>
-                </p>
-              )}
               <label htmlFor="totp" className="block text-sm text-[var(--color-text-dim)] mb-1">
-                {t('auth.totpCode')}
+                {t('auth.totpOrBackup')}
               </label>
               <input
                 id="totp"
-                inputMode="numeric"
                 autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength={6}
+                maxLength={20}
                 value={totpCode}
                 onChange={(e) => {
                   setTotpCode(e.target.value)

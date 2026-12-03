@@ -18,6 +18,7 @@ import { z } from 'zod'
 import type { FastifyInstance } from 'fastify'
 import { eraseUser } from '../../lib/data-lifecycle.js'
 import { containerProfile, runner, sessionPath } from '../../lib/runner.js'
+import { totpDisabled } from '../auth/totp.js'
 import { requireAdminIpAllowlist, requireRole } from '../../plugins/rbac.js'
 
 const createUserSchema = z.object({
@@ -39,7 +40,14 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
     async () => {
       const prisma = fastify.prisma
       return prisma.user.findMany({
-        select: { id: true, email: true, displayName: true, role: true, createdAt: true },
+        select: {
+          id: true,
+          email: true,
+          displayName: true,
+          role: true,
+          createdAt: true,
+          totpVerified: true,
+        },
         orderBy: { createdAt: 'desc' },
       })
     },
@@ -72,6 +80,24 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
       if (!adminUser) return reply.code(401).send({ error: 'Unauthorized' })
       void fastify.audit(adminUser.id, 'admin.user.create', { userId: user.id }, request.ip)
       return reply.code(201).send({ id: user.id, email: user.email, role: user.role })
+    },
+  )
+
+  fastify.post(
+    '/api/v1/admin/users/:id/totp/reset',
+    {
+      schema: { tags: ['admin'], description: "Switch off a user's two-factor authentication" },
+      preHandler: adminPreHandler,
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string }
+      const adminUser = request.user
+      if (!adminUser) return reply.code(401).send({ error: 'Unauthorized' })
+      const { count } = await fastify.prisma.user.updateMany({ where: { id }, data: totpDisabled })
+      if (count === 0) return reply.code(404).send({ error: 'User not found' })
+      if (process.env.REDIS_URL) await revokeUserSessions(process.env.REDIS_URL, id)
+      void fastify.audit(adminUser.id, 'admin.user.totpReset', { userId: id }, request.ip)
+      return { ok: true }
     },
   )
 

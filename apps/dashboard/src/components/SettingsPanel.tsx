@@ -14,6 +14,7 @@
 
 import { toast } from 'sonner'
 import { ChangePasswordForm } from './ChangePasswordForm'
+import { TwoFactorSettings } from './TwoFactorSettings'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../lib/api'
@@ -152,6 +153,15 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
               ))}
             </select>
           </div>
+
+          <details>
+            <summary className="cursor-pointer text-sm text-[var(--color-text)]">
+              {t('twoFactor.title')}
+            </summary>
+            <div className="pt-3">
+              <TwoFactorSettings />
+            </div>
+          </details>
 
           <details>
             <summary className="cursor-pointer text-sm text-[var(--color-text)]">

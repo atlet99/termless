@@ -28,7 +28,9 @@ function oneTimeCode(secret: string) {
   return String((hash.readUInt32BE(offset) & 0x7f_ff_ff_ff) % 1_000_000).padStart(6, '0')
 }
 
-test('administrator enrols, uses a terminal and opens every section', async ({ page }) => {
+test('administrator replaces the password, enables 2FA, uses a terminal and every section', async ({
+  page,
+}) => {
   const failures: string[] = []
   page.on('pageerror', (error) => failures.push(error.message))
   page.on('response', (response) => {
@@ -36,21 +38,41 @@ test('administrator enrols, uses a terminal and opens every section', async ({ p
   })
 
   await page.goto('/')
-  await page.locator('input[type=email]').fill(process.env.E2E_EMAIL ?? 'admin@example.com')
+  const email = process.env.E2E_EMAIL ?? 'admin@example.com'
+  const newPassword = 'e2e-replaced-password'
+  await page.locator('input[type=email]').fill(email)
   await page.locator('input[type=password]').fill(process.env.E2E_PASSWORD ?? '')
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  const enrolment = page.getByText(/enter the code: [A-Z2-7]+/)
-  const secret = /code: ([A-Z2-7]+)/.exec(await enrolment.innerText())?.[1] ?? ''
-  await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible()
-  await page.getByLabel('Authenticator code').fill(oneTimeCode(secret))
   await page.getByRole('button', { name: 'Sign in' }).click()
 
   // The default password has to be replaced before anything else
   await page.locator('input[autocomplete=current-password]').fill(process.env.E2E_PASSWORD ?? '')
-  await page.locator('input[autocomplete=new-password]').fill(`e2e-${oneTimeCode(secret)}-replaced`)
+  await page.locator('input[autocomplete=new-password]').fill(newPassword)
   await page.getByRole('button', { name: 'Change password' }).click()
 
   const bash = page.getByRole('button', { name: '+ Bash', exact: true })
+  await expect(bash).toBeVisible()
+
+  // Two-factor authentication is switched on by choice, and a backup code replaces the phone
+  const replaced = newPassword
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByText('Two-factor authentication').click()
+  await page.getByLabel('Current password').first().fill(replaced)
+  await page.getByRole('button', { name: 'Set up' }).click()
+  const secret = await page.locator('code').innerText()
+  await page.getByLabel('Authenticator code').fill(oneTimeCode(secret))
+  await page.getByRole('button', { name: 'Enable' }).click()
+  const backup = await page
+    .getByRole('list', { name: 'Backup codes' })
+    .locator('li')
+    .first()
+    .innerText()
+  await page.getByRole('button', { name: '×' }).click()
+  await page.getByRole('button', { name: 'Logout' }).click()
+  await page.locator('input[type=email]').fill(email)
+  await page.locator('input[type=password]').fill(replaced)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByLabel('Authenticator or backup code').fill(backup)
+  await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(bash).toBeVisible()
 
   // The terminal draws on a canvas: its output is read from the WebSocket

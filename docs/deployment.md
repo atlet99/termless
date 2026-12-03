@@ -73,7 +73,7 @@ The administrator is `INITIAL_ADMIN_EMAIL` (default `admin@example.com`) with
 echo 'grep ^INITIAL_ADMIN /opt/termless/.env' | sh hack/remote.sh root
 ```
 
-The password from the environment is a default: after the first login (and TOTP setup) the
+The password from the environment is a default: after the first login the
 dashboard asks for a new one, and until then the API and terminals refuse the account. The same
 holds for users an administrator creates.
 
@@ -84,8 +84,19 @@ never contain `.env` files.
 `REMOTE_APP_INITIAL_ADMIN_SYNC_PASSWORD=true` makes the environment own the password instead: it is
 re-applied on every start, which also recovers a forgotten one. Set it back to `false` afterwards.
 
-Administrators set up a one-time code (TOTP) on the first login. Without the sync key
-`INITIAL_ADMIN_*` only take effect before the first start.
+Without the sync key `INITIAL_ADMIN_*` only take effect before the first start.
+
+## Two-factor authentication
+
+Every user decides: Settings → Two-factor authentication shows a QR code for any TOTP app (Google
+Authenticator and others, no account or fee needed) and eight one-time backup codes. An
+administrator can switch it off for someone else (Admin → Reset 2FA). If the only administrator
+loses both the app and the codes, on the server:
+
+```bash
+docker compose exec postgres psql -U termless -d termless \
+  -c 'UPDATE "User" SET "totpVerified" = false, "totpSecret" = NULL WHERE email = '\''admin@example.com'\'''
+```
 
 ## Operating
 
