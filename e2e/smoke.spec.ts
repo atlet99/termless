@@ -207,6 +207,22 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await expect(page.getByText('Failed', { exact: true })).toBeVisible({ timeout: 90_000 })
   await page.getByRole('button', { name: 'say hello' }).click()
   await expect(page.getByText(/log ?in/i).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Use again' }).click()
+  await expect(page.getByRole('textbox', { name: 'What should be done?' })).toHaveValue('say hello')
+
+  // The environment can be replaced; the terminals come back in the new container
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  page.once('dialog', (dialog) => void dialog.accept())
+  const restarted = page.waitForResponse((r) => r.url().endsWith('/environment/restart'))
+  await page.getByRole('button', { name: 'Restart environment' }).click()
+  expect((await restarted).ok()).toBe(true)
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'Terminal', exact: true }).click()
+  output = ''
+  await page.locator('.xterm').click()
+  await page.keyboard.type('echo back-$((8*8))\n')
+  await expect.poll(() => output, { timeout: 60_000 }).toContain('back-64')
+  await page.getByRole('button', { name: /Back/ }).click()
   // On a phone the navigation hides behind a button
   await page.setViewportSize({ width: 390, height: 844 })
   const sessions = page.getByRole('button', { name: 'Sessions', exact: true })

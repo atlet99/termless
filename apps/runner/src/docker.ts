@@ -369,8 +369,15 @@ const forceRemove = (userId: string) => docker(['rm', '--force', containerName(u
 
 export const removeContainer = (userId: string) =>
   serialized(userId, async () => {
+    // Screens are saved first: the terminals show them again in the new container
+    await succeeds(['exec', containerName(userId), 'bash', '-c', SNAPSHOT_SCRIPT])
     await forceRemove(userId)
   })
+
+/** Whether the user's container was made from an image that has been replaced since. */
+export async function environmentStatus(userId: string): Promise<{ outdated: boolean }> {
+  return { outdated: await isOutdated(containerName(userId)) }
+}
 
 const hasSession = (userId: string, name: string) =>
   succeeds(['exec', containerName(userId), 'tmux', 'has-session', '-t', `=${name}`])

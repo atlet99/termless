@@ -28,6 +28,7 @@ import { AdminPanel } from '../components/AdminPanel'
 import { CommandPalette } from '../components/CommandPalette'
 import { EnvVarsManager } from '../components/EnvVarsManager'
 import { AuditLog } from '../components/AuditLog'
+import { EnvironmentUpdate } from '../components/EnvironmentUpdate'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { ProcessesPage } from '../components/ProcessesPage'
 import { RecordingsList } from '../components/RecordingsList'
@@ -47,7 +48,7 @@ import { TopBar } from '../components/TopBar'
 import { WebhooksManager } from '../components/WebhooksManager'
 import { WorkspaceManager } from '../components/WorkspaceManager'
 import { api } from '../lib/api'
-import { useNotifications, type NotificationEvent } from '../lib/notifications'
+import { noticeKey, useNotifications, type NotificationEvent } from '../lib/notifications'
 import { useAuthStore } from '../stores/auth'
 import type { TabColor } from '../lib/tab-order'
 
@@ -99,15 +100,26 @@ export function DashboardPage() {
   const { events: notifications, connected } = useNotifications(user?.id ?? null)
   const lastToastedRef = useRef<NotificationEvent | undefined>(undefined)
 
-  // Show toast for new SSE notifications. The list is a sliding window, so its length is no marker
+  // News from the server. The list is a sliding window, so its length is no marker
   useEffect(() => {
     const seen = lastToastedRef.current ? notifications.indexOf(lastToastedRef.current) : -1
     for (const n of notifications.slice(seen + 1)) {
-      const message = n.type.replaceAll(/[._]/g, ' ')
-      toast.info(message)
+      const message = noticeKey(n)
+      if (!message) continue
+      if (!message.startsWith('tasks.')) {
+        toast.info(t(message))
+        continue
+      }
+      void queryClient.invalidateQueries({ queryKey: ['tasks'] })
+      const show = () => {
+        setActiveSessionId(null)
+        setActiveNav('tasks')
+      }
+      toast.info(t(message), { action: { label: t('tasks.show'), onClick: show } })
+      if (document.hidden) notifyDesktop(t(message), n.type, show)
     }
     lastToastedRef.current = notifications.at(-1)
-  }, [notifications])
+  }, [notifications, queryClient, t])
 
   const connectionStatus: 'connected' | 'degraded' | 'reconnecting' | 'offline' = connected
     ? 'connected'
@@ -704,6 +716,8 @@ function SessionsView({
 
   return (
     <div>
+      <EnvironmentUpdate />
+
       {/* New session buttons */}
       <div className="flex flex-wrap gap-3 mb-6">
         {(['BASH', 'CLAUDE', 'OPENCODE'] as const).map((tool) => (

@@ -46,7 +46,7 @@ const CARD = 'rounded-xl p-4 bg-[var(--color-surface)] border border-[var(--colo
 
 const open = (task: Task) => task.status === 'queued' || task.status === 'running'
 
-function TaskDetails({ task }: { task: Task }) {
+function TaskDetails({ task, onReuse }: { task: Task; onReuse: (task: Task) => void }) {
   const { t } = useTranslation()
   const { data } = useQuery<Task>({
     queryKey: ['task', task.id, task.status],
@@ -58,6 +58,15 @@ function TaskDetails({ task }: { task: Task }) {
       <pre className="whitespace-pre-wrap break-words text-xs font-mono text-[var(--color-text-dim)]">
         {data.prompt}
       </pre>
+      <button
+        type="button"
+        onClick={() => {
+          onReuse(data)
+        }}
+        className="text-xs rounded-full px-3 py-1 border border-[var(--color-border)] text-[var(--color-text-dim)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
+      >
+        {t('tasks.reuse')}
+      </button>
       {open(data) ? (
         <p className="text-sm text-[var(--color-text-dim)]">{t(`tasks.${data.status}Hint`)}</p>
       ) : (
@@ -116,6 +125,14 @@ export function TasksPage() {
     onSuccess: () => void refresh(),
     onError: fail,
   })
+
+  const reuse = (task: Task) => {
+    setTool(task.tool)
+    setMode(task.mode)
+    setDirectory(task.directory)
+    setPrompt(task.prompt)
+    document.querySelector<HTMLTextAreaElement>('textarea')?.focus()
+  }
 
   return (
     <div className="max-w-4xl">
@@ -229,7 +246,7 @@ export function TasksPage() {
                 {t(open(task) ? 'tasks.stop' : 'common.delete')}
               </button>
             </div>
-            {shown === task.id && <TaskDetails task={task} />}
+            {shown === task.id && <TaskDetails task={task} onReuse={reuse} />}
           </div>
         ))}
         {tasks?.length === 0 && (

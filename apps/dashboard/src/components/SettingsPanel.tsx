@@ -15,6 +15,7 @@
 import { useState } from 'react'
 import { ToolVersions } from './ToolVersions'
 import { NotificationSetting } from './NotificationSetting'
+import { EnvironmentUpdate } from './EnvironmentUpdate'
 import { toast } from 'sonner'
 import { ChangePasswordForm } from './ChangePasswordForm'
 import { TwoFactorSettings } from './TwoFactorSettings'
@@ -161,6 +162,8 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
           </div>
 
           <NotificationSetting />
+
+          <EnvironmentUpdate always />
 
           <details
             onToggle={(event) => {

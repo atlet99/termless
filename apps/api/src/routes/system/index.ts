@@ -15,6 +15,7 @@
 import { statfs } from 'node:fs/promises'
 import type { FastifyInstance } from 'fastify'
 import { runner } from '../../lib/runner.js'
+import { requireRole } from '../../plugins/rbac.js'
 
 const startTime = Date.now()
 
@@ -43,6 +44,45 @@ export async function registerSystemRoutes(fastify: FastifyInstance) {
       const user = request.user
       if (!user) return reply.code(401).send({ error: 'Unauthorized' })
       return runner('GET', `/users/${user.id}/stats`)
+    },
+  )
+
+  fastify.get(
+    '/api/v1/me/environment',
+    {
+      schema: { tags: ['system'], description: 'Whether a newer terminal image waits' },
+    },
+    async (request, reply) => {
+      const user = request.user
+      if (!user) return reply.code(401).send({ error: 'Unauthorized' })
+      return runner<{ outdated: boolean }>('GET', `/users/${user.id}/environment`).catch(() => ({
+        outdated: false,
+      }))
+    },
+  )
+
+  fastify.post(
+    '/api/v1/me/environment/restart',
+    {
+      schema: {
+        tags: ['system'],
+        description: 'Replace the own terminal container; the home directory stays',
+      },
+      preHandler: [requireRole('DEVELOPER')],
+      config: { rateLimit: { max: 5, timeWindow: '10 minutes' } },
+    },
+    async (request, reply) => {
+      const user = request.user
+      if (!user) return reply.code(401).send({ error: 'Unauthorized' })
+      const running = await fastify.prisma.task.count({
+        where: { userId: user.id, status: 'running' },
+      })
+      if (running > 0) {
+        return reply.code(409).send({ error: 'A task is running: wait for it or stop it first' })
+      }
+      await runner('DELETE', `/users/${user.id}/container`)
+      void fastify.audit(user.id, 'environment.restart', {}, request.ip)
+      return { ok: true }
     },
   )
 

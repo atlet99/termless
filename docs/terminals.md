@@ -156,5 +156,8 @@ System packages need the packages profile (OPERATOR, ADMIN): `sudo apt-get insta
 
 ### Updating
 
-Versions of the added tools are pinned with checksums in `infra/docker/install-tools.sh`. A terminal
-gets a new image once all its owner's terminals are closed.
+Versions of the added tools are pinned with checksums in `infra/docker/install-tools.sh`. After a
+deployment the session list offers *Update now* while your container is from an older image; it
+replaces the container (running programs stop, `$HOME`, saved shell screens and Claude conversations
+come back). *Settings* offers the same restart at any time. Without it the new image is taken over
+once all your terminals are closed.

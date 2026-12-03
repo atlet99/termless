@@ -20,6 +20,15 @@ export interface NotificationEvent {
   data: Record<string, unknown>
 }
 
+/** What a server event tells the user; the rest repeats what they just did themselves. */
+export function noticeKey({ type, data }: NotificationEvent): string | undefined {
+  if (type === 'task.done') return 'tasks.doneAlert'
+  if (type === 'task.failed') return 'tasks.failedAlert'
+  return type === 'session.terminated' && data.reason === 'idle'
+    ? 'toast.sessionExpired'
+    : undefined
+}
+
 export function useNotifications(userId: string | null) {
   const [events, setEvents] = useState<NotificationEvent[]>([])
   const [connected, setConnected] = useState(false)

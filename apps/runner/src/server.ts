@@ -21,6 +21,7 @@ import { attach } from './attach.js'
 import {
   agentActivity,
   containerStats,
+  environmentStatus,
   createWorkspace,
   ensureSession,
   gitStatus,
@@ -131,6 +132,10 @@ export async function buildServer(token: string, logger: FastifyServerOptions['l
     await removeTask(parameters.userId, parameters.name)
     return { ok: true }
   })
+
+  app.get('/users/:userId/environment', async (request) =>
+    environmentStatus(z.object({ userId }).parse(request.params).userId),
+  )
 
   app.get('/users/:userId/folders', async (request) =>
     listFolders(z.object({ userId }).parse(request.params).userId),

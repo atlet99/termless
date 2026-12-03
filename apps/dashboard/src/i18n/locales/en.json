@@ -169,7 +169,8 @@
   },
   "toast": {
     "sessionCreated": "Session created",
-    "sessionDeleted": "Session deleted"
+    "sessionDeleted": "Session deleted",
+    "sessionExpired": "An idle terminal was closed"
   },
   "system": {
     "title": "System",
@@ -335,6 +336,18 @@
     "noChanges": "No changes recorded. They are shown for folders that are git repositories.",
     "stop": "Stop",
     "confirmStop": "Stop this task and remove it?",
-    "empty": "No tasks yet"
+    "empty": "No tasks yet",
+    "doneAlert": "A task is done",
+    "failedAlert": "A task failed",
+    "show": "Show",
+    "reuse": "Use again"
+  },
+  "environment": {
+    "outdated": "A newer environment for your terminals is ready.",
+    "hint": "Replace the container your terminals run in. Files in your home directory stay.",
+    "update": "Update now",
+    "restart": "Restart environment",
+    "confirm": "Running programs in all your terminals stop. Files, shell screens and Claude conversations come back. Continue?",
+    "restarted": "Environment replaced: open a terminal"
   }
 }
