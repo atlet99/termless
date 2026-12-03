@@ -41,6 +41,15 @@
       TERMLESS_TAG: "{{ termless_tag }}"
       WORKSPACE_RUNTIME: "{{ 'runsc' if termless_gvisor else '' }}"
 
+# With a hash the generated plain password of the first deployment is only a leftover
+- name: Remove the plain administrator password
+  ansible.builtin.lineinfile:
+    path: "{{ termless_dir }}/.env"
+    regexp: "^INITIAL_ADMIN_PASSWORD="
+    state: absent
+  when: "'INITIAL_ADMIN_PASSWORD_HASH' in termless_app_settings"
+  no_log: true
+
 - name: Sign in to a private registry
   community.docker.docker_login:
     registry_url: ghcr.io
