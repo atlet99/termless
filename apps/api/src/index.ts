@@ -18,6 +18,7 @@ import { PrismaClient } from '@prisma/client'
 import { trace } from '@opentelemetry/api'
 import { buildApp } from './app.js'
 import { scheduleRetention } from './lib/data-lifecycle.js'
+import { scheduleSessionExpiry } from './lib/session-reaper.js'
 import { recordingsSaved } from './ws/terminal.js'
 
 const PORT = Number(process.env.PORT) || 3000
@@ -53,6 +54,7 @@ async function main() {
   })
   const fastify = await buildApp(prisma, loggerConfig)
   scheduleRetention(fastify)
+  scheduleSessionExpiry(fastify)
 
   const shutdown = async () => {
     await fastify.close()

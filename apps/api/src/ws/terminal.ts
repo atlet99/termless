@@ -160,9 +160,12 @@ async function handleTerminal(
       })
   }
   touch()
+  // While somebody is connected the terminal is in use, even without a keystroke
+  const alive = setInterval(touch, 5 * 60 * 1000)
   terminalConnectionsTotal.inc({ tool: session.tool })
   const connectionStart = Date.now()
   socket.on('close', () => {
+    clearInterval(alive)
     terminalDuration.observe({ tool: session.tool }, (Date.now() - connectionStart) / 1000)
     touch()
   })

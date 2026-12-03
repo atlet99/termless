@@ -44,7 +44,8 @@ export const authBaseUrl = () => process.env.API_PUBLIC_URL || 'http://localhost
  */
 export function createAuth(prisma: PrismaClient, database?: BetterAuthOptions['database']) {
   const baseURL = authBaseUrl()
-  const ttlHours = Number(process.env.SESSION_TTL_HOURS) || 8
+  // Sliding: a login used within this time stays
+  const ttlHours = Number(process.env.SESSION_TTL_HOURS) || 24
   return betterAuth({
     appName: 'Termless',
     secret: authSecret(),
