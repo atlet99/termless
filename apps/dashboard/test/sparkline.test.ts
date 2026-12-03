@@ -16,9 +16,11 @@ import { describe, expect, it } from 'vitest'
 import { sparklinePoints } from '../src/lib/sparkline'
 
 describe('sparklinePoints', () => {
-  it('spreads the series over the box', () => {
-    expect(sparklinePoints([0, 10], 40)).toBe('0.0,38.0 100.0,2.0')
-    expect(sparklinePoints([5, 5, 5], 40)).toBe('0.0,20.0 50.0,20.0 100.0,20.0')
-    expect(sparklinePoints([1], 40)).toBe('')
+  it('draws from zero against a fixed ceiling', () => {
+    expect(sparklinePoints([0, 100], 42)).toBe('0.0,41.0 100.0,1.0')
+    expect(sparklinePoints([5, 5], 42)).toBe('0.0,39.0 100.0,39.0')
+    // More than one busy core raises the ceiling
+    expect(sparklinePoints([0, 200], 42)).toBe('0.0,41.0 100.0,1.0')
+    expect(sparklinePoints([1], 42)).toBe('')
   })
 })

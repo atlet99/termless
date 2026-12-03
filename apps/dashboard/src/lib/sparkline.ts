@@ -12,17 +12,15 @@
  * limitations under the License.
  */
 
-/** SVG points of a series in a 100 × `height` box, scaled to its own range. */
-export function sparklinePoints(data: number[], height: number): string {
+/** SVG points of a series in a 100 × `height` box, from zero up to at least `ceiling`. */
+export function sparklinePoints(data: number[], height: number, ceiling = 100): string {
   if (data.length < 2) return ''
-  const low = Math.min(...data)
-  const range = Math.max(...data) - low
+  // Never scaled to its own range: a few percent must not look like a steep climb
+  const top = Math.max(ceiling, ...data)
   return data
     .map((value, i) => {
       const x = (i / (data.length - 1)) * 100
-      // A flat series runs through the middle
-      const share = range === 0 ? 0.5 : (value - low) / range
-      return `${x.toFixed(1)},${(height - 2 - share * (height - 4)).toFixed(1)}`
+      return `${x.toFixed(1)},${(height - 1 - (value / top) * (height - 2)).toFixed(1)}`
     })
     .join(' ')
 }

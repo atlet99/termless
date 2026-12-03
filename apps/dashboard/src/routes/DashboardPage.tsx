@@ -449,11 +449,7 @@ export function DashboardPage() {
             closeTerminals([activeSessionId])
           }}
         />
-        {showSystem && (
-          <div className="h-48 flex-shrink-0">
-            <SystemPanel />
-          </div>
-        )}
+        {showSystem && <SystemPanel />}
         {settings}
         {palette}
       </div>

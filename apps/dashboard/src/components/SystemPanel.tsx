@@ -40,7 +40,6 @@ const POLL_MS = 10_000
 const HISTORY = 30
 const LABEL = 'text-[10px] text-[var(--color-text-dim)]'
 const VALUE = 'text-[10px] text-[var(--color-text)] font-mono'
-const CELL = { borderRight: '1px solid var(--color-border-muted)' }
 
 function Sparkline({
   data,
@@ -127,104 +126,60 @@ export function SystemPanel() {
   const freeGb = ready?.checks.disk?.freeGb
   const running = stats?.running === true
 
+  const services: [string, string | undefined, string][] = [
+    ['DB', dbCheck?.status, dbCheck ? `DB ${String(dbCheck.latencyMs)}ms` : ''],
+    ['Redis', redisCheck?.status, redisCheck ? `Redis ${String(redisCheck.latencyMs)}ms` : ''],
+    ['API', ready?.status, health ? `v${health.version} · ${formatUptime(health.uptime)}` : ''],
+  ]
+
   return (
-    <div
-      className="h-full flex flex-col bg-[var(--color-surface)]"
-      style={{ borderTop: '1px solid var(--color-border)' }}
+    // The user's own container, free space on the server and the services behind the page
+    <section
+      aria-label={t('system.title')}
+      className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 bg-[var(--color-surface)] border-t border-[var(--color-border)] whitespace-nowrap"
     >
-      {/* Header */}
-      <div
-        className="flex items-center justify-between px-4 h-8 flex-shrink-0"
-        style={{ borderBottom: '1px solid var(--color-border-muted)' }}
-      >
-        <span className="text-[10px] text-[var(--color-text-dim)] uppercase tracking-widest font-medium">
-          {t('system.title')}
+      <div className="flex items-center gap-2">
+        <span className={LABEL}>CPU</span>
+        <span className="w-24">
+          <Sparkline data={cpuHistory} color="var(--color-accent)" height={20} />
         </span>
-        {health && (
-          <span className={LABEL}>
-            {t('system.uptime')} <span className={VALUE}>{formatUptime(health.uptime)}</span> · v
-            {health.version}
+        <span className={VALUE}>{running ? `${stats.cpuPercent.toFixed(0)}%` : '—'}</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className={LABEL}>{t('system.memory')}</span>
+        {running && (
+          <span className="w-24">
+            <StatusBar pct={stats.memoryPercent} color="var(--color-green)" />
           </span>
+        )}
+        <span className={VALUE}>{running ? stats.memory : t('system.stopped')}</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className={LABEL}>{t('system.processes')}</span>
+        <span className={VALUE}>{running ? stats.processes : '—'}</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className={LABEL}>{t('system.serverDisk')}</span>
+        <span className={VALUE}>
+          {freeGb === undefined ? '—' : `${String(freeGb)} GB ${t('system.free')}`}
+        </span>
+      </div>
+      <div className="flex items-center gap-4 ml-auto">
+        {services.map(
+          ([name, status, text]) =>
+            status && (
+              <span key={name} className="flex items-center gap-1">
+                <span
+                  className="w-1.5 h-1.5 rounded-full"
+                  style={{
+                    background: status === 'ok' ? 'var(--color-green)' : 'var(--color-red)',
+                  }}
+                />
+                <span className={LABEL}>{text}</span>
+              </span>
+            ),
         )}
       </div>
-
-      {/* The user's own container, and free space on the server */}
-      <div className="flex-1 grid grid-cols-4 overflow-hidden">
-        <div className="p-3" style={CELL}>
-          <div className="flex items-center justify-between mb-2">
-            <span className={LABEL}>CPU</span>
-            <span className={VALUE}>{running ? `${stats.cpuPercent.toFixed(0)}%` : '—'}</span>
-          </div>
-          <Sparkline data={cpuHistory} color="#7aa2f7" height={60} />
-        </div>
-        <div className="p-3 flex flex-col gap-2" style={CELL}>
-          <span className={LABEL}>{t('system.memory')}</span>
-          <span className={VALUE}>{running ? stats.memory : t('system.stopped')}</span>
-          <StatusBar pct={stats?.memoryPercent ?? 0} color="var(--color-green)" />
-        </div>
-        <div className="p-3 flex flex-col gap-2" style={CELL}>
-          <span className={LABEL}>{t('system.processes')}</span>
-          <span className={VALUE}>{running ? stats.processes : '—'}</span>
-        </div>
-        <div className="p-3 flex flex-col gap-2">
-          <span className={LABEL}>{t('system.serverDisk')}</span>
-          <span className={VALUE}>
-            {freeGb === undefined ? '—' : `${freeGb} GB ${t('system.free')}`}
-          </span>
-        </div>
-      </div>
-
-      {/* Service status */}
-      <div
-        className="flex items-center gap-4 px-4 h-7 flex-shrink-0"
-        style={{ borderTop: '1px solid var(--color-border-muted)' }}
-      >
-        <span className="text-[10px] text-[var(--color-text-dim)]">Services:</span>
-        {dbCheck && (
-          <span className="flex items-center gap-1">
-            <span
-              className="w-1.5 h-1.5 rounded-full"
-              style={{
-                background: dbCheck.status === 'ok' ? 'var(--color-green)' : 'var(--color-red)',
-              }}
-            />
-            <span className="text-[10px] text-[var(--color-text-dim)] font-mono">
-              DB {dbCheck.latencyMs}ms
-            </span>
-          </span>
-        )}
-        {redisCheck && (
-          <span className="flex items-center gap-1">
-            <span
-              className="w-1.5 h-1.5 rounded-full"
-              style={{
-                background: redisCheck.status === 'ok' ? 'var(--color-green)' : 'var(--color-red)',
-              }}
-            />
-            <span className="text-[10px] text-[var(--color-text-dim)] font-mono">
-              Redis {redisCheck.latencyMs}ms
-            </span>
-          </span>
-        )}
-        {ready?.status && (
-          <span className="flex items-center gap-1">
-            <span
-              className="w-1.5 h-1.5 rounded-full"
-              style={{
-                background:
-                  ready.status === 'ok'
-                    ? 'var(--color-green)'
-                    : ready.status === 'degraded'
-                      ? 'var(--color-yellow)'
-                      : 'var(--color-red)',
-              }}
-            />
-            <span className="text-[10px] text-[var(--color-text-dim)] font-mono">
-              {ready.status}
-            </span>
-          </span>
-        )}
-      </div>
-    </div>
+    </section>
   )
 }

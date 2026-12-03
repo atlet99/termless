@@ -86,6 +86,7 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await expect.poll(() => output).toContain('$')
   // The stream's own greeting is not a notification
   await expect(page.getByText('{}', { exact: true })).toHaveCount(0)
+  await expect(page.locator('.xterm-helper-textarea')).toBeFocused()
   await page.locator('.xterm').click()
   await page.keyboard.type('ps --version >/dev/null && claude --version && echo e2e-$((6*7))\n')
   await expect.poll(() => output).toContain('e2e-42')

@@ -82,6 +82,8 @@ export function TerminalView({
     term.open(containerRef.current)
 
     fitAddon.fit()
+    // A terminal just opened or chosen takes the keyboard: no click needed before typing
+    term.focus()
     termRef.current = term
 
     let connection: ReturnType<typeof openTerminalSocket> | null = null
@@ -163,8 +165,14 @@ export function TerminalView({
   }, [sessionId, inviteToken, record, theme, fontFamily, fontSize, cursorStyle])
 
   return (
-    <div className="relative flex h-full w-full flex-col">
-      <div ref={containerRef} className="min-h-0 w-full flex-1" />
+    <div
+      className="relative flex h-full w-full flex-col"
+      style={{ background: TERMINAL_THEMES[theme]?.background }}
+    >
+      {/* The padding stays outside the element the terminal is fitted to */}
+      <div className="min-h-0 w-full flex-1 pl-3 pt-2">
+        <div ref={containerRef} className="h-full w-full" />
+      </div>
       {/* Touch screens only; an invitee with a keyboard never sees it */}
       <div className="hidden flex-shrink-0 gap-1 overflow-x-auto bg-[var(--color-surface)] p-1 pointer-coarse:flex">
         {TOUCH_KEYS.map((key) => (
