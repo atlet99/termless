@@ -30,6 +30,10 @@ no route to the internet, the host or cloud metadata. The only peer is the squid
 destination addresses after DNS resolution and logs every request
 (`docker compose logs egress`). SSH (`git@…`) does not work; use HTTPS.
 
+The proxy has a fixed IP and MAC address on every user network. A deployment replaces its
+container: the runner reconnects it at startup and every 10 seconds. The fixed MAC matters under
+gVisor, which keeps the previous one long enough for the next request to time out.
+
 The proxy takes the last address of each `/28` user network and containers learn it through
 `/etc/hosts`. Docker's embedded DNS (`127.0.0.11`) is not used, because
 [gVisor cannot reach it](https://gvisor.dev/docs/user_guide/faq/) on user-defined networks.

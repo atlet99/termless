@@ -14,6 +14,7 @@
 
 import { execFile } from 'node:child_process'
 import { randomInt } from 'node:crypto'
+import { request } from 'node:http'
 import { availableParallelism } from 'node:os'
 import { promisify } from 'node:util'
 
@@ -89,6 +90,15 @@ export function proxyAddress(subnet: string): string {
   }
   parts[3] = (parts[3] ?? 0) + size - 2
   return parts.join('.')
+}
+
+/**
+ * Fixed like the address: gVisor keeps the proxy's previous MAC after a recreation, so the first
+ * request of every running terminal would time out.
+ */
+export function proxyMac(address: string): string {
+  const octets = address.split('.').map((part) => Number(part).toString(16).padStart(2, '0'))
+  return ['02', '42', ...octets].join(':')
 }
 
 function profileArguments(profile: Profile): string[] {
@@ -221,20 +231,46 @@ async function createIsolatedNetwork(name: string, attempts = 20): Promise<void>
 const inspect = (kind: 'container' | 'network', name: string, format: string) =>
   docker([kind, 'inspect', '--format', format, name]).then((output) => output.trim())
 
+/** `docker network connect` cannot set a MAC address; the Engine API behind it can. */
+function connectEndpoint(network: string, container: string, address: string): Promise<void> {
+  /* eslint-disable @typescript-eslint/naming-convention -- field names of the Engine API */
+  const body = JSON.stringify({
+    Container: container,
+    EndpointConfig: { IPAMConfig: { IPv4Address: address }, MacAddress: proxyMac(address) },
+  })
+  const options = {
+    socketPath: '/var/run/docker.sock',
+    method: 'POST',
+    path: `/networks/${network}/connect`,
+    headers: { 'content-type': 'application/json' },
+    timeout: 30_000,
+  }
+  /* eslint-enable @typescript-eslint/naming-convention */
+  return new Promise((resolve, reject) => {
+    const call = request(options, (response) => {
+      let answer = ''
+      response.on('data', (chunk: Buffer) => (answer += chunk.toString()))
+      response.on('end', () => {
+        if (response.statusCode === 200) resolve()
+        else reject(new RunnerError(502, answer.trim() || 'docker network connect failed'))
+      })
+    })
+    call.on('timeout', () => call.destroy(new RunnerError(502, 'Docker does not answer')))
+    call.on('error', reject)
+    call.end(body)
+  })
+}
+
 /** Connects the proxy at its fixed address. Repeated: a recreated proxy has lost its networks. */
 async function connectProxy(network: string, proxy: string): Promise<string> {
   const subnet = await inspect('network', network, '{{(index .IPAM.Config 0).Subnet}}')
   const address = proxyAddress(subnet)
-  const connect = ['network', 'connect', '--ip', address, network, proxy]
-  try {
-    await docker(connect)
-  } catch (error) {
-    if (!(error as Error).message.includes('already exists')) throw error
-    const format = `{{(index .NetworkSettings.Networks "${network}").IPAddress}}`
-    if ((await inspect('container', proxy, format)) === address) return address
-    // Connected before addresses were pinned
-    await docker(['network', 'disconnect', network, proxy])
-    await docker(connect)
+  const endpoint = `{{with index .NetworkSettings.Networks "${network}"}}{{.IPAddress}} {{.MacAddress}}{{end}}`
+  const current = await inspect('container', proxy, endpoint)
+  if (current !== `${address} ${proxyMac(address)}`) {
+    // Connected before addresses were fixed
+    if (current) await docker(['network', 'disconnect', network, proxy])
+    await connectEndpoint(network, proxy, address)
   }
   return address
 }
@@ -250,6 +286,23 @@ async function ensureNetwork(userId: string): Promise<string | undefined> {
   }
   if (!exists) await createIsolatedNetwork(name)
   return connectProxy(name, proxy)
+}
+
+const restoreUser = (userId: string) =>
+  serialized(userId, async () => {
+    // Removed meanwhile: its network must not come back
+    if ((await containerLabel(userId)) !== undefined) await ensureNetwork(userId)
+  })
+
+/**
+ * A deployment recreates the proxy, which then has no way to any running terminal. Safe to repeat.
+ */
+export async function restoreProxy(): Promise<void> {
+  if (!process.env.EGRESS_CONTAINER) return
+  const format = '{{.Label "termless.user"}}'
+  const list = await docker(['ps', '--all', '--filter', 'label=termless.user', '--format', format])
+  const users = list.split('\n').filter(Boolean)
+  await Promise.all(users.map((userId) => restoreUser(userId)))
 }
 
 async function containerLabel(userId: string): Promise<string | undefined> {
