@@ -35,9 +35,13 @@ openapi-preview:  ## Open Scalar UI preview locally
 openapi-ci: openapi-validate  ## Full OpenAPI check for CI
 	$(call log_ok, "OpenAPI CI checks passed")
 
+# Pinned: the generator's output changes between releases. Run through dlx, not installed
+OPENAPI_TS_VERSION := 0.99.0
+
 sdk-gen: openapi-export  ## Generate TypeScript SDK from OpenAPI spec
 	$(call log_step, "Generating SDK from OpenAPI spec")
-	@npx @hey-api/openapi-ts --input openapi.json --output packages/sdk/src --client @hey-api/client-fetch
+	@pnpm --package=@hey-api/openapi-ts@$(OPENAPI_TS_VERSION) --package=typescript@5.9.3 dlx openapi-ts --input openapi.json --output packages/sdk/src \
+		--client @hey-api/client-fetch
 	$(call log_ok, "SDK generated in packages/sdk/src")
 	$(call log_step, "Building SDK")
 	@pnpm --filter=@termless/sdk build

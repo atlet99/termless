@@ -14,7 +14,6 @@ catalog:
   pino: ^9.14.0
   '@prometheus-io/client': ^0.16.1
   vitest: ^4.1.12
-  '@hey-api/openapi-ts': ^0.53.0
   '@hey-api/client-fetch': ^0.8.4
 
 allowBuilds:
