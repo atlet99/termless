@@ -82,6 +82,8 @@ All `@typescript-eslint/*` packages are forced to v8 for ESLint 10 compatibility
 - Without Docker `userns-remap`, root in a `sudo` container is the host's uid 0 with reduced
   capabilities: enable remapping or gVisor (`WORKSPACE_RUNTIME`) before inviting outsiders.
 - `make backup` / `make restore BACKUP=backups/<dir>`; `.env` is not part of a backup.
+- `make verify-isolation` checks a running stack. Details and host hardening: `docs/isolation.md`.
+- Library behaviour the code depends on is recorded in `docs/library-notes.md`.
 
 ## External Dependencies
 
