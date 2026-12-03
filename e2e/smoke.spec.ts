@@ -139,6 +139,13 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await page.keyboard.press('Escape')
   await expect(page.locator('.xterm-helper-textarea')).toBeFocused()
 
+  // Two terminals side by side; the second side closes without ending its terminal
+  await page.getByRole('button', { name: 'Two terminals side by side' }).click()
+  await expect(page.locator('.xterm')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Close the second side' }).click()
+  await expect(page.locator('.xterm')).toHaveCount(1)
+  await expect(page.getByRole('tab')).toHaveCount(2)
+
   // Closing the active tab asks, ends that terminal and shows its neighbour
   page.once('dialog', (dialog) => void dialog.accept())
   await page.getByRole('button', { name: 'Close renamed shell' }).click()

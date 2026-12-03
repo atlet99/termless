@@ -296,5 +296,10 @@
     "notifyAllow": "Allow notifications",
     "notifyOn": "Notifications are on.",
     "notifyBlocked": "Notifications are blocked in the browser settings."
+  },
+  "split": {
+    "toggle": "Two terminals side by side",
+    "choose": "Terminal on the second side",
+    "close": "Close the second side"
   }
 }

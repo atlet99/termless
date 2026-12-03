@@ -18,6 +18,7 @@ import { notifyDesktop, useAgentActivity, type AgentState } from '../lib/agent-a
 import { AgentBadge } from '../components/AgentBadge'
 import { NewSessionDialog } from '../components/NewSessionDialog'
 import { sessionLabel } from '../lib/session-label'
+import { besideId, neighbourId } from '../lib/split'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -54,6 +55,8 @@ const EmbeddedTerminalLayout = lazy(async () => {
   return { default: module.EmbeddedTerminalLayout }
 })
 
+const SplitTerminals = lazy(() => import('../components/SplitTerminals'))
+
 interface Session {
   id: string
   userId: string
@@ -89,6 +92,7 @@ export function DashboardPage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [isDark, toggleTheme] = useTheme()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [splitChoice, setSplitChoice] = useState<string | null>(null)
   const { events: notifications, connected } = useNotifications(user?.id ?? null)
   const lastToastedRef = useRef<NotificationEvent | undefined>(undefined)
 
@@ -359,6 +363,47 @@ export function DashboardPage() {
     />
   )
 
+  const openIds = (sessions ?? []).map((s) => s.id)
+  const beside = besideId(splitChoice, activeSessionId, openIds)
+
+  /** Choosing the terminal on the second side swaps the two: neither is shown twice. */
+  const selectTab = (id: string) => {
+    if (id === beside) setSplitChoice(activeSessionId)
+    openTerminal(id)
+  }
+
+  const toggleSplit = () => {
+    if (beside || !activeSessionId) {
+      setSplitChoice(null)
+      return
+    }
+    const other = neighbourId(activeSessionId, openIds)
+    if (other) {
+      setSplitChoice(other)
+      return
+    }
+    // The only terminal: a new shell joins it
+    api.post<{ id: string }>('/api/v1/sessions', { tool: 'BASH' }).then(
+      async (created) => {
+        await queryClient.invalidateQueries({ queryKey: ['sessions'] })
+        setSplitChoice(created.id)
+      },
+      (error: unknown) => toast.error(error instanceof Error ? error.message : String(error)),
+    )
+  }
+
+  const terminal = (sessionId: string) => (
+    <TerminalView
+      key={sessionId}
+      record={recordingId === sessionId}
+      sessionId={sessionId}
+      theme={preferences?.terminalTheme ?? 'tokyo-night'}
+      fontFamily={preferences?.terminalFont ?? 'JetBrains Mono'}
+      fontSize={preferences?.terminalSize ?? 15}
+      cursorStyle={preferences?.cursorStyle ?? 'block'}
+    />
+  )
+
   // Popup terminal mode — full screen terminal
   if (activeSessionId && layoutMode === 'popup') {
     const activeSession = sessions?.find((s) => s.id === activeSessionId)
@@ -389,6 +434,16 @@ export function DashboardPage() {
               />
               <button
                 type="button"
+                title={t('split.toggle')}
+                aria-label={t('split.toggle')}
+                aria-pressed={beside !== null}
+                onClick={toggleSplit}
+                className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] aria-pressed:text-[var(--color-accent)] transition-colors"
+              >
+                {'\u25EB'}
+              </button>
+              <button
+                type="button"
                 title={t('dashboard.settings')}
                 aria-label={t('dashboard.settings')}
                 onClick={() => {
@@ -403,10 +458,7 @@ export function DashboardPage() {
           }
           tabs={terminalTabs}
           activeId={activeSessionId}
-          onSelect={(id) => {
-            setRecordingId(null)
-            setActiveSessionId(id)
-          }}
+          onSelect={selectTab}
           onClose={(id) => {
             closeTerminals([id])
           }}
@@ -427,14 +479,22 @@ export function DashboardPage() {
         />
         {newSessionDialog}
         <div className="flex-1 min-h-0">
-          <TerminalView
-            record={recordingId === activeSessionId}
-            sessionId={activeSessionId}
-            theme={preferences?.terminalTheme ?? 'tokyo-night'}
-            fontFamily={preferences?.terminalFont ?? 'JetBrains Mono'}
-            fontSize={preferences?.terminalSize ?? 15}
-            cursorStyle={preferences?.cursorStyle ?? 'block'}
-          />
+          {beside ? (
+            <Suspense fallback={null}>
+              <SplitTerminals
+                first={terminal(activeSessionId)}
+                second={terminal(beside)}
+                secondId={beside}
+                choices={terminalTabs.filter((tab) => tab.id !== activeSessionId)}
+                onPick={setSplitChoice}
+                onClose={() => {
+                  setSplitChoice(null)
+                }}
+              />
+            </Suspense>
+          ) : (
+            terminal(activeSessionId)
+          )}
         </div>
         <TerminalStatusBar
           fontSize={preferences?.terminalSize ?? 15}
