@@ -117,4 +117,9 @@ restore:  ## Restore a backup: make restore BACKUP=backups/<dir> (⚠ replaces d
 
 .PHONY: backup restore
 
+verify-isolation:  ## Check the isolation of user containers on the running stack
+	@sh hack/verify-isolation.sh
+
+.PHONY: verify-isolation
+
 .PHONY: up up-dev quickstart down down-volumes restart restart-api build build-push logs logs-api logs-db ps pull
