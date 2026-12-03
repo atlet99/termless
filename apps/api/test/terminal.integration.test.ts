@@ -13,17 +13,23 @@
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/require-await, @typescript-eslint/restrict-template-expressions -- test doubles */
+import { mkdtemp } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 
 import { createSession } from '@termless/auth'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { WebSocketServer } from 'ws'
+import { WebSocket, WebSocketServer } from 'ws'
 
 import { buildApp } from '../src/app.js'
+import { recordingsSaved } from '../src/ws/terminal.js'
 
 import type { AddressInfo } from 'node:net'
 
+const REDIS = 'redis://fake'
 const calls: string[] = []
+const saved: object[] = []
 const bodies: string[] = []
 const frames: [string, boolean][] = []
 
@@ -72,6 +78,12 @@ const prisma: any = {
   userEnvVar: { findMany: async () => [] },
   apiToken: { findUnique: async () => null },
   auditLog: { create: async () => ({}) },
+  recording: {
+    create: async ({ data }: { data: object }) => {
+      saved.push(data)
+      return data
+    },
+  },
   webhook: { findMany: async () => [] },
 }
 
@@ -93,7 +105,7 @@ afterAll(async () => {
 describe('terminal bridge', () => {
   it('delivers keystrokes sent immediately, keeping frame types', async () => {
     const token = await createSession(
-      'redis://fake',
+      REDIS,
       { id: 'dev', email: 'dev@example.com', displayName: null, role: 'DEVELOPER' },
       60,
     )
@@ -130,7 +142,7 @@ describe('sudo permission', () => {
     ['VIEWER', []],
   ])('replaces the container only when the profile changes: DEVELOPER to %s', async (role, sent) => {
     const token = await createSession(
-      'redis://fake',
+      REDIS,
       { id: 'boss', email: 'boss@example.com', displayName: null, role: 'ADMIN' },
       60,
     )
@@ -149,7 +161,7 @@ describe('sudo permission', () => {
 describe('sharing', () => {
   it('disconnects a viewer after the owner revokes the links', async () => {
     const token = await createSession(
-      'redis://fake',
+      REDIS,
       { id: 'dev', email: 'dev@example.com', displayName: null, role: 'DEVELOPER' },
       60,
     )
@@ -185,7 +197,7 @@ describe('sharing', () => {
 describe('session templates', () => {
   it('applies directory, variables and start-up commands', async () => {
     const token = await createSession(
-      'redis://fake',
+      REDIS,
       { id: 'dev', email: 'dev@example.com', displayName: null, role: 'DEVELOPER' },
       60,
     )
@@ -209,5 +221,31 @@ describe('session templates', () => {
       env: { DEBUG: 'a=b' },
     })
     expect(bodies.slice(1)).toEqual(['{"command":"first"}', '{"command":"second"}'])
+  })
+})
+
+describe('shutdown', () => {
+  it('stores a running recording before the API exits', async () => {
+    vi.stubEnv('RECORDINGS_DIR', await mkdtemp(path.join(tmpdir(), 'cast-')))
+    const token = await createSession(
+      REDIS,
+      { id: 'dev', email: 'dev@example.com', displayName: null, role: 'DEVELOPER' },
+      60,
+    )
+    // A real socket: the in-memory one of injectWS does not behave like TCP on shutdown
+    const closing = await buildApp(prisma)
+    const address = await closing.listen({ port: 0, host: '127.0.0.1' })
+    calls.length = 0
+    const socket = new WebSocket(`${address.replace('http', 'ws')}/ws/terminal/s1?record=true`, {
+      headers: { cookie: `termless_session=${token}` },
+    })
+    socket.on('error', () => {
+      // the server goes away
+    })
+    await expect.poll(() => calls.some((call) => call.startsWith('WS '))).toBe(true)
+    await closing.close()
+    await recordingsSaved()
+    vi.unstubAllEnvs()
+    expect(saved).toHaveLength(1)
   })
 })
