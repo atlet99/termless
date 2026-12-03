@@ -1,0 +1,8 @@
+# For a server on the internet that publishes HTTPS only. Set SITE_ADDRESS to the domain in .env:
+# Caddy gets the certificate over port 443 (TLS-ALPN), port 80 stays closed.
+# With ufw, Docker ports also need a "ufw route allow" rule: see docs/remote-testing.md.
+#   docker compose -f docker-compose.yml -f docker-compose.public.yml up -d
+services:
+  caddy:
+    ports: !override
+      - "443:443"

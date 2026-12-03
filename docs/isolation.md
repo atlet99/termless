@@ -109,6 +109,8 @@ The script uses XFS directory-tree quotas
 ([xfs_quota(8)](https://man7.org/linux/man-pages/man8/xfs_quota.8.html)). Only its dry run has been
 executed. Writes beyond the limit fail with "no space left on device".
 
+Setting up such a server is described in [remote-testing.md](remote-testing.md).
+
 ## What isolation does not cover
 
 - Without remapping or gVisor, root in a `packages` container is the host's uid 0 restricted by
