@@ -109,4 +109,12 @@ ps:  ## Show container status
 pull:  ## Update base images
 	@$(COMPOSE) pull
 
+backup:  ## Back up database, recordings and home volumes into backups/
+	@sh hack/backup.sh backup
+
+restore:  ## Restore a backup: make restore BACKUP=backups/<dir> (⚠ replaces data)
+	@sh hack/backup.sh restore "$(BACKUP)"
+
+.PHONY: backup restore
+
 .PHONY: up up-dev quickstart down down-volumes restart restart-api build build-push logs logs-api logs-db ps pull
