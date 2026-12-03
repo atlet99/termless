@@ -25,6 +25,9 @@ import {
   ensureSession,
   gitStatus,
   killSession,
+  removeTask,
+  startTask,
+  taskReport,
   listFolders,
   listFiles,
   removeContainer,
@@ -52,6 +55,16 @@ const sessionBody = z.object({
     .max(200)
     .refine((path) => path.split('/').every((part) => /^[\w-][\w.-]*$/.test(part)))
     .optional(),
+})
+
+const taskBody = z.object({
+  tool: z.enum(['CLAUDE', 'OPENCODE']),
+  prompt: z.string().min(1).max(20_000),
+  // Empty is $HOME; otherwise the same rule as for a workspace
+  directory: z.union([z.literal(''), sessionBody.shape.workspace.unwrap()]),
+  mode: z.enum(['edits', 'auto']),
+  env: sessionBody.shape.env,
+  profile: sessionBody.shape.profile,
 })
 
 const toolBody = z.object({
@@ -101,6 +114,23 @@ export async function buildServer(token: string, logger: FastifyServerOptions['l
   app.get('/users/:userId/stats', async (request) =>
     containerStats(z.object({ userId }).parse(request.params).userId),
   )
+
+  app.put('/users/:userId/tasks/:name', async (request) => {
+    const parameters = sessionParameters.parse(request.params)
+    await startTask(parameters.userId, parameters.name, taskBody.parse(request.body))
+    return { ok: true }
+  })
+
+  app.get('/users/:userId/tasks/:name', async (request) => {
+    const parameters = sessionParameters.parse(request.params)
+    return taskReport(parameters.userId, parameters.name)
+  })
+
+  app.delete('/users/:userId/tasks/:name', async (request) => {
+    const parameters = sessionParameters.parse(request.params)
+    await removeTask(parameters.userId, parameters.name)
+    return { ok: true }
+  })
 
   app.get('/users/:userId/folders', async (request) =>
     listFolders(z.object({ userId }).parse(request.params).userId),

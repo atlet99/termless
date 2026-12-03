@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next'
 export type NavItem =
   | 'terminal'
   | 'sessions'
+  | 'tasks'
   | 'workspaces'
   | 'templates'
   | 'recordings'
@@ -40,6 +41,7 @@ interface SidebarProps {
 export const NAV_ITEMS: { id: NavItem; labelKey: string; icon: string; admin?: true }[] = [
   { id: 'terminal', labelKey: 'sidebar.terminal', icon: 'terminal' },
   { id: 'sessions', labelKey: 'sidebar.sessions', icon: 'sessions' },
+  { id: 'tasks', labelKey: 'sidebar.tasks', icon: 'processes' },
   { id: 'workspaces', labelKey: 'sidebar.workspaces', icon: 'files' },
   { id: 'templates', labelKey: 'sidebar.templates', icon: 'snippets' },
   { id: 'recordings', labelKey: 'sidebar.recordings', icon: 'rec' },

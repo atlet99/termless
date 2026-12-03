@@ -64,23 +64,28 @@ export const sessionPath = (session: Pick<Session, 'userId' | 'tmuxSession'>) =>
 export const containerProfile = (role: Role) =>
   role === 'OPERATOR' || role === 'ADMIN' ? 'packages' : 'base'
 
-/** Idempotent: creates the container and tmux session again after a restart of either. */
-export async function ensureTerminal(fastify: FastifyInstance, session: Session): Promise<void> {
+/** What a program started for this user gets: their variables and the profile of their role. */
+export async function userEnvironment(fastify: FastifyInstance, userId: string) {
   // The owner's current role from the database: viewers and invitees attach to others' sessions
   const owner = await fastify.prisma.user.findUnique({
-    where: { id: session.userId },
+    where: { id: userId },
     select: { role: true },
   })
-  const variables = await fastify.prisma.userEnvVar.findMany({ where: { userId: session.userId } })
-  const env = {
-    ...Object.fromEntries(variables.map((v) => [v.name, decryptEnvVariable(v.encryptedVal)])),
-    // The template's own variables win over the user's general ones
-    ...parseEnvList(session.envVars ?? ''),
+  const variables = await fastify.prisma.userEnvVar.findMany({ where: { userId } })
+  return {
+    env: Object.fromEntries(variables.map((v) => [v.name, decryptEnvVariable(v.encryptedVal)])),
+    profile: containerProfile(owner?.role ?? 'VIEWER'),
   }
+}
+
+/** Idempotent: creates the container and tmux session again after a restart of either. */
+export async function ensureTerminal(fastify: FastifyInstance, session: Session): Promise<void> {
+  const { env, profile } = await userEnvironment(fastify, session.userId)
   await runner('PUT', sessionPath(session), {
     tool: session.tool,
-    env,
-    profile: containerProfile(owner?.role ?? 'VIEWER'),
+    // The template's own variables win over the user's general ones
+    env: { ...env, ...parseEnvList(session.envVars ?? '') },
+    profile,
     ...(session.workspace ? { workspace: session.workspace } : {}),
   })
 }

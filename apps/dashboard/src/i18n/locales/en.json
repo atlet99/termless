@@ -61,7 +61,8 @@
     "quickLaunch": "Quick Launch",
     "webhooks": "Webhooks",
     "expand": "Expand sidebar",
-    "collapse": "Collapse sidebar"
+    "collapse": "Collapse sidebar",
+    "tasks": "Tasks"
   },
   "workspaces": {
     "title": "Workspaces",
@@ -310,5 +311,30 @@
     "toggle": "Two terminals side by side",
     "choose": "Terminal on the second side",
     "close": "Close the second side"
+  },
+  "tasks": {
+    "title": "Tasks",
+    "intro": "Give an agent a task and leave. Tasks run one after another; each ends with the answer and the changes to the folder.",
+    "prompt": "What should be done?",
+    "add": "Queue the task",
+    "mode": "Permissions",
+    "modeEdits": "Edit files only",
+    "modeAuto": "Auto mode",
+    "editsHint": "Claude Code changes files; anything else that would ask for permission is refused, unless your own Claude Code settings allow it.",
+    "autoHint": "Claude Code also runs commands its own safety check lets through. It needs your plan or provider to offer auto mode.",
+    "opencodeHint": "opencode follows its own permission settings; by default it edits files and runs commands without asking.",
+    "queued": "Waiting",
+    "running": "Running",
+    "done": "Done",
+    "failed": "Failed",
+    "queuedHint": "Starts when the tasks before it are over.",
+    "runningHint": "The agent is working. This page updates itself.",
+    "result": "Answer",
+    "noResult": "No output",
+    "changes": "Changes",
+    "noChanges": "No changes recorded. They are shown for folders that are git repositories.",
+    "stop": "Stop",
+    "confirmStop": "Stop this task and remove it?",
+    "empty": "No tasks yet"
   }
 }

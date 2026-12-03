@@ -48,6 +48,7 @@ import { registerSystemRoutes } from './routes/system/index.js'
 import { registerTokenRoutes } from './routes/tokens/index.js'
 import { registerNotificationRoutes } from './routes/events/index.js'
 import { registerEnvVariableRoutes } from './routes/env-vars/index.js'
+import { registerTaskRoutes } from './routes/tasks/index.js'
 import { registerWorkspaceRoutes } from './routes/workspaces/index.js'
 import { registerTemplateRoutes } from './routes/templates/index.js'
 import { registerWebhookRoutes } from './routes/webhooks/index.js'
@@ -126,6 +127,7 @@ export async function buildApp(
   await registerEnvVariableRoutes(fastify)
   await registerSessionRoutes(fastify)
   await registerWorkspaceRoutes(fastify)
+  await registerTaskRoutes(fastify)
   await registerPreferencesRoutes(fastify)
   await registerToolRoutes(fastify)
   await registerSnippetRoutes(fastify)

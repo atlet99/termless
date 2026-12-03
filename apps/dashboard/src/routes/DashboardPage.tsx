@@ -40,6 +40,7 @@ import { TemplatesManager } from '../components/TemplatesManager'
 import { TerminalView } from '../components/Terminal'
 import { TerminalStatusBar } from '../components/TerminalStatusBar'
 import { TabNameInput } from '../components/TabNameInput'
+import { TasksPage } from '../components/TasksPage'
 import { TerminalTabBar } from '../components/TerminalTabBar'
 import { ToolBadge } from '../components/ToolBadge'
 import { TopBar } from '../components/TopBar'
@@ -649,6 +650,7 @@ export function DashboardPage() {
               />
             )}
 
+            {activeNav === 'tasks' && <TasksPage />}
             {activeNav === 'workspaces' && (
               <WorkspaceManager
                 onOpen={(workspaceId, name) => {

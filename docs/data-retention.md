@@ -11,6 +11,7 @@
 | API tokens | PostgreSQL | SHA-256 hash only |
 | Audit log: action, IP, metadata (includes commands sent through the exec API) | PostgreSQL | none |
 | Webhooks, including signing secrets | PostgreSQL | none |
+| Tasks: prompt, agent output, changes to files; until deleted | PostgreSQL | none |
 | Login sessions, share and invite links | Redis | expire by TTL |
 | Terminal recordings: everything shown on screen | volume `recordings` | none |
 | Home directories: source code, CLI credentials, shell history | volumes `termless-home-<id>` | none |

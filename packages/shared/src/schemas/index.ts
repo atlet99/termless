@@ -33,3 +33,4 @@ export {
 // Re-export recording types from session.js
 export { recordingSchema, type Recording } from './session.js'
 export { isHomeDirectory, parseEnvList } from './template-fields.js'
+export { createTaskSchema, type CreateTaskInput } from './task.js'

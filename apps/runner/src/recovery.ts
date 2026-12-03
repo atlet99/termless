@@ -46,6 +46,7 @@ export function sessionCommand(tool: Tool, name: string): string[] {
 export const SNAPSHOT_SCRIPT = `umask 077
 mkdir -p ${SCROLLBACK}
 tmux list-sessions -F '#{session_name}' 2>/dev/null | while read -r s; do
+  case $s in task-*) continue ;; esac
   f=${SCROLLBACK}/$s
   tmux capture-pane -p -e -S -2000 -t "=$s:" >"$f.partial" && mv "$f.partial" "$f"
 done`

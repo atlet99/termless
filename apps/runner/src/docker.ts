@@ -21,6 +21,14 @@ import { promisify } from 'node:util'
 import { serialized } from './lock.js'
 import { ACTIVITY_FORMAT, parseActivity, type Activity } from './activity.js'
 import { parseFolders } from './folders.js'
+import {
+  cleanOutput,
+  TASK_SCRIPT,
+  taskDirectory,
+  taskSession,
+  type TaskReport,
+  type TaskSpec,
+} from './task.js'
 import { scrollbackFile, sessionCommand, SNAPSHOT_SCRIPT, type Tool } from './recovery.js'
 
 const execFileAsync = promisify(execFile)
@@ -367,6 +375,15 @@ export const removeContainer = (userId: string) =>
 const hasSession = (userId: string, name: string) =>
   succeeds(['exec', containerName(userId), 'tmux', 'has-session', '-t', `=${name}`])
 
+async function requireDiskSpace(userId: string) {
+  const usage = await exec(userId, ['du', '-sm', HOME])
+  if (Number.parseInt(usage, 10) >= DISK_QUOTA_MB) {
+    throw new RunnerError(507, 'Disk quota exceeded')
+  }
+}
+
+export type SessionEnvironment = Pick<SessionSpec, 'env' | 'profile'>
+
 export interface SessionSpec {
   tool: Tool
   env: Record<string, string>
@@ -378,10 +395,7 @@ export async function ensureSession(userId: string, name: string, spec: SessionS
   await ensureContainer(userId, spec.profile)
   if (await hasSession(userId, name)) return
 
-  const usage = await exec(userId, ['du', '-sm', HOME])
-  if (Number.parseInt(usage, 10) >= DISK_QUOTA_MB) {
-    throw new RunnerError(507, 'Disk quota exceeded')
-  }
+  await requireDiskSpace(userId)
 
   const directory = spec.workspace ? `${HOME}/${spec.workspace}` : HOME
   await exec(userId, ['mkdir', '-p', directory])
@@ -425,6 +439,59 @@ export async function agentActivity(userId: string): Promise<Activity[]> {
     () => '',
   )
   return parseActivity(output)
+}
+
+/** Starts an agent on a prompt in its own tmux session; asking again changes nothing. */
+export async function startTask(userId: string, id: string, task: TaskSpec & SessionEnvironment) {
+  await ensureContainer(userId, task.profile)
+  const out = taskDirectory(HOME, id)
+  if (await hasSession(userId, taskSession(id))) return
+  if (await succeeds(['exec', containerName(userId), 'test', '-f', `${out}/exit`])) return
+  await requireDiskSpace(userId)
+  const write = 'umask 077; mkdir -p "$1" && printf %s "$2" > "$1/prompt"'
+  await exec(userId, ['bash', '-c', write, 'bash', out, task.prompt])
+  const directory = task.directory ? `${HOME}/${task.directory}` : HOME
+  const environment = Object.entries(task.env).flatMap(([key, value]) => ['-e', `${key}=${value}`])
+  await exec(userId, [
+    'tmux',
+    'new-session',
+    '-d',
+    '-s',
+    taskSession(id),
+    ...environment,
+    'bash',
+    '-lc',
+    TASK_SCRIPT,
+    'bash',
+    directory,
+    out,
+    task.tool,
+    task.mode,
+  ])
+}
+
+/** Never creates or starts a container: a task of a stopped one is lost. */
+export async function taskReport(userId: string, id: string): Promise<TaskReport> {
+  const out = taskDirectory(HOME, id)
+  const read = (file: string) => exec(userId, ['cat', `${out}/${file}`]).catch(() => '')
+  const exit = await read('exit')
+  if (exit === '') {
+    return { state: (await hasSession(userId, taskSession(id))) ? 'running' : 'lost' }
+  }
+  return {
+    state: 'finished',
+    exitCode: Number(exit.trim()),
+    output: cleanOutput(await read('output')),
+    diff: await read('diff'),
+  }
+}
+
+/** Stops the task if it runs and removes its files. */
+export async function removeTask(userId: string, id: string): Promise<void> {
+  if (await hasSession(userId, taskSession(id))) {
+    await exec(userId, ['tmux', 'kill-session', '-t', `=${taskSession(id)}`])
+  }
+  await succeeds(['exec', containerName(userId), 'rm', '-rf', taskDirectory(HOME, id)])
 }
 
 export async function sendCommand(userId: string, name: string, command: string): Promise<void> {

@@ -87,3 +87,38 @@ user's own hooks. The runner reads the options when the dashboard asks (every 5 
 
 On touch screens a row under the terminal offers Esc, Tab, Shift+Tab (the mode switch of Claude
 Code), Ctrl+C, the arrows and Enter.
+
+## Two terminals side by side
+
+The ◫ button of the tab bar shows a neighbouring terminal beside the active one (above and below on
+a screen held upright); with only one terminal it opens a new shell there. The list at the top of
+the second side picks another terminal, × closes the side and leaves the terminal running.
+
+## Folders and repositories
+
+*New session* asks for a folder: the home directory, one that exists (two levels deep, nothing
+hidden), a new one, or a clone of a repository given by `https://` or `git@` address. A cloned or
+new folder is also listed under *Workspaces*. Cloning never asks for a password: for a private
+repository, clone in a terminal after signing in there. A duplicated tab starts in the same folder.
+
+## Tasks
+
+*Tasks* queues a prompt for Claude Code or opencode in a folder. The tasks of a user run one after
+another, whether or not a page is open; each ends with the output of the agent and, when the folder
+is a git repository, the changes made while it ran. The index and branches of the repository are
+not touched; changes are neither committed nor reverted.
+
+The agent runs headless (`claude -p`, `opencode run`) under your own sign-in or API key, so it
+counts against your plan like any other use.
+
+| Permissions (Claude Code) | What it may do |
+| --- | --- |
+| Edit files only | change files; whatever else would ask is refused, unless your settings allow it |
+| Auto mode | also run what Claude Code's safety check lets through; needs a plan that offers it |
+
+opencode follows its own permission settings, which by default allow edits and commands. A task
+stops after one hour. It is lost (marked failed) if the container is replaced or the server
+restarts while it runs. Output is kept up to 100 000 characters, changes up to 200 000, until the
+task is deleted. Changes made in the same folder by a terminal while a task runs show up in its
+diff.
+

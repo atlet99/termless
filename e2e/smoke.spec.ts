@@ -192,6 +192,14 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
     await page.waitForLoadState('domcontentloaded')
   }
   await expect(page.getByText('admin@example.com').first()).toBeVisible()
+
+  // A queued task runs unattended and keeps what the agent answered; nobody signed in here
+  await page.getByRole('button', { name: 'Tasks', exact: true }).click()
+  await page.getByRole('textbox', { name: 'What should be done?' }).fill('say hello')
+  await page.getByRole('button', { name: 'Queue the task' }).click()
+  await expect(page.getByText('Failed', { exact: true })).toBeVisible({ timeout: 90_000 })
+  await page.getByRole('button', { name: 'say hello' }).click()
+  await expect(page.getByText(/log ?in/i).first()).toBeVisible()
   // On a phone the navigation hides behind a button
   await page.setViewportSize({ width: 390, height: 844 })
   const sessions = page.getByRole('button', { name: 'Sessions', exact: true })

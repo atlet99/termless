@@ -21,6 +21,7 @@ model User {
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
   sessions           Session[]
+  tasks              Task[]
   workspaces         Workspace[]
   auditLogs          AuditLog[]
   preferences        UserPreference?
@@ -267,4 +268,25 @@ model TwoFactor {
 
   @@index([userId])
   @@index([secret])
+}
+
+// A prompt an agent works on without anybody watching; run one at a time per user
+model Task {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tool       Tool
+  prompt     String
+  // Relative to the home directory; empty is the home directory itself
+  directory  String    @default("")
+  mode       String    @default("edits")
+  status     String    @default("queued")
+  result     String?
+  diff       String?
+  createdAt  DateTime  @default(now())
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  @@index([userId, createdAt])
+  @@index([status])
 }
