@@ -44,9 +44,22 @@ export function AdminPanel() {
 
   const updateRole = useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: string }) =>
-      api.post(`/api/v1/admin/users/${userId}/role`, { role }),
+      api.put(`/api/v1/admin/users/${userId}/role`, { role }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+    },
+    onError: (err: Error) => {
+      toast.error(err.message)
+    },
+  })
+
+  const deleteUser = useMutation({
+    mutationFn: (userId: string) => api.delete(`/api/v1/admin/users/${userId}`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+    },
+    onError: (err: Error) => {
+      toast.error(err.message)
     },
   })
 
@@ -107,6 +120,17 @@ export function AdminPanel() {
                   className="text-xs border border-[var(--color-border)] rounded-full px-3 py-1 text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] transition-colors"
                 >
                   Force Logout
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(t('admin.confirmDelete', { email: u.email }))) {
+                      deleteUser.mutate(u.id)
+                    }
+                  }}
+                  className="text-xs border border-[var(--color-red)] rounded-full px-3 py-1 text-[var(--color-red)]"
+                >
+                  {t('common.delete')}
                 </button>
               </div>
             </div>

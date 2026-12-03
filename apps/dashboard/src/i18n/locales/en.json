@@ -98,7 +98,8 @@
   "admin": {
     "title": "User Management",
     "auditLog": "Audit Log",
-    "actionPlaceholder": "Action (e.g. auth.login)"
+    "actionPlaceholder": "Action (e.g. auth.login)",
+    "confirmDelete": "Delete {{email}} with all their files, recordings and settings? This cannot be undone."
   },
   "invite": {
     "pairSession": "Pair Session",

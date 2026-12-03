@@ -98,7 +98,8 @@
   "admin": {
     "title": "Управление пользователями",
     "auditLog": "Журнал аудита",
-    "actionPlaceholder": "Действие (напр. auth.login)"
+    "actionPlaceholder": "Действие (напр. auth.login)",
+    "confirmDelete": "Удалить {{email}} вместе со всеми файлами, записями и настройками? Отменить нельзя."
   },
   "invite": {
     "pairSession": "Парная сессия",
