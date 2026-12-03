@@ -20,6 +20,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: make openapi-ci
       - run: pnpm docs:lint
       - run: pnpm knip
         continue-on-error: true
