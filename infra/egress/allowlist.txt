@@ -7,7 +7,7 @@
 .claude.com
 .openai.com
 openrouter.ai
-opencode.ai
+.opencode.ai
 models.dev
 
 # Git hosting

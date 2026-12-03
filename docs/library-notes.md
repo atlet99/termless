@@ -21,3 +21,11 @@ Checked against the installed sources in `node_modules`. Re-check when upgrading
 | `@hey-api/openapi-ts` 0.99 | needs TypeScript 5 next to it when run through `pnpm dlx` | pinned in `makefiles/openapi.mk` |
 | `better-auth` 1.7 | `auth.api` calls need an `origin` header of `baseURL`; sign-in with two factors returns `twoFactorRedirect` and a cookie the second call must carry; `session.updateAge` must be below `expiresIn` | `auth/`, `routes/auth/` |
 | `better-auth` memory adapter | deleting replaces the table array | `test/auth-store.ts` |
+
+## opencode behind the egress proxy
+
+Checked with opencode 1.19.6: its model list comes from `models.opencode.ai`. With only
+`opencode.ai` allowed the proxy refused it, the interface still started, but Enter sent nothing and
+the process grew to about 1.3 GB. With `.opencode.ai` allowed the free model answers and the
+process stays near 630 MB. When a tool looks frozen, check
+`~/.local/share/opencode/log/opencode.log` for `Proxy refused to open a tunnel`.
