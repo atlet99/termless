@@ -21,6 +21,7 @@ import { hashPassword } from '@termless/auth'
 import { TOTP, URI } from 'otpauth'
 import { afterAll, describe, expect, it } from 'vitest'
 
+import { createAccount, endAllSessions, resetTwoFactor } from '../src/auth/accounts.js'
 import { createAuth } from '../src/auth/better-auth.js'
 
 /** The browser's next request: the cookies of a response, from the application's origin. */
@@ -91,6 +92,50 @@ describe.skipIf(url === undefined)('better-auth on PostgreSQL', () => {
     ).rejects.toThrow()
     const stored = await prisma.twoFactor.findFirst({ where: { user: { email } } })
     expect(stored?.backupCodes).not.toContain(backup)
+  })
+
+  it('covers what the routes will need: admin accounts, CLI tokens, ending sessions', async () => {
+    const other = `${randomUUID()}@example.com`
+    const created = await createAccount(auth, prisma, {
+      email: other,
+      role: 'DEVELOPER',
+      password,
+    })
+    expect(created).toMatchObject({ role: 'DEVELOPER', mustChangePassword: true })
+
+    // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- inferred from better-auth
+    const enter = async (secret: string) =>
+      await auth.api.signInEmail({ body: { email: other, password: secret }, returnHeaders: true })
+    // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- inferred from better-auth
+    const who = async (headers: Headers) => await auth.api.getSession({ headers })
+    const browser = await enter(password)
+    const terminal = await enter(password)
+    const bearerHeaders = new Headers({ authorization: `Bearer ${terminal.response.token}` })
+    const cli = await who(bearerHeaders)
+    expect(cli?.user).toMatchObject({ email: other, role: 'DEVELOPER' })
+
+    // A new password ends every other login
+    const changed = await auth.api.changePassword({
+      body: {
+        currentPassword: password,
+        newPassword: 'a-much-newer-password',
+        revokeOtherSessions: true,
+      },
+      headers: cookies(browser.headers),
+      returnHeaders: true,
+    })
+    expect(await who(bearerHeaders)).toBeNull()
+    expect(await who(cookies(changed.headers))).not.toBeNull()
+    await expect(enter(password)).rejects.toThrow()
+
+    await endAllSessions(auth, created.id)
+    expect(await who(cookies(changed.headers))).toBeNull()
+
+    await prisma.user.update({ where: { id: created.id }, data: { twoFactorEnabled: true } })
+    await resetTwoFactor(auth, prisma, created.id)
+    const after = await enter('a-much-newer-password')
+    expect(after.response.user.email).toBe(other)
+    await prisma.user.delete({ where: { id: created.id } })
   })
 
   it('refuses sign-up', async () => {

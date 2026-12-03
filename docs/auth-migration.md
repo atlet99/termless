@@ -20,6 +20,7 @@ pinned to 1.7.29). Behaviour was read in its installed sources.
 | Step | Contents | State |
 | --- | --- | --- |
 | 1 | Dependency, tables, backfill of password and OIDC accounts, configured instance, database test | done |
+| 1b | Account operations the routes need (create, end sessions, 2FA reset, CLI token), tested on PostgreSQL | done |
 | 2 | Route `/auth/*` to better-auth; session lookup in `plugins/auth.ts`; keep the password gate, origin check, rate limits, audit | open |
 | 3 | Terminals end when the login ends: `closeWhenRevoked` watches `AuthSession` instead of the Redis key | open |
 | 4 | Dashboard (better-auth client) and CLI (`bearer` plugin) | open |

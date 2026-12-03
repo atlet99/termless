@@ -15,6 +15,7 @@
 import { hashPassword, verifyPassword } from '@termless/auth'
 import { betterAuth } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
+import { bearer } from 'better-auth/plugins/bearer'
 import { twoFactor } from 'better-auth/plugins/two-factor'
 
 import type { PrismaClient } from '@prisma/client'
@@ -55,6 +56,8 @@ export function createAuth(prisma: PrismaClient, options: { secret: string; base
     session: { modelName: 'authSession', expiresIn: SESSION_TTL_SECONDS },
     plugins: [
       twoFactor({ issuer: 'Termless', backupCodeOptions: { storeBackupCodes: 'encrypted' } }),
+      // The CLI keeps the session token instead of a cookie
+      bearer(),
     ],
   })
 }
