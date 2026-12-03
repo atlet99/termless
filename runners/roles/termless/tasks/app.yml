@@ -82,6 +82,25 @@
   when: termless_database.stdout | default('') | length > 0
   changed_when: true
 
+# The cache is only a copy of what the mirrors hold, and new images need the room
+- name: Empty the package cache
+  ansible.builtin.apt:
+    clean: true
+
+- name: Look at the free disk space
+  ansible.builtin.command: df --output=avail --block-size=1M /var/lib
+  register: termless_free_disk
+  changed_when: false
+  check_mode: false
+
+# A full disk stops the database: better to stop before the download
+- name: Require room for the new images
+  ansible.builtin.assert:
+    that: termless_free_disk.stdout_lines | last | int >= termless_min_free_mb
+    fail_msg: >-
+      Only {{ termless_free_disk.stdout_lines | last | trim }} MB free, {{ termless_min_free_mb }}
+      are needed (docker system df shows what takes the room)
+
 - name: Pull and start the services
   community.docker.docker_compose_v2:
     project_src: "{{ termless_dir }}"

@@ -39,8 +39,7 @@ using the terminals are not trusted: under `open`, whatever runs there can send 
 
 Programs reach the internet through `HTTP_PROXY`/`HTTPS_PROXY`; one that ignores them has no
 network. `ssh` goes through the proxy too (`/etc/ssh/ssh_config.d/termless.conf`), so under `open`
-it works with other servers. GitHub addresses in `git@` form are still rewritten to HTTPS, which
-lets plugin marketplaces install without a key.
+it works with git hosts and other servers; a host seen for the first time is remembered.
 
 The proxy has a fixed IP and MAC address on every user network. A deployment replaces its
 container: the runner reconnects it at startup and every 10 seconds. The fixed MAC matters under

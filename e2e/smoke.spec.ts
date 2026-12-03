@@ -90,6 +90,13 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await page.locator('.xterm').click()
   await page.keyboard.type('ps --version >/dev/null && claude --version && echo e2e-$((6*7))\n')
   await expect.poll(() => output).toContain('e2e-42')
+  // What a developer expects to find in a terminal
+  await page.keyboard.type(
+    'for t in git ssh gh rg fd bat eza dust delta jq yq uv python3 pnpm gcc make; do command -v $t >/dev/null || echo "no $t"; done; echo tools-$((1+2))\n',
+  )
+  await expect.poll(() => output).toContain('tools-3')
+  expect(output).not.toMatch(/\nno [a-z]/)
+  await expect.poll(() => output).toContain('e2e-42')
 
   // What Claude Code's hooks report reaches the tab; here the shell plays the agent
   await page.keyboard.type('termless-status waiting\n')

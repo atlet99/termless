@@ -44,3 +44,6 @@ termless_files:
   - hack/verify-isolation.sh
   - infra/caddy/Caddyfile
   - infra/egress/allowlist.txt
+
+# Deploying stops below this much free disk
+termless_min_free_mb: 3000

@@ -48,7 +48,7 @@ claude plugin install <plugin>@<marketplace>
 ```
 
 Downloads pass the egress proxy, which by default lets every public address through
-([isolation.md](isolation.md#egress)). `git@github.com:` addresses are rewritten to HTTPS.
+([isolation.md](isolation.md#egress)).
 
 ## Tabs
 
@@ -121,3 +121,40 @@ stops after one hour. It is lost (marked failed) if the container is replaced or
 restarts while it runs. Output is kept up to 100 000 characters, changes up to 200 000, until the
 task is deleted. Changes made in the same folder by a terminal while a task runs show up in its
 diff.
+
+## What a terminal comes with
+
+| Purpose | Tools |
+| --- | --- |
+| Agents | Claude Code, opencode |
+| Languages | Node.js 24 with npm, pnpm and yarn (corepack); Python 3.11 with venv, uv and uvx |
+| Building | gcc, g++, make, pkg-config, Python headers |
+| Git and access | git, git-lfs, gh, ssh and ssh-keygen |
+| Looking around | ripgrep (`rg`), `fd`, `bat`, `eza`, `dust`, fzf, tree, htop, lsof, file |
+| Data | jq, yq, sqlite3, rsync, zip, unzip, xz |
+| Editing | nano, vim (tiny); `git diff` is shown through delta |
+
+### Private repositories
+
+Either sign in with `gh auth login` (shows a code to enter in your browser) and then
+`gh auth setup-git`, or make a key with `ssh-keygen -t ed25519` and add `~/.ssh/id_ed25519.pub` to
+your account. Both live in `$HOME` and survive new containers.
+
+### More languages
+
+Heavy runtimes are not in the image. They install into `$HOME` and stay there:
+
+```sh
+curl -fsSL https://mise.run | sh              # once, about 170 MB
+~/.local/bin/mise use -g go@latest            # likewise rust, java, bun, deno, python@3.13
+```
+
+Their commands are found by shells and by the agents. Another Python only: `uv python install 3.13`.
+System packages need the packages profile (OPERATOR, ADMIN): `sudo apt-get install ...`, and
+`~/.termless/setup.sh` to repeat that in a new container. `$HOME` is limited by `DISK_QUOTA_MB`
+(default 2048).
+
+### Updating
+
+Versions of the added tools are pinned with checksums in `infra/docker/install-tools.sh`. A terminal
+gets a new image once all its owner's terminals are closed.
