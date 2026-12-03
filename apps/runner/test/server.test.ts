@@ -12,10 +12,10 @@
  * limitations under the License.
  */
 
-/* eslint-disable @typescript-eslint/naming-convention -- invalid names are the fixtures */
+/* eslint-disable @typescript-eslint/naming-convention, sonarjs/no-hardcoded-ip -- invalid names and addresses are the fixtures */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { parseStats, containerRunCommand as runArguments } from '../src/docker.js'
+import { parseStats, proxyAddress, containerRunCommand as runArguments } from '../src/docker.js'
 import { buildServer } from '../src/server.js'
 
 const TOKEN = 't'.repeat(32)
@@ -92,5 +92,14 @@ describe('runner', () => {
       processes: 5,
     })
     expect(parseStats('{"CPUPerc":"0.00%","PIDs":"0"}').running).toBe(false)
+  })
+
+  it('pins the proxy to the last host address and names it without DNS', () => {
+    expect(proxyAddress('10.213.5.16/28')).toBe('10.213.5.30')
+    expect(proxyAddress('10.1.2.0/24')).toBe('10.1.2.254')
+    expect(() => proxyAddress('172.18.0.0/16')).toThrow('Unsupported')
+    expect(runArguments('u1', 'base', '10.213.5.30').join(' ')).toContain(
+      '--add-host egress:10.213.5.30',
+    )
   })
 })

@@ -66,7 +66,24 @@ export const containerName = (userId: string) => `termless-user-${userId}`
 const networkName = (userId: string) =>
   process.env.EGRESS_CONTAINER ? `${NETWORK}-${userId}` : NETWORK
 
-const containerSpec = (userId: string, profile: Profile) => `${profile}:${networkName(userId)}`
+// The suffix recreates containers made before the proxy got a fixed address
+const containerSpec = (userId: string, profile: Profile) =>
+  `${profile}:${networkName(userId)}${process.env.EGRESS_CONTAINER ? ':pinned' : ''}`
+
+/**
+ * The proxy takes the last host address of each user network. gVisor cannot use Docker's embedded
+ * DNS, so containers find the proxy through /etc/hosts.
+ */
+export function proxyAddress(subnet: string): string {
+  const [base = '', prefix] = subnet.split('/')
+  const parts = base.split('.').map(Number)
+  const size = 2 ** (32 - Number(prefix))
+  if (parts.length !== 4 || !(size >= 8 && size <= 256)) {
+    throw new RunnerError(500, `Unsupported user network ${subnet}`)
+  }
+  parts[3] = (parts[3] ?? 0) + size - 2
+  return parts.join('.')
+}
 
 function profileArguments(profile: Profile): string[] {
   // setuid binaries, including sudo, work only in the packages profile
@@ -94,7 +111,11 @@ function proxyArguments(): string[] {
   ]
 }
 
-export function containerRunCommand(userId: string, profile: Profile = 'base'): string[] {
+export function containerRunCommand(
+  userId: string,
+  profile: Profile = 'base',
+  proxyIp?: string,
+): string[] {
   const runtime = process.env.WORKSPACE_RUNTIME
   return [
     'run',
@@ -125,6 +146,7 @@ export function containerRunCommand(userId: string, profile: Profile = 'base'): 
     '--network',
     networkName(userId),
     ...proxyArguments(),
+    ...(proxyIp ? ['--add-host', `egress:${proxyIp}`] : []),
     '--volume',
     `termless-home-${userId}:${HOME}`,
     IMAGE,
@@ -186,7 +208,29 @@ async function createIsolatedNetwork(name: string, attempts = 20): Promise<void>
   }
 }
 
-async function ensureNetwork(userId: string): Promise<void> {
+const inspect = (kind: 'container' | 'network', name: string, format: string) =>
+  docker([kind, 'inspect', '--format', format, name]).then((output) => output.trim())
+
+/** Connects the proxy at its fixed address. Repeated: a recreated proxy has lost its networks. */
+async function connectProxy(network: string, proxy: string): Promise<string> {
+  const subnet = await inspect('network', network, '{{(index .IPAM.Config 0).Subnet}}')
+  const address = proxyAddress(subnet)
+  const connect = ['network', 'connect', '--ip', address, network, proxy]
+  try {
+    await docker(connect)
+  } catch (error) {
+    if (!(error as Error).message.includes('already exists')) throw error
+    const format = `{{(index .NetworkSettings.Networks "${network}").IPAddress}}`
+    if ((await inspect('container', proxy, format)) === address) return address
+    // Connected before addresses were pinned
+    await docker(['network', 'disconnect', network, proxy])
+    await docker(connect)
+  }
+  return address
+}
+
+/** Returns the proxy's address on the user's network, or nothing without an egress proxy. */
+async function ensureNetwork(userId: string): Promise<string | undefined> {
   const name = networkName(userId)
   const proxy = process.env.EGRESS_CONTAINER
   const exists = await networkExists(name)
@@ -195,10 +239,7 @@ async function ensureNetwork(userId: string): Promise<void> {
     return
   }
   if (!exists) await createIsolatedNetwork(name)
-  // Repeated every time: a recreated proxy container has lost its networks
-  await docker(['network', 'connect', '--alias', 'egress', name, proxy]).catch((error: unknown) => {
-    if (!(error as Error).message.includes('already exists')) throw error
-  })
+  return connectProxy(name, proxy)
 }
 
 async function containerLabel(userId: string): Promise<string | undefined> {
@@ -227,13 +268,13 @@ async function createOrStart(userId: string, profile?: Profile): Promise<void> {
   const name = containerName(userId)
   const current = await containerLabel(userId)
   const wanted = profile ?? (current?.startsWith('packages:') ? 'packages' : 'base')
-  await ensureNetwork(userId)
+  const proxyIp = await ensureNetwork(userId)
   if (current === containerSpec(userId, wanted)) {
     await docker(['start', name])
     return
   }
   if (current !== undefined) await forceRemove(userId)
-  await docker(containerRunCommand(userId, wanted))
+  await docker(containerRunCommand(userId, wanted, proxyIp))
   await docker(['exec', '--detach', name, 'bash', '-lc', SETUP_SCRIPT])
 }
 
