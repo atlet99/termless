@@ -34,7 +34,8 @@ export function EmbeddedTerminalLayout({
 
   return (
     <Group orientation="horizontal" className="h-full">
-      <Panel defaultSize={25} minSize={15} maxSize={40}>
+      {/* Strings are percentages; plain numbers would be pixels */}
+      <Panel defaultSize="25%" minSize="15%" maxSize="40%">
         <div
           className="h-full flex flex-col"
           style={{
@@ -96,7 +97,7 @@ export function EmbeddedTerminalLayout({
         </div>
       </Panel>
       <Separator className="w-1 bg-[var(--color-border)] hover:bg-[var(--color-accent)] transition-colors" />
-      <Panel defaultSize={75} minSize={30}>
+      <Panel defaultSize="75%" minSize="30%">
         <div className="h-full">
           {activeSessionId ? (
             <div className="h-full flex flex-col">
