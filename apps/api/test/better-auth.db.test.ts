@@ -24,7 +24,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { createAuth } from '../src/auth/better-auth.js'
 
 /** The browser's next request: the cookies of a response, from the application's origin. */
-const cookies = (headers: Headers) =>
+const cookies = (headers: Headers): Headers =>
   new Headers({
     origin: 'http://localhost:3000',
     cookie: headers
@@ -36,7 +36,7 @@ const cookies = (headers: Headers) =>
 // Needs a migrated PostgreSQL: sh hack/test-db.sh
 const url = process.env.TEST_DATABASE_URL
 
-describe.skipIf(!url)('better-auth on PostgreSQL', () => {
+describe.skipIf(url === undefined)('better-auth on PostgreSQL', () => {
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url ?? '' }) })
   const auth = createAuth(prisma, { secret: randomUUID(), baseURL: 'http://localhost:3000' })
   const email = `${randomUUID()}@example.com`
@@ -47,7 +47,9 @@ describe.skipIf(!url)('better-auth on PostgreSQL', () => {
     await prisma.$disconnect()
   })
 
-  const signIn = () => auth.api.signInEmail({ body: { email, password }, returnHeaders: true })
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- inferred from better-auth
+  const signIn = async () =>
+    await auth.api.signInEmail({ body: { email, password }, returnHeaders: true })
 
   it('signs an existing user in after the backfill, then with two factors', async () => {
     await prisma.user.create({
