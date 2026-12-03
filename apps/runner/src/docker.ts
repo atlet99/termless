@@ -14,6 +14,7 @@
 
 import { execFile } from 'node:child_process'
 import { randomInt } from 'node:crypto'
+import { availableParallelism } from 'node:os'
 import { promisify } from 'node:util'
 
 import { serialized } from './lock.js'
@@ -140,7 +141,7 @@ export function containerRunCommand(
     '--memory',
     process.env.WORKSPACE_MEMORY ?? '2g',
     '--cpus',
-    process.env.WORKSPACE_CPUS ?? '2',
+    cpuLimit(process.env.WORKSPACE_CPUS),
     '--pids-limit',
     process.env.WORKSPACE_PIDS ?? '512',
     '--network',
@@ -154,6 +155,10 @@ export function containerRunCommand(
     'infinity',
   ]
 }
+
+/** Docker refuses to start a container with more CPUs than the host has. */
+export const cpuLimit = (wanted = '2', available = availableParallelism()) =>
+  String(Math.min(Number(wanted) || 2, available))
 
 /** Errors carry only docker's stderr: the command line may contain the user's secrets. */
 async function docker(arguments_: string[]): Promise<string> {
