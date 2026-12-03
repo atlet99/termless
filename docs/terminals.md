@@ -17,12 +17,29 @@ server or of Docker ends all terminals. Logins slide the same way (`SESSION_TTL_
 
 Text that tmux wrapped over several lines may be copied with line breaks.
 
+## Keyboard
+
+Keys pressed inside a terminal go to the program; the page's own shortcuts stay out (command
+palette there: Ctrl/Cmd+Shift+K). `tmux` has no prefix key, so Ctrl+B reaches Claude Code.
+Shift+Enter inserts a new line; Option works as Alt on macOS.
+
+The browser keeps some combinations for itself (Ctrl/Cmd+W, T, N). Leaving the page with an open
+terminal asks first. **⛶ Keys** in the status bar goes full screen and locks the keyboard, which in
+Chrome and Edge sends those combinations to the terminal too; hold Esc to leave.
+
+Closing a tab ends that terminal after a confirmation; the neighbouring tab opens, after the last
+one the session list.
+
 ## Claude Code and opencode
 
 The image carries the releases current when it was built. A container takes over a newer image at
 the next session start that finds no terminal running; `$HOME` survives.
 
-Users can update and extend on their own, everything stays in `$HOME`:
+**Settings → Tool versions** chooses per user: as in the image, the latest release, or one of the
+recent ones. The release is installed into `$HOME/.termless/tools`, checked, and switched to with a
+single rename; a failed download changes nothing. The choice is recorded only after it worked.
+
+Users can also update and extend by hand, everything stays in `$HOME`:
 
 ```bash
 npm install -g @anthropic-ai/claude-code@latest   # into ~/.local, which comes first in PATH
