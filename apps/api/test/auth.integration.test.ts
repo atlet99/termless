@@ -15,7 +15,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/naming-convention, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/require-await, @typescript-eslint/restrict-template-expressions, @typescript-eslint/explicit-function-return-type, @typescript-eslint/no-non-null-assertion, @typescript-eslint/strict-boolean-expressions, unicorn/no-await-expression-member -- test doubles and fixtures */
 import { createSession, hashPassword } from '@termless/auth'
 import { type TOTP, URI } from 'otpauth'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { buildApp } from '../src/app.js'
 import { findOrCreateOidcUser } from '../src/routes/auth/index.js'
@@ -177,6 +177,8 @@ describe("another user's session", () => {
 
 describe('role change', () => {
   it('revokes existing sessions of that user', async () => {
+    // The runner replaces the container when sudo is granted or revoked
+    vi.stubGlobal('fetch', async () => Response.json({ ok: true }))
     const victim = await cookieFor('other')
     const change = await app.inject({
       method: 'PUT',
@@ -184,6 +186,7 @@ describe('role change', () => {
       headers: { cookie: await cookieFor('admin') },
       payload: { role: 'VIEWER' },
     })
+    vi.unstubAllGlobals()
     expect(change.statusCode).toBe(200)
     expect((await app.inject({ url: '/auth/me', headers: { cookie: victim } })).statusCode).toBe(
       401,

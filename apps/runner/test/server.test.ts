@@ -13,12 +13,13 @@
  */
 
 /* eslint-disable @typescript-eslint/naming-convention -- invalid names are the fixtures */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { containerRunCommand as runArguments } from '../src/docker.js'
 import { buildServer } from '../src/server.js'
 
 const TOKEN = 't'.repeat(32)
+const SESSION_URL = '/users/u1/sessions/s1'
 let app: Awaited<ReturnType<typeof buildServer>>
 
 beforeAll(async () => {
@@ -31,16 +32,17 @@ afterAll(async () => {
 
 describe('runner', () => {
   it('rejects callers without the token', async () => {
-    const response = await app.inject({ method: 'DELETE', url: '/users/u1/sessions/s1' })
+    const response = await app.inject({ method: 'DELETE', url: SESSION_URL })
     expect(response.statusCode).toBe(401)
   })
 
   it.each([
     ['/users/..%2Fx/sessions/s1', { tool: 'BASH' }],
     ['/users/u1/sessions/a%3Ab', { tool: 'BASH' }],
-    ['/users/u1/sessions/s1', { tool: 'sh' }],
-    ['/users/u1/sessions/s1', { tool: 'BASH', workspace: '../etc' }],
-    ['/users/u1/sessions/s1', { tool: 'BASH', env: { 'A=B': 'x' } }],
+    [SESSION_URL, { tool: 'sh' }],
+    [SESSION_URL, { tool: 'BASH', workspace: '../etc' }],
+    [SESSION_URL, { tool: 'BASH', env: { 'A=B': 'x' } }],
+    [SESSION_URL, { tool: 'BASH', profile: 'privileged' }],
     ['/users/u1/workspaces/w', { cloneUrl: '--upload-pack=id' }],
   ])('rejects unsafe input %s', async (url, payload) => {
     const response = await app.inject({
@@ -59,5 +61,22 @@ describe('runner', () => {
     expect(command).toContain('--pids-limit 512')
     expect(command).toContain('termless-home-u1:/home/node')
     expect(command).not.toContain('docker.sock')
+    expect(command).not.toContain('--cap-add')
+  })
+
+  it('lets only the packages profile gain privileges, without administration capabilities', () => {
+    const command = runArguments('u1', 'packages').join(' ')
+    expect(command).toContain('--cap-drop ALL')
+    expect(command).toContain('--cap-add SETUID')
+    expect(command).not.toContain('no-new-privileges')
+    expect(command).not.toMatch(/SYS_ADMIN|NET_ADMIN|NET_RAW|--privileged/)
+  })
+
+  it('puts each user on a private network behind the egress proxy', () => {
+    vi.stubEnv('EGRESS_CONTAINER', 'proxy')
+    const command = runArguments('u1').join(' ')
+    vi.unstubAllEnvs()
+    expect(command).toContain('--network termless_workspaces-u1')
+    expect(command).toContain('--env HTTPS_PROXY=http://egress:3128')
   })
 })

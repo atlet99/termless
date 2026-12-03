@@ -24,11 +24,13 @@ import { buildApp } from '../src/app.js'
 import type { AddressInfo } from 'node:net'
 
 const calls: string[] = []
+const bodies: string[] = []
 const frames: [string, boolean][] = []
 
 // A stand-in runner: records REST calls and echoes terminal frames
 const server = createServer((request, response) => {
   calls.push(`${request.method} ${request.url}`)
+  request.on('data', (chunk: Buffer) => bodies.push(chunk.toString()))
   response.setHeader('content-type', 'application/json')
   response.end('{"ok":true}')
 })
@@ -43,6 +45,10 @@ new WebSocketServer({ server }).on('connection', (socket, request) => {
 const session = { id: 's1', userId: 'dev', tool: 'BASH', tmuxSession: 'termless-s1' }
 const prisma: any = {
   session: { findUnique: async () => session, update: async () => session },
+  user: {
+    findUnique: async () => ({ role: 'DEVELOPER' }),
+    update: async ({ data }: { data: { role: string } }) => ({ id: 'u2', role: data.role }),
+  },
   userEnvVar: { findMany: async () => [] },
   apiToken: { findUnique: async () => null },
   auditLog: { create: async () => ({}) },
@@ -91,7 +97,30 @@ describe('terminal bridge', () => {
       ['{"type":"resize","cols":90,"rows":20}', false],
     ])
     expect(calls[0]).toBe('PUT /users/dev/sessions/termless-s1')
+    expect(bodies[0]).toContain('"profile":"base"')
     expect(calls[1]).toBe('WS /users/dev/sessions/termless-s1/attach?readonly=0 Bearer secret')
     socket.terminate()
+  })
+})
+
+describe('sudo permission', () => {
+  it.each([
+    ['OPERATOR', ['DELETE /users/u2/container']],
+    ['VIEWER', []],
+  ])('replaces the container only when the profile changes: DEVELOPER to %s', async (role, sent) => {
+    const token = await createSession(
+      'redis://fake',
+      { id: 'boss', email: 'boss@example.com', displayName: null, role: 'ADMIN' },
+      60,
+    )
+    calls.length = 0
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/api/v1/admin/users/u2/role',
+      headers: { cookie: `termless_session=${token}` },
+      payload: { role },
+    })
+    expect(response.statusCode).toBe(200)
+    expect(calls).toEqual(sent)
   })
 })
