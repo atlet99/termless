@@ -131,12 +131,13 @@
     "namePlaceholder": "напр. api-dev",
     "tool": "Инструмент",
     "workingDir": "Рабочая директория",
-    "workingDirPlaceholder": "напр. /workspace/project/apps/api",
+    "workingDirPlaceholder": "например project/apps/api (пусто: домашняя)",
     "envVars": "Переменные окружения (KEY=VALUE, через запятую)",
     "envVarsPlaceholder": "напр. NODE_ENV=development, DEBUG=true",
     "create": "Создать",
     "save": "Сохранить",
-    "empty": "Нет шаблонов"
+    "empty": "Нет шаблонов",
+    "commands": "Команды при старте (сниппеты)"
   },
   "toast": {
     "sessionCreated": "Сессия создана",

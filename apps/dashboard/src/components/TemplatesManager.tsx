@@ -32,6 +32,14 @@ interface SessionTemplate {
 
 const TOOLS = ['OPENCODE', 'CLAUDE', 'BASH'] as const
 
+interface TemplateInput {
+  name: string
+  tool: string
+  workingDir: string
+  envVars: string
+  snippetIds: string[]
+}
+
 export function TemplatesManager() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -42,6 +50,12 @@ export function TemplatesManager() {
     tool: 'OPENCODE',
     workingDir: '',
     envVars: '',
+    snippetIds: [] as string[],
+  })
+
+  const { data: snippets } = useQuery({
+    queryKey: ['snippets'],
+    queryFn: () => api.getSnippets(),
   })
 
   const { data: templates, isLoading } = useQuery<SessionTemplate[]>({
@@ -50,8 +64,7 @@ export function TemplatesManager() {
   })
 
   const createTemplate = useMutation({
-    mutationFn: (data: { name: string; tool: string; workingDir: string; envVars?: string }) =>
-      api.post('/api/v1/templates', data),
+    mutationFn: (data: TemplateInput) => api.post('/api/v1/templates', data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['templates'] })
       resetForm()
@@ -62,16 +75,8 @@ export function TemplatesManager() {
   })
 
   const updateTemplate = useMutation({
-    mutationFn: ({
-      id,
-      ...data
-    }: {
-      id: string
-      name: string
-      tool: string
-      workingDir: string
-      envVars?: string
-    }) => api.put(`/api/v1/templates/${id}`, data),
+    mutationFn: ({ id, ...data }: TemplateInput & { id: string }) =>
+      api.put(`/api/v1/templates/${id}`, data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['templates'] })
       resetForm()
@@ -92,7 +97,7 @@ export function TemplatesManager() {
   })
 
   const resetForm = () => {
-    setForm({ name: '', tool: 'OPENCODE', workingDir: '', envVars: '' })
+    setForm({ name: '', tool: 'OPENCODE', workingDir: '', envVars: '', snippetIds: [] })
     setCreating(false)
     setEditingId(null)
   }
@@ -103,18 +108,20 @@ export function TemplatesManager() {
       tool: tpl.tool,
       workingDir: tpl.workingDir,
       envVars: tpl.envVars ?? '',
+      snippetIds: tpl.snippetIds,
     })
     setEditingId(tpl.id)
     setCreating(true)
   }
 
   const handleSubmit = () => {
-    if (!form.name.trim() || !form.workingDir.trim()) return
+    if (!form.name.trim()) return
     const data = {
       name: form.name.trim(),
       tool: form.tool,
       workingDir: form.workingDir.trim(),
-      ...(form.envVars.trim() && { envVars: form.envVars.trim() }),
+      envVars: form.envVars.trim(),
+      snippetIds: form.snippetIds,
     }
     if (editingId) {
       updateTemplate.mutate({ id: editingId, ...data })
@@ -244,6 +251,36 @@ export function TemplatesManager() {
             />
           </div>
 
+          {/* Start-up commands, run in the order they are ticked */}
+          {snippets && snippets.length > 0 && (
+            <fieldset className="mb-4 flex flex-wrap gap-3">
+              <legend className="text-[10px] text-[var(--color-text-dim)] uppercase tracking-wider mb-1.5">
+                {t('templates.commands')}
+              </legend>
+              {snippets.map((snippet) => (
+                <label
+                  key={snippet.id}
+                  className="flex items-center gap-1.5 text-xs text-[var(--color-text)]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={form.snippetIds.includes(snippet.id)}
+                    onChange={(e) => {
+                      const { checked } = e.target
+                      setForm((f) => ({
+                        ...f,
+                        snippetIds: checked
+                          ? [...f.snippetIds, snippet.id]
+                          : f.snippetIds.filter((id) => id !== snippet.id),
+                      }))
+                    }}
+                  />
+                  {snippet.name}
+                </label>
+              ))}
+            </fieldset>
+          )}
+
           {/* Actions */}
           <div className="flex gap-2 justify-end">
             <button
@@ -255,12 +292,7 @@ export function TemplatesManager() {
             </button>
             <button
               type="button"
-              disabled={
-                !form.name.trim() ||
-                !form.workingDir.trim() ||
-                createTemplate.isPending ||
-                updateTemplate.isPending
-              }
+              disabled={!form.name.trim() || createTemplate.isPending || updateTemplate.isPending}
               onClick={handleSubmit}
               className="px-4 py-2 rounded-full text-sm font-medium transition-colors disabled:opacity-50"
               style={{

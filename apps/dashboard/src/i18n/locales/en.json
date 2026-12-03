@@ -131,12 +131,13 @@
     "namePlaceholder": "e.g. api-dev",
     "tool": "Tool",
     "workingDir": "Working directory",
-    "workingDirPlaceholder": "e.g. /workspace/project/apps/api",
+    "workingDirPlaceholder": "e.g. project/apps/api (empty: home)",
     "envVars": "Environment variables (KEY=VALUE, comma-separated)",
     "envVarsPlaceholder": "e.g. NODE_ENV=development, DEBUG=true",
     "create": "Create",
     "save": "Save",
-    "empty": "No templates yet"
+    "empty": "No templates yet",
+    "commands": "Start-up commands (snippets)"
   },
   "toast": {
     "sessionCreated": "Session created",
