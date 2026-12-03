@@ -32,3 +32,4 @@ export {
 
 // Re-export recording types from session.js
 export { recordingSchema, type Recording, createPlaybackShareSchema } from './session.js'
+export { isHomeDirectory, parseEnvList } from './template-fields.js'

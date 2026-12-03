@@ -12,7 +12,7 @@
  * limitations under the License.
  */
 
-import { decryptEnvVariable } from '@termless/shared'
+import { decryptEnvVariable, parseEnvList } from '@termless/shared'
 import WebSocket from 'ws'
 
 import type { Role, Session } from '@prisma/client'
@@ -71,7 +71,11 @@ export async function ensureTerminal(fastify: FastifyInstance, session: Session)
     select: { role: true },
   })
   const variables = await fastify.prisma.userEnvVar.findMany({ where: { userId: session.userId } })
-  const env = Object.fromEntries(variables.map((v) => [v.name, decryptEnvVariable(v.encryptedVal)]))
+  const env = {
+    ...Object.fromEntries(variables.map((v) => [v.name, decryptEnvVariable(v.encryptedVal)])),
+    // The template's own variables win over the user's general ones
+    ...parseEnvList(session.envVars ?? ''),
+  }
   await runner('PUT', sessionPath(session), {
     tool: session.tool,
     env,

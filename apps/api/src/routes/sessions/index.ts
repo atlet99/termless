@@ -13,13 +13,31 @@
  */
 
 import { createSessionSchema, execCommandSchema, patchSessionSchema } from '@termless/shared'
-import { activeSessionsTotal } from '@termless/shared'
+import { activeSessionsTotal, isHomeDirectory } from '@termless/shared'
 import crypto from 'node:crypto'
+import type { Session } from '@prisma/client'
 import type { FastifyInstance } from 'fastify'
 import { eventBus } from '../../lib/event-bus.js'
 import { ensureTerminal, runner, sessionPath } from '../../lib/runner.js'
 import { requireRole } from '../../plugins/rbac.js'
 import { triggerWebhook } from '../webhooks/index.js'
+
+/** The template's start-up commands, in the order they were chosen. */
+async function runSnippets(fastify: FastifyInstance, session: Session, ids: string[]) {
+  if (ids.length === 0) return
+  const snippets = await fastify.prisma.snippet.findMany({
+    where: { id: { in: ids }, userId: session.userId },
+  })
+  try {
+    for (const id of ids) {
+      const command = snippets.find((snippet) => snippet.id === id)?.command
+      if (command) await runner('POST', `${sessionPath(session)}/command`, { command })
+    }
+  } catch (error) {
+    // The terminal already works: a failed start-up command must not remove it
+    fastify.log.error({ error, sessionId: session.id }, 'Template command failed')
+  }
+}
 
 export async function registerSessionRoutes(fastify: FastifyInstance) {
   fastify.get(
@@ -53,21 +71,20 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
       if (!user) return reply.code(401).send({ error: 'Unauthorized' })
       const prisma = fastify.prisma
 
-      // If templateId provided, use template values as defaults
-      let resolvedTool = body.tool
-      let resolvedName = body.name
-      let resolvedWorkspaceId = body.workspaceId
-
-      if (body.templateId) {
-        const template = await prisma.sessionTemplate.findFirst({
-          where: { id: body.templateId, userId: user.id },
-        })
-        if (template) {
-          resolvedTool = template.tool
-          resolvedName = resolvedName ?? template.name
-          resolvedWorkspaceId = resolvedWorkspaceId ?? undefined
-        }
+      const template = body.templateId
+        ? await prisma.sessionTemplate.findFirst({
+            where: { id: body.templateId, userId: user.id },
+          })
+        : null
+      if (body.templateId && !template) {
+        return reply.code(404).send({ error: 'Template not found' })
       }
+      if (template && !isHomeDirectory(template.workingDir)) {
+        return reply.code(400).send({
+          error: 'Edit the template: its directory must be relative to the home directory',
+        })
+      }
+      const tool = template?.tool ?? body.tool
 
       const maxSessions = Number(process.env.MAX_SESSIONS_PER_USER) || 5
       const currentCount = await prisma.session.count({ where: { userId: user.id } })
@@ -75,18 +92,19 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
         return reply.code(429).send({ error: 'Session limit reached' })
       }
 
-      const workspace = resolvedWorkspaceId
-        ? await prisma.workspace.findFirst({ where: { id: resolvedWorkspaceId, userId: user.id } })
+      const workspace = body.workspaceId
+        ? await prisma.workspace.findFirst({ where: { id: body.workspaceId, userId: user.id } })
         : null
 
       const session = await prisma.session.create({
         data: {
           userId: user.id,
-          name: resolvedName ?? null,
+          name: body.name ?? template?.name ?? null,
           notes: body.notes ?? null,
-          tool: resolvedTool,
+          tool,
           tmuxSession: `termless-${crypto.randomUUID()}`,
-          workspace: workspace?.name ?? null,
+          workspace: workspace?.name ?? (template?.workingDir || null),
+          envVars: template?.envVars ?? null,
           lastSeenAt: new Date(),
         },
       })
@@ -97,14 +115,15 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
         await prisma.session.delete({ where: { id: session.id } })
         throw error
       }
+      if (template) await runSnippets(fastify, session, template.snippetIds)
 
-      activeSessionsTotal.inc({ tool: body.tool, role: user.role })
-      void fastify.audit(user.id, 'session.create', { tool: body.tool }, request.ip)
+      activeSessionsTotal.inc({ tool, role: user.role })
+      void fastify.audit(user.id, 'session.create', { tool }, request.ip)
       void triggerWebhook(fastify, 'session.created', { sessionId: session.id }, user.id)
       eventBus.publish(user.id, {
         type: 'session.created',
         timestamp: new Date().toISOString(),
-        data: { sessionId: session.id, tool: body.tool },
+        data: { sessionId: session.id, tool },
       })
 
       return {

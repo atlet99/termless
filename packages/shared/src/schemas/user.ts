@@ -16,6 +16,7 @@ import { z } from 'zod'
 
 import { ROLE_NAMES } from '../roles.js'
 import { toolSchema } from './session.js'
+import { isHomeDirectory, parseEnvList } from './template-fields.js'
 
 export const roleSchema = z.enum(ROLE_NAMES)
 
@@ -47,8 +48,11 @@ export const sessionTemplateSchema = z.object({
 export const createSessionTemplateSchema = z.object({
   name: z.string().min(1),
   tool: toolSchema,
-  workingDir: z.string().min(1),
-  envVars: z.string().optional(),
+  workingDir: z.string().refine(isHomeDirectory, 'Use a path relative to the home directory'),
+  envVars: z
+    .string()
+    .refine((text) => parseEnvList(text) !== undefined, 'Use KEY=VALUE, comma-separated')
+    .optional(),
   snippetIds: z.array(z.string()).optional(),
 })
 

@@ -41,6 +41,8 @@ model Session {
   tool        Tool
   tmuxSession String      @unique
   workspace   String?
+  // Variables of the template the session was created from, "KEY=VALUE, ..."
+  envVars     String?
   lastSeenAt  DateTime?
   recordings  Recording[]
   createdAt   DateTime    @default(now())

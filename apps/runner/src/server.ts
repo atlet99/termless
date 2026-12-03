@@ -41,7 +41,12 @@ const sessionBody = z.object({
   tool: z.enum(['BASH', 'CLAUDE', 'OPENCODE']),
   env: z.record(z.string().regex(/^[A-Z_a-z]\w*$/), z.string()).default({}),
   profile: z.enum(['base', 'packages']).default('base'),
-  workspace: workspaceName.optional(),
+  // Workspace name or a deeper directory below $HOME; "..", absolute and hidden paths are refused
+  workspace: z
+    .string()
+    .max(200)
+    .refine((path) => path.split('/').every((part) => /^[\w-][\w.-]*$/.test(part)))
+    .optional(),
 })
 
 const cloneBody = z.object({
