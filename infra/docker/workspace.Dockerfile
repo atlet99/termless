@@ -18,7 +18,7 @@ RUN printf '%s\n' 'node ALL=(ALL) NOPASSWD:ALL' \
 ENV LANG=C.UTF-8 NPM_CONFIG_PREFIX=/home/node/.local
 # docker exec starts with umask 0, which would make every new file world-writable
 RUN printf '%s\n' 'umask 022' 'export PATH="$HOME/.local/bin:$PATH"' > /etc/profile.d/termless.sh \
-    && echo 'set -g history-limit 10000' > /etc/tmux.conf
+    && printf '%s\n' 'set -g history-limit 10000' 'set -g status off' > /etc/tmux.conf
 
 USER node
 WORKDIR /home/node

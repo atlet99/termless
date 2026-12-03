@@ -8,9 +8,12 @@
         X-Frame-Options           "DENY"
         Referrer-Policy           "strict-origin-when-cross-origin"
         Permissions-Policy        "clipboard-read=(self), clipboard-write=(self), camera=(), microphone=()"
-        Content-Security-Policy   "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' wss:; font-src 'self' data:;"
         -Server
     }
+
+    # The recording player needs WebAssembly; no inline or evaluated script otherwise
+    @dashboard not path /reference /reference/*
+    header @dashboard Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
 
     # /metrics is deliberately not proxied: scrape api:3000 from the internal network
     @api path /api/* /auth/* /ws/* /health /ready /openapi.json /reference /reference/*

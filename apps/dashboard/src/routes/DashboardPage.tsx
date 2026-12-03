@@ -38,7 +38,7 @@ import { TopBar } from '../components/TopBar'
 import { WebhooksManager } from '../components/WebhooksManager'
 import { WorkspaceManager } from '../components/WorkspaceManager'
 import { api } from '../lib/api'
-import { useNotifications } from '../lib/notifications'
+import { useNotifications, type NotificationEvent } from '../lib/notifications'
 import { useAuthStore } from '../stores/auth'
 
 interface Session {
@@ -75,18 +75,16 @@ export function DashboardPage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [isDark, setIsDark] = useState(true)
   const { events: notifications, connected } = useNotifications(user?.id ?? null)
-  const prevNotifCountRef = useRef(0)
+  const lastToastedRef = useRef<NotificationEvent | undefined>(undefined)
 
-  // Show toast for new SSE notifications
+  // Show toast for new SSE notifications. The list is a sliding window, so its length is no marker
   useEffect(() => {
-    if (notifications.length > prevNotifCountRef.current) {
-      const newNotifs = notifications.slice(prevNotifCountRef.current)
-      for (const n of newNotifs) {
-        const message = n.type.replace(/[._]/g, ' ')
-        toast.info(message, { description: JSON.stringify(n.data) })
-      }
+    const seen = lastToastedRef.current ? notifications.indexOf(lastToastedRef.current) : -1
+    for (const n of notifications.slice(seen + 1)) {
+      const message = n.type.replaceAll(/[._]/g, ' ')
+      toast.info(message, { description: JSON.stringify(n.data) })
     }
-    prevNotifCountRef.current = notifications.length
+    lastToastedRef.current = notifications.at(-1)
   }, [notifications])
 
   const connectionStatus: 'connected' | 'degraded' | 'reconnecting' | 'offline' = connected
