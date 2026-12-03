@@ -20,6 +20,9 @@ services:
     image: ${TERMLESS_REGISTRY:-ghcr.io/atlet99/termless}/workspace:${TERMLESS_TAG:-latest}
     build:
       labels: *labels
+      args:
+        CLAUDE_CODE_VERSION: ${CLAUDE_CODE_VERSION:-latest}
+        OPENCODE_VERSION: ${OPENCODE_VERSION:-latest}
 
   egress:
     image: ${TERMLESS_REGISTRY:-ghcr.io/atlet99/termless}/egress:${TERMLESS_TAG:-latest}

@@ -1,10 +1,14 @@
 # Per-user terminal container, started by the runner
 FROM node:24-bookworm-slim
 
+# CI passes the current releases: a new version of a tool rebuilds this layer
+ARG CLAUDE_CODE_VERSION=latest
+ARG OPENCODE_VERSION=latest
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl git less openssh-client procps sudo tmux \
     && rm -rf /var/lib/apt/lists/* \
-    && npm install -g @anthropic-ai/claude-code opencode-ai \
+    && npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" "opencode-ai@${OPENCODE_VERSION}" \
     && claude --version && opencode --version \
     && npm cache clean --force
 
@@ -15,11 +19,16 @@ RUN printf '%s\n' 'node ALL=(ALL) NOPASSWD:ALL' \
       > /etc/sudoers.d/node \
     && chmod 0440 /etc/sudoers.d/node && visudo -c
 
+# There is no SSH through the egress proxy: plugin marketplaces given as git@ addresses use HTTPS
+RUN git config --system url."https://github.com/".insteadOf git@github.com: \
+    && git config --system --add url."https://github.com/".insteadOf ssh://git@github.com/
+
 # Users install their own npm packages into $HOME, which is a persistent volume
 ENV LANG=C.UTF-8 NPM_CONFIG_PREFIX=/home/node/.local
 # docker exec starts with umask 0, which would make every new file world-writable
 RUN printf '%s\n' 'umask 022' 'export PATH="$HOME/.local/bin:$PATH"' > /etc/profile.d/termless.sh \
-    && printf '%s\n' 'set -g history-limit 10000' 'set -g status off' > /etc/tmux.conf
+    && printf '%s\n' 'set -g history-limit 10000' 'set -g status off' \
+      'set -g set-clipboard on' "set -as terminal-features ',xterm-256color:clipboard'" > /etc/tmux.conf
 
 USER node
 WORKDIR /home/node

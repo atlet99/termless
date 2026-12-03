@@ -281,12 +281,30 @@ async function createOrStart(userId: string, profile?: Profile): Promise<void> {
   const proxyIp = await ensureNetwork(userId)
   if (current === containerSpec(userId, wanted)) {
     await docker(['start', name])
-    return
+    // A newer image (fresh tools) is taken over once no terminal would be lost
+    if (!(await isOutdated(name)) || (await hasAnySession(userId))) return
   }
   if (current !== undefined) await forceRemove(userId)
   await docker(containerRunCommand(userId, wanted, proxyIp))
   await docker(['exec', '--detach', name, 'bash', '-lc', SETUP_SCRIPT])
 }
+
+async function imageId(format: string, type: string, name: string) {
+  const id = await docker([type, 'inspect', '--format', format, name])
+  return id.trim()
+}
+
+async function isOutdated(name: string): Promise<boolean> {
+  try {
+    const running = await imageId('{{.Image}}', 'container', name)
+    return running !== (await imageId('{{.Id}}', 'image', IMAGE))
+  } catch {
+    return false
+  }
+}
+
+const hasAnySession = (userId: string) =>
+  succeeds(['exec', containerName(userId), 'tmux', 'list-sessions'])
 
 const forceRemove = (userId: string) => docker(['rm', '--force', containerName(userId)])
 

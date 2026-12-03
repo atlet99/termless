@@ -5,6 +5,9 @@ on:
     branches: [main, refactor/base]
     tags: ['v*']
   workflow_dispatch:
+  # Picks up new releases of the terminal tools (runs on the default branch only)
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
@@ -29,6 +32,10 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: touch .env
       - run: docker buildx create --use
+      - name: Look up the current releases of the terminal tools
+        run: |
+          echo "CLAUDE_CODE_VERSION=$(npm view @anthropic-ai/claude-code version)" >> "$GITHUB_ENV"
+          echo "OPENCODE_VERSION=$(npm view opencode-ai version)" >> "$GITHUB_ENV"
       # With the registry cache unchanged layers keep their digests: a server downloads only changes
       - name: Build and push
         run: |
