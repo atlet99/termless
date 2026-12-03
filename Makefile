@@ -56,7 +56,7 @@ sdk-ci: sdk-gen lint  ## SDK generation and lint check
 check-env:  ## Check required environment variables
 	$(call log_step, "Checking environment")
 	@[ -f .env ] || ($(call log_error, ".env file not found. Copy from .env.example"); exit 1)
-	@for var in AUTH_MODE DATABASE_URL REDIS_URL ANTHROPIC_API_KEY; do \
+	@for var in AUTH_MODE DATABASE_URL REDIS_URL ENCRYPTION_KEY RUNNER_TOKEN; do \
 		grep -q "^$$var=" .env || (printf "$(BRED)✗$(RESET) Missing: $$var\n"; exit 1); \
 		printf "$(BGREEN)✓$(RESET) $$var\n"; \
 	done
