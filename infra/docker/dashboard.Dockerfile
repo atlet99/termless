@@ -23,8 +23,10 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    # The page names the hashed files of one build: always ask whether it changed
     location / {
         try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache";
     }
 
     location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {

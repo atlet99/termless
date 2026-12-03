@@ -13,7 +13,6 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import QRCode from 'qrcode'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../lib/api'
@@ -65,7 +64,11 @@ export function TwoFactorSettings() {
         setPending({
           secret: result.secret,
           codes: result.backupCodes,
-          qr: await QRCode.toDataURL(result.uri, { margin: 1, width: 192 }),
+          // Loaded here: only enrolment draws a code
+          qr: await (await import('qrcode')).default.toDataURL(result.uri, {
+            margin: 1,
+            width: 192,
+          }),
         })
         return
       }

@@ -15,8 +15,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Area, AreaChart, ResponsiveContainer } from 'recharts'
 import { api } from '../lib/api'
+import { sparklinePoints } from '../lib/sparkline'
 
 interface HealthData {
   uptime: number
@@ -51,27 +51,32 @@ function Sparkline({
   color: string
   height?: number
 }) {
-  const chartData = data.map((value, i) => ({ i, value }))
+  const points = sparklinePoints(data, height)
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={chartData} margin={{ top: 2, right: 0, bottom: 2, left: 0 }}>
-        <defs>
-          <linearGradient id={`grad-${color.replace('#', '')}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor={color} stopOpacity={0.3} />
-            <stop offset="95%" stopColor={color} stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <Area
-          type="monotone"
-          dataKey="value"
-          stroke={color}
-          fill={`url(#grad-${color.replace('#', '')})`}
-          strokeWidth={1.5}
-          dot={false}
-          isAnimationActive={false}
-        />
-      </AreaChart>
-    </ResponsiveContainer>
+    <svg
+      width="100%"
+      height={height}
+      viewBox={`0 0 100 ${String(height)}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {points && (
+        <>
+          <polygon
+            points={`0,${String(height)} ${points} 100,${String(height)}`}
+            fill={color}
+            opacity={0.15}
+          />
+          <polyline
+            points={points}
+            fill="none"
+            stroke={color}
+            strokeWidth={1.5}
+            vectorEffect="non-scaling-stroke"
+          />
+        </>
+      )}
+    </svg>
   )
 }
 

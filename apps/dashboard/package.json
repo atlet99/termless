@@ -33,7 +33,6 @@
     "react-hotkeys-hook": "^5.4.0",
     "react-i18next": "^17.1.13",
     "react-resizable-panels": "^4.27.0",
-    "recharts": "^3.11.3",
     "sonner": "^2.0.8",
     "zod": "catalog:",
     "zustand": "^5.1.0"
