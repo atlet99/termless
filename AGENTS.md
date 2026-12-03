@@ -82,6 +82,11 @@ Makefile automatically switches to the version in `.nvmrc` via nvm. No manual `n
 
 All `@typescript-eslint/*` packages are forced to v8 for ESLint 10 compatibility via `.npmrc`.
 
+## Authentication
+
+better-auth, configured in `apps/api/src/auth/` and called from our `/auth/*` routes; its handler
+and admin plugin stay out (`docs/auth-migration.md`). `sh hack/test-db.sh` tests it on PostgreSQL.
+
 ## Isolation of user containers
 
 - Role OPERATOR or ADMIN gets `sudo` inside the own container; changing the role replaces the

@@ -94,8 +94,9 @@ administrator can switch it off for someone else (Admin → Reset 2FA). If the o
 loses both the app and the codes, on the server:
 
 ```bash
-docker compose exec postgres psql -U termless -d termless \
-  -c 'UPDATE "User" SET "totpVerified" = false, "totpSecret" = NULL WHERE email = '\''admin@example.com'\'''
+docker compose exec postgres psql -U termless -d termless -c \
+  'UPDATE "User" SET "twoFactorEnabled" = false WHERE email = '\''admin@example.com'\''' -c \
+  'DELETE FROM "TwoFactor" WHERE "userId" IN (SELECT id FROM "User" WHERE NOT "twoFactorEnabled")'
 ```
 
 ## Operating

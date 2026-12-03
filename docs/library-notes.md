@@ -19,3 +19,5 @@ Checked against the installed sources in `node_modules`. Re-check when upgrading
 | `react-resizable-panels` 4 | numeric sizes are pixels, strings are percentages | percentages as strings |
 | Node `crypto` | without `authTagLength`, GCM accepts shortened tags | tag length fixed at 16 |
 | `@hey-api/openapi-ts` 0.99 | needs TypeScript 5 next to it when run through `pnpm dlx` | pinned in `makefiles/openapi.mk` |
+| `better-auth` 1.7 | `auth.api` calls need an `origin` header of `baseURL`; sign-in with two factors returns `twoFactorRedirect` and a cookie the second call must carry; `session.updateAge` must be below `expiresIn` | `auth/`, `routes/auth/` |
+| `better-auth` memory adapter | deleting replaces the table array | `test/auth-store.ts` |

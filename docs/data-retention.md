@@ -5,8 +5,8 @@
 | Data | Where | Protection |
 | --- | --- | --- |
 | Account: email, name, role, OIDC identity | PostgreSQL | password: argon2id |
-| TOTP secret | PostgreSQL | AES-256-GCM with `ENCRYPTION_KEY` |
-| 2FA backup codes | PostgreSQL | SHA-256 hashes, each removed when used |
+| TOTP secret and backup codes | PostgreSQL (`TwoFactor`) | encrypted by better-auth with the auth secret; a used code is removed |
+| Login sessions | PostgreSQL (`AuthSession`) | expire after 8 idle hours (`SESSION_TTL_HOURS`); address and user agent are kept |
 | Environment variables (API keys) | PostgreSQL | AES-256-GCM with `ENCRYPTION_KEY` |
 | API tokens | PostgreSQL | SHA-256 hash only |
 | Audit log: action, IP, metadata (includes commands sent through the exec API) | PostgreSQL | none |
