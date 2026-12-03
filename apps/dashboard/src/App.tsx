@@ -53,14 +53,14 @@ export function App() {
     return <ShareViewer shareToken={route.param} />
   }
 
-  if (route.page === 'invite' && route.param) {
-    return <InviteAccept inviteToken={route.param} />
-  }
-
   if (!ready) return null
 
   if (!user) {
     return <LoginPage />
+  }
+
+  if (route.page === 'invite' && route.param) {
+    return <InviteAccept inviteToken={route.param} />
   }
 
   if (route.page === 'audit') {

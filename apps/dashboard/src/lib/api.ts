@@ -68,11 +68,6 @@ export interface CreateSessionResponse {
   wsUrl: string
 }
 
-export interface ShareResponse {
-  shareToken: string
-  url: string
-}
-
 export class ApiError extends Error {
   readonly status: number
   readonly body: Record<string, string>
@@ -169,13 +164,4 @@ export const api = {
     }),
 
   deleteSnippet: (id: string) => fetchApi<void>(`/api/v1/snippets/${id}`, { method: 'DELETE' }),
-
-  createShare: (sessionId: string, expiresIn: string) =>
-    fetchApi<ShareResponse>(`/api/v1/sessions/${sessionId}/share`, {
-      method: 'POST',
-      body: JSON.stringify({ expiresIn }),
-    }),
-
-  revokeShare: (sessionId: string, token: string) =>
-    fetchApi<void>(`/api/v1/sessions/${sessionId}/share?token=${token}`, { method: 'DELETE' }),
 }

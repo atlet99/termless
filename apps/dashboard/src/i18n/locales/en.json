@@ -105,7 +105,14 @@
     "loading": "Loading invite..."
   },
   "share": {
-    "readOnly": "Read-Only"
+    "readOnly": "Read-Only",
+    "title": "Share session",
+    "expiresIn": "Expires in",
+    "viewLink": "View link (read-only)",
+    "inviteLink": "Invite link (can type)",
+    "revoke": "Revoke all links",
+    "copied": "Link copied",
+    "revoked": "Links revoked"
   },
   "common": {
     "error": "Error",
@@ -113,7 +120,8 @@
     "save": "Save",
     "cancel": "Cancel",
     "edit": "Edit",
-    "delete": "Delete"
+    "delete": "Delete",
+    "close": "Close"
   },
   "templates": {
     "new": "New Template",

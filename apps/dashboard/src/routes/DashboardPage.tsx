@@ -24,6 +24,7 @@ import { LogsPage } from '../components/LogsPage'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { ProcessesPage } from '../components/ProcessesPage'
 import { RecordingsList } from '../components/RecordingsList'
+import { ShareDialog } from '../components/ShareDialog'
 import { SettingsPanel } from '../components/SettingsPanel'
 import { type NavItem, Sidebar } from '../components/Sidebar'
 import { SnippetManager } from '../components/SnippetManager'
@@ -67,6 +68,7 @@ export function DashboardPage() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showPalette, setShowPalette] = useState(false)
+  const [showShare, setShowShare] = useState(false)
   const [activeNav, setActiveNav] = useState<NavItem>('sessions')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [isDark, setIsDark] = useState(true)
@@ -167,8 +169,11 @@ export function DashboardPage() {
     }))
 
     return (
-      <div className="h-screen flex flex-col bg-[var(--color-bg)]">
+      <div className="relative h-screen flex flex-col bg-[var(--color-bg)]">
         <TerminalTabBar
+          onShare={() => {
+            setShowShare((v) => !v)
+          }}
           tabs={terminalTabs}
           activeId={activeSessionId}
           onSelect={setActiveSessionId}
@@ -179,6 +184,15 @@ export function DashboardPage() {
             handleNewSession('OPENCODE')
           }}
         />
+        {showShare && (
+          <ShareDialog
+            key={activeSessionId}
+            sessionId={activeSessionId}
+            onClose={() => {
+              setShowShare(false)
+            }}
+          />
+        )}
         <div className="flex-1">
           <TerminalView
             sessionId={activeSessionId}

@@ -24,6 +24,7 @@ interface TerminalTabBarProps {
   onSelect: (id: string) => void
   onClose: (id: string) => void
   onAdd: () => void
+  onShare: () => void
 }
 
 function getToolColor(tool: string): string {
@@ -39,7 +40,14 @@ function getToolColor(tool: string): string {
   }
 }
 
-export function TerminalTabBar({ tabs, activeId, onSelect, onClose, onAdd }: TerminalTabBarProps) {
+export function TerminalTabBar({
+  tabs,
+  activeId,
+  onSelect,
+  onClose,
+  onAdd,
+  onShare,
+}: TerminalTabBarProps) {
   return (
     <div className="h-12 flex-shrink-0 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex items-stretch overflow-hidden">
       {tabs.map((tab) => (
@@ -148,6 +156,7 @@ export function TerminalTabBar({ tabs, activeId, onSelect, onClose, onAdd }: Ter
           className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
           title="Share session"
           aria-label="Share session"
+          onClick={onShare}
         >
           <svg
             width="13"
