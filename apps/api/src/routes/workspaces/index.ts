@@ -109,7 +109,11 @@ export async function registerWorkspaceRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/workspaces',
     {
-      schema: { tags: ['workspaces'], description: 'Create workspace' },
+      schema: {
+        body: createWorkspaceSchema,
+        tags: ['workspaces'],
+        description: 'Create workspace',
+      },
       preHandler: [requireRole('DEVELOPER')],
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
     },
@@ -127,7 +131,11 @@ export async function registerWorkspaceRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/workspaces/clone',
     {
-      schema: { tags: ['workspaces'], description: 'Clone git repository as workspace' },
+      schema: {
+        body: cloneWorkspaceSchema,
+        tags: ['workspaces'],
+        description: 'Clone git repository as workspace',
+      },
       preHandler: [requireRole('DEVELOPER')],
       config: { rateLimit: { max: 5, timeWindow: '10 minutes' } },
     },

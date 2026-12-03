@@ -47,7 +47,7 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/admin/users',
     {
-      schema: { tags: ['admin'], description: 'Create user (ADMIN only)' },
+      schema: { body: createUserSchema, tags: ['admin'], description: 'Create user (ADMIN only)' },
       preHandler: adminPreHandler,
     },
     async (request, reply) => {
@@ -70,7 +70,11 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
   fastify.put(
     '/api/v1/admin/users/:id/role',
     {
-      schema: { tags: ['admin'], description: 'Update user role (ADMIN only)' },
+      schema: {
+        body: updateUserRoleSchema,
+        tags: ['admin'],
+        description: 'Update user role (ADMIN only)',
+      },
       preHandler: adminPreHandler,
     },
     async (request, reply) => {

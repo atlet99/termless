@@ -56,7 +56,7 @@ export async function registerWebhookRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/webhooks',
     {
-      schema: { tags: ['webhooks'], description: 'Create webhook' },
+      schema: { body: createWebhookSchema, tags: ['webhooks'], description: 'Create webhook' },
       config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
     },
     async (request, reply) => {
@@ -99,7 +99,7 @@ export async function registerWebhookRoutes(fastify: FastifyInstance) {
   fastify.put(
     '/api/v1/webhooks/:id',
     {
-      schema: { tags: ['webhooks'], description: 'Update webhook' },
+      schema: { body: updateWebhookSchema, tags: ['webhooks'], description: 'Update webhook' },
     },
     async (request, reply) => {
       const user = request.user

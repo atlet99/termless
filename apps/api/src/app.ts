@@ -15,6 +15,7 @@
 import cors from '@fastify/cors'
 import rateLimit from '@fastify/rate-limit'
 import {
+  hasZodFastifySchemaValidationErrors,
   serializerCompiler,
   validatorCompiler,
   type ZodTypeProvider,
@@ -80,6 +81,10 @@ export async function buildApp(
   await fastify.register(websocket, { options: { maxPayload: 1024 * 1024 } })
 
   fastify.setErrorHandler((error, _request, reply) => {
+    // Bodies are validated by route.schema; handlers may still parse other input
+    if (hasZodFastifySchemaValidationErrors(error)) {
+      return reply.code(400).send({ error: 'Invalid request', issues: error.validation })
+    }
     if (error instanceof ZodError) {
       return reply.code(400).send({ error: 'Invalid request', issues: error.issues })
     }

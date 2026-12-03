@@ -26,7 +26,11 @@ export async function registerInviteRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/sessions/:id/invite',
     {
-      schema: { tags: ['sharing'], description: 'Create invite for interactive session sharing' },
+      schema: {
+        body: createInviteSchema,
+        tags: ['sharing'],
+        description: 'Create invite for interactive session sharing',
+      },
     },
     async (request, reply) => {
       const user = request.user

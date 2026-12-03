@@ -140,10 +140,7 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/auth/login',
     {
-      schema: {
-        tags: ['auth'],
-        description: 'Local authentication',
-      },
+      schema: { body: loginSchema, tags: ['auth'], description: 'Local authentication' },
       config: {
         rateLimit: { max: 5, timeWindow: '15 minutes' },
       },
@@ -383,7 +380,11 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/auth/totp/verify',
     {
-      schema: { tags: ['auth'], description: 'Verify TOTP code and enable 2FA' },
+      schema: {
+        body: totpSetupSchema,
+        tags: ['auth'],
+        description: 'Verify TOTP code and enable 2FA',
+      },
       config: { rateLimit: { max: 5, timeWindow: '15 minutes' } },
     },
     async (request, reply) => {

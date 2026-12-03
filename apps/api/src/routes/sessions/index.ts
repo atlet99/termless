@@ -61,7 +61,11 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/sessions',
     {
-      schema: { tags: ['sessions'], description: 'Create terminal session' },
+      schema: {
+        body: createSessionSchema,
+        tags: ['sessions'],
+        description: 'Create terminal session',
+      },
       preHandler: [requireRole('DEVELOPER')],
       config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
     },
@@ -174,7 +178,11 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/sessions/:id/exec',
     {
-      schema: { tags: ['sessions'], description: 'Execute command in terminal session' },
+      schema: {
+        body: execCommandSchema,
+        tags: ['sessions'],
+        description: 'Execute command in terminal session',
+      },
       preHandler: [requireRole('DEVELOPER')],
       config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
     },
@@ -209,7 +217,11 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
   fastify.patch(
     '/api/v1/sessions/:id',
     {
-      schema: { tags: ['sessions'], description: 'Update session name/notes' },
+      schema: {
+        body: patchSessionSchema,
+        tags: ['sessions'],
+        description: 'Update session name/notes',
+      },
       preHandler: [requireRole('DEVELOPER')],
     },
     async (request, reply) => {

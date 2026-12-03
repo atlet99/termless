@@ -25,7 +25,11 @@ export async function registerShareRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/sessions/:id/share',
     {
-      schema: { tags: ['sharing'], description: 'Create read-only share link' },
+      schema: {
+        body: createShareSchema,
+        tags: ['sharing'],
+        description: 'Create read-only share link',
+      },
     },
     async (request, reply) => {
       const user = request.user

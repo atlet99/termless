@@ -35,7 +35,11 @@ export async function registerTemplateRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/templates',
     {
-      schema: { tags: ['templates'], description: 'Create session template' },
+      schema: {
+        body: createSessionTemplateSchema,
+        tags: ['templates'],
+        description: 'Create session template',
+      },
     },
     async (request, reply) => {
       const user = request.user
@@ -62,7 +66,11 @@ export async function registerTemplateRoutes(fastify: FastifyInstance) {
   fastify.put(
     '/api/v1/templates/:id',
     {
-      schema: { tags: ['templates'], description: 'Update session template' },
+      schema: {
+        body: updateSessionTemplateSchema,
+        tags: ['templates'],
+        description: 'Update session template',
+      },
     },
     async (request, reply) => {
       const user = request.user

@@ -48,7 +48,11 @@ export async function registerEnvVariableRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/env-vars',
     {
-      schema: { tags: ['env-vars'], description: 'Create/update environment variable' },
+      schema: {
+        body: envVariableSchema,
+        tags: ['env-vars'],
+        description: 'Create/update environment variable',
+      },
       preHandler: [requireRole('DEVELOPER')],
     },
     async (request, reply) => {

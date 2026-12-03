@@ -56,7 +56,11 @@ export async function registerPreferencesRoutes(fastify: FastifyInstance) {
   fastify.patch(
     '/api/v1/me/preferences',
     {
-      schema: { tags: ['preferences'], description: 'Update current user preferences' },
+      schema: {
+        body: updatePreferencesSchema,
+        tags: ['preferences'],
+        description: 'Update current user preferences',
+      },
     },
     async (request, reply) => {
       const user = request.user

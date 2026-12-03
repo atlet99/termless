@@ -13,6 +13,7 @@
  */
 
 import swagger from '@fastify/swagger'
+import { jsonSchemaTransform } from '@fastify/type-provider-zod'
 import scalar from '@scalar/fastify-api-reference'
 import fp from 'fastify-plugin'
 import { isNonPublicIP } from '../lib/net.js'
@@ -38,6 +39,12 @@ const ROLE_VISIBLE_TAGS: Record<string, string[]> = {
 
 export const register = fp(async (fastify) => {
   await fastify.register(swagger, {
+    // Turns the zod schemas of the routes into JSON Schema; the description doubles as summary
+    transform: (input) => {
+      const { schema, url } = jsonSchemaTransform(input)
+      const summary = schema.description
+      return { url, schema: summary === undefined ? schema : { summary, ...schema } }
+    },
     openapi: {
       openapi: '3.1.0',
       info: {
@@ -50,7 +57,8 @@ export const register = fp(async (fastify) => {
         },
         contact: { name: 'Termless', url: 'https://github.com/atlet99/termless' },
       },
-      servers: [{ url: process.env.API_PUBLIC_URL ?? '/api', description: 'Current server' }],
+      // Paths already start with /api or /auth: a '/api' base would double or misplace them
+      servers: [{ url: process.env.API_PUBLIC_URL ?? '/', description: 'Current server' }],
       components: {
         securitySchemes: {
           bearerAuth: {

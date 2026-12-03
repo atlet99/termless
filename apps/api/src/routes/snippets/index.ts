@@ -48,7 +48,7 @@ export async function registerSnippetRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/api/v1/snippets',
     {
-      schema: { tags: ['snippets'], description: 'Create snippet' },
+      schema: { body: createSnippetSchema, tags: ['snippets'], description: 'Create snippet' },
     },
     async (request, reply) => {
       const user = request.user
@@ -74,7 +74,7 @@ export async function registerSnippetRoutes(fastify: FastifyInstance) {
   fastify.put(
     '/api/v1/snippets/:id',
     {
-      schema: { tags: ['snippets'], description: 'Update snippet' },
+      schema: { body: updateSnippetSchema, tags: ['snippets'], description: 'Update snippet' },
     },
     async (request, reply) => {
       const user = request.user
