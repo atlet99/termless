@@ -16,6 +16,7 @@ import { revokeUserSessions } from '@termless/auth'
 import { ROLE_NAMES, updateUserRoleSchema } from '@termless/shared'
 import { z } from 'zod'
 import type { FastifyInstance } from 'fastify'
+import { eraseUser } from '../../lib/data-lifecycle.js'
 import { containerProfile, runner, sessionPath } from '../../lib/runner.js'
 import { requireAdminIpAllowlist, requireRole } from '../../plugins/rbac.js'
 
@@ -99,6 +100,26 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
         await runner('DELETE', `/users/${id}/container`)
       }
       return { id: user.id, role: user.role }
+    },
+  )
+
+  fastify.delete(
+    '/api/v1/admin/users/:id',
+    {
+      schema: { tags: ['admin'], description: 'Delete a user and all their data (ADMIN only)' },
+      preHandler: adminPreHandler,
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string }
+      const adminUser = request.user
+      if (!adminUser) return reply.code(401).send({ error: 'Unauthorized' })
+      if (id === adminUser.id) {
+        return reply.code(400).send({ error: 'You cannot delete your own account' })
+      }
+      if (!(await eraseUser(fastify, id))) return reply.code(404).send({ error: 'User not found' })
+      // The entry names the erased id only: no personal data outlives the account
+      void fastify.audit(adminUser.id, 'admin.user.delete', { userId: id }, request.ip)
+      return { ok: true }
     },
   )
 

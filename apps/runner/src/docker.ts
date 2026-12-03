@@ -414,3 +414,17 @@ export async function containerStats(userId: string): Promise<ContainerStats> {
   if (!(await succeeds(['container', 'inspect', name]))) return STOPPED
   return parseStats(await docker(['stats', '--no-stream', '--format', '{{json .}}', name]))
 }
+
+/** Erases everything the runner holds for a user. Safe to repeat. */
+export const removeUserData = (userId: string) =>
+  serialized(userId, async () => {
+    await forceRemove(userId)
+    // --force: a user who never opened a terminal has no volume
+    await docker(['volume', 'rm', '--force', `termless-home-${userId}`])
+    const proxy = process.env.EGRESS_CONTAINER
+    if (!proxy) return
+    const network = networkName(userId)
+    if (!(await networkExists(network))) return
+    await succeeds(['network', 'disconnect', network, proxy])
+    await docker(['network', 'rm', network])
+  })

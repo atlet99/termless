@@ -26,6 +26,7 @@ import {
   killSession,
   listFiles,
   removeContainer,
+  removeUserData,
   RunnerError,
   sendCommand,
 } from './docker.js'
@@ -92,6 +93,11 @@ export async function buildServer(token: string, logger: FastifyServerOptions['l
   app.get('/users/:userId/stats', async (request) =>
     containerStats(z.object({ userId }).parse(request.params).userId),
   )
+
+  app.delete('/users/:userId/data', async (request) => {
+    await removeUserData(z.object({ userId }).parse(request.params).userId)
+    return { ok: true }
+  })
 
   // Stops everything the user runs; the next session starts from a clean image
   app.delete('/users/:userId/container', async (request) => {

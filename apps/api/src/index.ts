@@ -17,6 +17,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
 import { trace } from '@opentelemetry/api'
 import { buildApp } from './app.js'
+import { scheduleRetention } from './lib/data-lifecycle.js'
 import { recordingsSaved } from './ws/terminal.js'
 
 const PORT = Number(process.env.PORT) || 3000
@@ -51,6 +52,7 @@ async function main() {
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
   })
   const fastify = await buildApp(prisma, loggerConfig)
+  scheduleRetention(fastify)
 
   const shutdown = async () => {
     await fastify.close()
