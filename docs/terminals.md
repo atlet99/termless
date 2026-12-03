@@ -121,4 +121,3 @@ stops after one hour. It is lost (marked failed) if the container is replaced or
 restarts while it runs. Output is kept up to 100 000 characters, changes up to 200 000, until the
 task is deleted. Changes made in the same folder by a terminal while a task runs show up in its
 diff.
-
