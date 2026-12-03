@@ -90,6 +90,14 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await page.keyboard.type('ps --version >/dev/null && claude --version && echo e2e-$((6*7))\n')
   await expect.poll(() => output).toContain('e2e-42')
 
+  // What Claude Code's hooks report reaches the tab; here the shell plays the agent
+  await page.keyboard.type('termless-status waiting\n')
+  const waiting = page.getByRole('tab').getByRole('img', { name: 'Waiting for your answer' })
+  await expect(waiting).toBeVisible()
+  await expect(page).toHaveTitle('(1) Termless')
+  await page.keyboard.type('termless-status clear\n')
+  await expect(waiting).toHaveCount(0)
+
   // "+" asks what to run instead of assuming a tool
   await page.getByRole('button', { name: 'New session' }).first().click()
   await expect(page.getByRole('radio', { name: 'Bash' })).toBeChecked()

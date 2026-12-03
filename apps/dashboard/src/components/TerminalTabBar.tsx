@@ -15,6 +15,8 @@
 import { moveTab, TAB_COLORS, type TabColor } from '../lib/tab-order'
 import { useCallback, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { AgentState } from '../lib/agent-activity'
+import { AgentBadge } from './AgentBadge'
 import { TabMenu, type TabMenuItem } from './TabMenu'
 import { TabNameInput } from './TabNameInput'
 
@@ -23,6 +25,7 @@ interface TerminalTab {
   name: string
   tool: string
   color?: TabColor | null
+  agent?: AgentState | undefined
 }
 
 interface TerminalTabBarProps {
@@ -229,6 +232,8 @@ export function TerminalTabBar({
           ) : (
             <span className="text-xs font-mono whitespace-nowrap">{tab.name}</span>
           )}
+
+          {tab.agent && <AgentBadge state={tab.agent} />}
 
           {/* Close button */}
           <button

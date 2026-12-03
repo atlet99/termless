@@ -19,6 +19,7 @@ import { z, ZodError } from 'zod'
 
 import { attach } from './attach.js'
 import {
+  agentActivity,
   containerStats,
   createWorkspace,
   ensureSession,
@@ -98,6 +99,10 @@ export async function buildServer(token: string, logger: FastifyServerOptions['l
 
   app.get('/users/:userId/stats', async (request) =>
     containerStats(z.object({ userId }).parse(request.params).userId),
+  )
+
+  app.get('/users/:userId/activity', async (request) =>
+    agentActivity(z.object({ userId }).parse(request.params).userId),
   )
 
   app.delete('/users/:userId/data', async (request) => {

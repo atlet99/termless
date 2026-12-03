@@ -285,5 +285,16 @@
     "degraded": "Degraded",
     "reconnecting": "Reconnecting",
     "offline": "Offline"
+  },
+  "agent": {
+    "working": "Agent is working",
+    "waiting": "Waiting for your answer",
+    "done": "Finished",
+    "waitingAlert": "{{name}}: waiting for your answer",
+    "doneAlert": "{{name}}: finished",
+    "notifyHint": "Know when an agent finishes or asks something while you look elsewhere.",
+    "notifyAllow": "Allow notifications",
+    "notifyOn": "Notifications are on.",
+    "notifyBlocked": "Notifications are blocked in the browser settings."
   }
 }

@@ -58,3 +58,33 @@ cancels, an empty name restores the automatic label. The context menu (right but
 menu key) renames, duplicates tool and name, moves, closes one, the others or those to the right,
 and sets a colour. Tabs can be dragged. Colour and order are stored with the terminal
 (`PATCH /api/v1/sessions/:id`, `PUT /api/v1/sessions/order`, one transaction).
+
+## Agent status and notifications
+
+Claude Code in a terminal reports what it is doing, so a task can be given and left:
+
+| Sign | Meaning |
+| --- | --- |
+| pulsing dot | working on a prompt |
+| `!` | waiting for a permission or an answer; the page title counts these |
+| `✓` | finished |
+
+The signs show on the tabs and in the session list. When a terminal that is not in front of you
+begins to wait or finishes, the page shows a message and, if allowed in *Settings*, a desktop
+notification. The page has to stay open; there are no push notifications to a closed browser.
+
+How it works: `/etc/claude-code/managed-settings.json` in the workspace image adds hooks that call
+`termless-status`, which stores the state in a tmux option of the terminal. They run beside the
+user's own hooks. The runner reads the options when the dashboard asks (every 5 seconds).
+
+- The directory `/etc/claude-code` must be readable and searchable by the `node` user, or Claude
+  Code silently runs without these settings.
+- After an interrupted answer (Esc) the sign stays at *working* for about a minute.
+- A terminal gets the hooks when its container is created from the new image.
+- opencode reports nothing yet.
+- Anything in the terminal may call `termless-status working|waiting|done|clear`.
+
+## Phones and tablets
+
+On touch screens a row under the terminal offers Esc, Tab, Shift+Tab (the mode switch of Claude
+Code), Ctrl+C, the arrows and Enter.

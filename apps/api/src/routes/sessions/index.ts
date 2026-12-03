@@ -58,6 +58,36 @@ export async function registerSessionRoutes(fastify: FastifyInstance) {
     },
   )
 
+  fastify.get(
+    '/api/v1/sessions/activity',
+    {
+      schema: { tags: ['sessions'], description: 'What the agents in the terminals are doing' },
+      preHandler: [requireRole('DEVELOPER')],
+      // Polled by every open page
+      config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
+    },
+    async (request) => {
+      const userId = request.user?.id
+      if (!userId) return []
+      // A status is a convenience: without the runner there is simply none
+      const activity = await runner<{ name: string; state: string; since: number }[]>(
+        'GET',
+        `/users/${userId}/activity`,
+        undefined,
+        10_000,
+      ).catch(() => [])
+      if (activity.length === 0) return []
+      const sessions = await fastify.prisma.session.findMany({
+        where: { userId },
+        select: { id: true, tmuxSession: true },
+      })
+      return activity.flatMap(({ name, state, since }) => {
+        const session = sessions.find((s) => s.tmuxSession === name)
+        return session ? [{ id: session.id, state, since }] : []
+      })
+    },
+  )
+
   fastify.put(
     '/api/v1/sessions/order',
     {

@@ -19,6 +19,7 @@ import { availableParallelism } from 'node:os'
 import { promisify } from 'node:util'
 
 import { serialized } from './lock.js'
+import { ACTIVITY_FORMAT, parseActivity, type Activity } from './activity.js'
 import { scrollbackFile, sessionCommand, SNAPSHOT_SCRIPT, type Tool } from './recovery.js'
 
 const execFileAsync = promisify(execFile)
@@ -415,6 +416,14 @@ export async function snapshotTerminals(): Promise<void> {
   for (const name of list.split('\n').filter(Boolean)) {
     await succeeds(['exec', name, 'bash', '-c', SNAPSHOT_SCRIPT])
   }
+}
+
+/** What Claude Code reports in each terminal; a stopped container has nothing to say. */
+export async function agentActivity(userId: string): Promise<Activity[]> {
+  const output = await exec(userId, ['tmux', 'list-sessions', '-F', ACTIVITY_FORMAT]).catch(
+    () => '',
+  )
+  return parseActivity(output)
 }
 
 export async function sendCommand(userId: string, name: string, command: string): Promise<void> {

@@ -22,6 +22,7 @@ import { useEffect, useRef, useState } from 'react'
 import { copySelection, enableClipboard } from '../lib/terminal-clipboard'
 import { applyTerminalFont } from '../lib/terminal-font'
 import { openTerminalSocket } from '../lib/terminal-socket'
+import { keySequence, TOUCH_KEYS } from '../lib/key-sequence'
 import { TERMINAL_THEMES } from '../lib/terminal-themes'
 
 interface TerminalViewProps {
@@ -162,8 +163,28 @@ export function TerminalView({
   }, [sessionId, inviteToken, record, theme, fontFamily, fontSize, cursorStyle])
 
   return (
-    <div className="relative h-full w-full">
-      <div ref={containerRef} className="h-full w-full" />
+    <div className="relative flex h-full w-full flex-col">
+      <div ref={containerRef} className="min-h-0 w-full flex-1" />
+      {/* Touch screens only; an invitee with a keyboard never sees it */}
+      <div className="hidden flex-shrink-0 gap-1 overflow-x-auto bg-[var(--color-surface)] p-1 pointer-coarse:flex">
+        {TOUCH_KEYS.map((key) => (
+          <button
+            key={key.id}
+            type="button"
+            // Keeps the on-screen keyboard open
+            onPointerDown={(e) => {
+              e.preventDefault()
+            }}
+            onClick={() => {
+              const term = termRef.current
+              term?.input(keySequence(key.id, term.modes.applicationCursorKeysMode))
+            }}
+            className="h-10 min-w-9 flex-1 rounded border border-[var(--color-border)] px-1 font-mono text-xs text-[var(--color-text)] active:bg-[var(--color-selection-press)]"
+          >
+            {key.label}
+          </button>
+        ))}
+      </div>
       {showSearch && (
         <div
           className="absolute top-2 right-2 flex items-center gap-2 rounded-lg px-3 py-2 shadow-lg"

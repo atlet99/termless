@@ -32,5 +32,11 @@ RUN printf '%s\n' 'umask 022' 'export PATH="$HOME/.local/bin:$PATH"' > /etc/prof
     # Written after every command: a crash must not take the shell history with it
     && echo 'PROMPT_COMMAND="history -a"' >> /etc/bash.bashrc
 
+# Claude Code merges these hooks with the user's own: they only report the state of a terminal
+# Made first: COPY would give a directory it creates the mode of the file
+RUN install -d -m 0755 /etc/claude-code
+COPY --chmod=0755 infra/docker/claude-status.sh /usr/local/bin/termless-status
+COPY --chmod=0644 infra/docker/claude-managed-settings.json /etc/claude-code/managed-settings.json
+
 USER node
 WORKDIR /home/node

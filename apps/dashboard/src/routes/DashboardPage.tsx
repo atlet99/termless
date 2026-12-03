@@ -14,15 +14,16 @@
 
 import { focusTerminal, isTerminalKey, useLeaveGuard } from '../lib/terminal-keys'
 import { useTheme } from '../lib/theme'
+import { notifyDesktop, useAgentActivity, type AgentState } from '../lib/agent-activity'
+import { AgentBadge } from '../components/AgentBadge'
 import { NewSessionDialog } from '../components/NewSessionDialog'
 import { sessionLabel } from '../lib/session-label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { AdminPanel } from '../components/AdminPanel'
 import { CommandPalette } from '../components/CommandPalette'
-import { EmbeddedTerminalLayout } from '../components/EmbeddedTerminalLayout'
 import { EnvVarsManager } from '../components/EnvVarsManager'
 import { AuditLog } from '../components/AuditLog'
 import { OfflineBanner } from '../components/OfflineBanner'
@@ -46,6 +47,12 @@ import { api } from '../lib/api'
 import { useNotifications, type NotificationEvent } from '../lib/notifications'
 import { useAuthStore } from '../stores/auth'
 import type { TabColor } from '../lib/tab-order'
+
+// The split layout and its resizing library are loaded by those who use them
+const EmbeddedTerminalLayout = lazy(async () => {
+  const module = await import('../components/EmbeddedTerminalLayout')
+  return { default: module.EmbeddedTerminalLayout }
+})
 
 interface Session {
   id: string
@@ -163,6 +170,19 @@ export function DashboardPage() {
   })
 
   const layoutMode = preferences?.layoutMode ?? 'popup'
+
+  const agents = useAgentActivity((sessions?.length ?? 0) > 0, ({ id, state }) => {
+    const session = sessions?.find((s) => s.id === id)
+    // The terminal in front of the user needs no announcement
+    if (!session || (id === activeSessionId && !document.hidden)) return
+    const message = t(`agent.${state}Alert`, { name: sessionLabel(session) })
+    const show = () => {
+      setRecordingId(null)
+      setActiveSessionId(id)
+    }
+    toast.info(message, { action: { label: t('dashboard.connect'), onClick: show } })
+    notifyDesktop(message, id, show)
+  })
 
   const [asking, setAsking] = useState(false)
   // Ctrl+W and friends belong to the browser: leaving an open terminal asks first
@@ -347,6 +367,7 @@ export function DashboardPage() {
       name: sessionLabel(s),
       tool: s.tool,
       color: s.color,
+      agent: agents.get(s.id),
     }))
 
     return (
@@ -456,14 +477,16 @@ export function DashboardPage() {
           userEmail={user?.email}
         />
         <div className="flex-1">
-          <EmbeddedTerminalLayout
-            sessions={sessions ?? []}
-            activeSessionId={activeSessionId}
-            onSelectSession={setActiveSessionId}
-            onClose={() => {
-              setActiveSessionId(null)
-            }}
-          />
+          <Suspense fallback={null}>
+            <EmbeddedTerminalLayout
+              sessions={sessions ?? []}
+              activeSessionId={activeSessionId}
+              onSelectSession={setActiveSessionId}
+              onClose={() => {
+                setActiveSessionId(null)
+              }}
+            />
+          </Suspense>
         </div>
         {newSessionDialog}
         {settings}
@@ -531,6 +554,7 @@ export function DashboardPage() {
             {activeNav === 'sessions' && (
               <SessionsView
                 sessions={sessions ?? []}
+                agents={agents}
                 templates={templates}
                 onCreateSession={(tool, templateId) => {
                   createSession.mutate({
@@ -572,6 +596,7 @@ export function DashboardPage() {
 
 interface SessionsViewProps {
   sessions: Session[]
+  agents: Map<string, AgentState>
   templates: SessionTemplate[] | undefined
   onCreateSession: (tool: string, templateId?: string) => void
   onConnect: (id: string) => void
@@ -582,6 +607,7 @@ interface SessionsViewProps {
 
 function SessionsView({
   sessions,
+  agents,
   templates,
   onCreateSession,
   onConnect,
@@ -646,6 +672,12 @@ function SessionsView({
           >
             <div className="flex items-center gap-4">
               <ToolBadge tool={session.tool} />
+              {agents.get(session.id) && (
+                <span className="flex items-center gap-1.5 text-xs text-[var(--color-text-dim)]">
+                  <AgentBadge state={agents.get(session.id) ?? 'done'} />
+                  {t(`agent.${agents.get(session.id) ?? 'done'}`)}
+                </span>
+              )}
               {editing === session.id ? (
                 <TabNameInput
                   initial={sessionLabel(session)}
