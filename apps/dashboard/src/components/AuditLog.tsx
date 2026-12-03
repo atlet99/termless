@@ -20,8 +20,9 @@ import { api } from '../lib/api'
 interface AuditEntry {
   id: string
   userId: string
+  user?: { email: string }
   action: string
-  details: Record<string, unknown> | null
+  metadata: Record<string, unknown> | null
   ip: string | null
   createdAt: string
 }
@@ -72,7 +73,7 @@ export function AuditLog() {
     if (to) params.set('to', to)
     const result = await api.get<AuditResponse>(`/api/v1/admin/audit-logs?${params.toString()}`)
     const rows = result.data.map((e) =>
-      [e.createdAt, e.userId, e.action, JSON.stringify(e.details ?? {}), e.ip ?? '']
+      [e.createdAt, e.userId, e.action, JSON.stringify(e.metadata ?? {}), e.ip ?? '']
         .map(escapeCsv)
         .join(','),
     )
@@ -180,7 +181,7 @@ export function AuditLog() {
                   <td className="p-3 whitespace-nowrap">
                     {new Date(entry.createdAt).toLocaleString()}
                   </td>
-                  <td className="p-3 font-mono text-xs">{entry.userId}</td>
+                  <td className="p-3 font-mono text-xs">{entry.user?.email ?? entry.userId}</td>
                   <td className="p-3">
                     <span
                       className="rounded px-1.5 py-0.5 text-xs"
@@ -193,7 +194,7 @@ export function AuditLog() {
                     </span>
                   </td>
                   <td className="p-3 font-mono text-xs text-[var(--color-text-dim)]">
-                    {entry.details ? JSON.stringify(entry.details) : '—'}
+                    {entry.metadata ? JSON.stringify(entry.metadata) : '—'}
                   </td>
                   <td className="p-3 text-xs text-[var(--color-text-dim)]">{entry.ip ?? '—'}</td>
                 </tr>

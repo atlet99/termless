@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import { sessionLabel } from '../lib/session-label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -154,6 +155,11 @@ export function DashboardPage() {
 
   const layoutMode = preferences?.layoutMode ?? 'popup'
 
+  const setFontSize = useMutation({
+    mutationFn: (terminalSize: number) => api.updatePreferences({ terminalSize }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['preferences'] }),
+  })
+
   const handleNewSession = (tool: string, templateId?: string) => {
     createSession.mutate({ tool, ...(templateId !== undefined && { templateId }) })
     setActiveNav('terminal')
@@ -164,7 +170,7 @@ export function DashboardPage() {
     const activeSession = sessions?.find((s) => s.id === activeSessionId)
     const terminalTabs = (sessions ?? []).map((s) => ({
       id: s.id,
-      name: s.name ?? s.id.slice(0, 8),
+      name: sessionLabel(s),
       tool: s.tool,
     }))
 
@@ -209,6 +215,10 @@ export function DashboardPage() {
           />
         </div>
         <TerminalStatusBar
+          fontSize={preferences?.terminalSize ?? 15}
+          onFontSize={(size) => {
+            setFontSize.mutate(size)
+          }}
           onToggleSystem={() => {
             setShowSystem((v) => !v)
           }}
@@ -464,7 +474,7 @@ function SessionsView({
           >
             <div className="flex items-center gap-4">
               <ToolBadge tool={session.tool} />
-              <span className="text-sm text-[var(--color-text)]">{session.name ?? session.id}</span>
+              <span className="text-sm text-[var(--color-text)]">{sessionLabel(session)}</span>
             </div>
             <div className="flex gap-2">
               <button

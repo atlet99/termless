@@ -12,13 +12,14 @@
  * limitations under the License.
  */
 
+import { sessionLabel } from '../lib/session-label'
 import { useState } from 'react'
 import { Group, Panel, Separator } from 'react-resizable-panels'
 import { SessionActions } from './SessionActions'
 import { TerminalView } from './Terminal'
 
 interface EmbeddedTerminalLayoutProps {
-  sessions: { id: string; tool: string; name?: string | null }[]
+  sessions: { id: string; tool: string; name: string | null; createdAt: string }[]
   activeSessionId: string | null
   onSelectSession: (id: string) => void
   onClose: () => void
@@ -86,7 +87,7 @@ export function EmbeddedTerminalLayout({
                   >
                     {session.tool}
                   </span>
-                  <span className="truncate">{session.name ?? session.id}</span>
+                  <span className="truncate">{sessionLabel(session)}</span>
                 </div>
               </button>
             ))}

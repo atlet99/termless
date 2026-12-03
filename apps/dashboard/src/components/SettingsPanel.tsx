@@ -121,7 +121,7 @@ export function SettingsPanel({ preferences, onClose }: SettingsPanelProps) {
               id="fontSize"
               type="range"
               min={12}
-              max={20}
+              max={28}
               value={preferences.terminalSize}
               onChange={(e) => {
                 updatePreferences.mutate({ terminalSize: Number(e.target.value) })

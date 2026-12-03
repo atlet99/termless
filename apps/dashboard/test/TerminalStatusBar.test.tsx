@@ -60,4 +60,12 @@ describe('TerminalStatusBar', () => {
     await user.click(screen.getByText('Kill'))
     expect(onKill).toHaveBeenCalledTimes(1)
   })
+
+  it('changes the font size within its limits', async () => {
+    const onFontSize = vi.fn()
+    render(<TerminalStatusBar tool="BASH" fontSize={12} onFontSize={onFontSize} />)
+    expect(screen.getByRole('button', { name: 'Smaller font' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Larger font' }))
+    expect(onFontSize).toHaveBeenCalledWith(13)
+  })
 })

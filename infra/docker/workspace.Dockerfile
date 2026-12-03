@@ -2,7 +2,7 @@
 FROM node:24-bookworm-slim
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl git less openssh-client sudo tmux \
+    && apt-get install -y --no-install-recommends ca-certificates curl git less openssh-client procps sudo tmux \
     && rm -rf /var/lib/apt/lists/* \
     && npm install -g @anthropic-ai/claude-code opencode-ai \
     && claude --version && opencode --version \

@@ -14,9 +14,9 @@
 
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import { useEffect, useRef } from 'react'
+import { applyTerminalFont } from '../lib/terminal-font'
 import { openTerminalSocket } from '../lib/terminal-socket'
 import { TERMINAL_THEMES } from '../lib/terminal-themes'
 
@@ -33,7 +33,7 @@ export function ShareViewer({ shareToken }: ShareViewerProps) {
     const term = new Terminal({
       cursorBlink: false,
       fontSize: 15,
-      fontFamily: 'JetBrains Mono, Cascadia Code, monospace',
+      fontFamily: 'monospace',
       theme: TERMINAL_THEMES['tokyo-night'] ?? {},
       disableStdin: true,
     })
@@ -46,13 +46,9 @@ export function ShareViewer({ shareToken }: ShareViewerProps) {
 
     term.open(containerRef.current)
 
-    try {
-      term.loadAddon(new WebglAddon())
-    } catch {
-      // WebGL not available
-    }
-
     fitAddon.fit()
+    let disposed = false
+    void applyTerminalFont(term, fitAddon, 'JetBrains Mono', () => disposed)
 
     const connection = openTerminalSocket(term, `/ws/view/${shareToken}`)
 
@@ -70,6 +66,7 @@ export function ShareViewer({ shareToken }: ShareViewerProps) {
     resizeObserver.observe(containerRef.current)
 
     return () => {
+      disposed = true
       resizeObserver.disconnect()
       connection.dispose()
       term.dispose()

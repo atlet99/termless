@@ -21,6 +21,8 @@ interface TerminalStatusBarProps {
   rows?: number
   onKill?: () => void
   onToggleSystem?: () => void
+  fontSize?: number
+  onFontSize?: (size: number) => void
 }
 
 export function TerminalStatusBar({
@@ -30,6 +32,8 @@ export function TerminalStatusBar({
   rows,
   onKill,
   onToggleSystem,
+  fontSize = 15,
+  onFontSize,
 }: TerminalStatusBarProps) {
   return (
     <div className="h-7 flex-shrink-0 bg-[var(--color-surface)] border-t border-[var(--color-border)] flex items-center px-3 gap-3">
@@ -89,6 +93,25 @@ export function TerminalStatusBar({
 
       {/* Right actions */}
       <div className="flex items-center gap-1">
+        {onFontSize &&
+          [
+            { step: -1, text: 'A−', label: 'Smaller font' },
+            { step: 1, text: 'A+', label: 'Larger font' },
+          ].map(({ step, text, label }) => (
+            <button
+              key={step}
+              type="button"
+              aria-label={label}
+              title={`${label} (${String(fontSize)}px)`}
+              disabled={fontSize + step < 12 || fontSize + step > 28}
+              onClick={() => {
+                onFontSize(fontSize + step)
+              }}
+              className="px-2 py-0.5 text-[11px] border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] disabled:opacity-40 transition-colors"
+            >
+              {text}
+            </button>
+          ))}
         {onKill && (
           <button
             type="button"

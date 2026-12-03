@@ -152,6 +152,7 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
           orderBy: { createdAt: 'desc' },
           take: limit,
           skip: offset,
+          include: { user: { select: { email: true } } },
         }),
         prisma.auditLog.count({ where }),
       ])

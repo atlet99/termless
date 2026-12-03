@@ -44,6 +44,8 @@ export function useNotifications(userId: string | null) {
       source.onmessage = (event) => {
         try {
           const parsed = JSON.parse(event.data) as NotificationEvent
+          // The first message only confirms the stream: nothing to tell the user
+          if (parsed.type === 'connected') return
           setEvents((prev) => [...prev.slice(-99), parsed])
         } catch {
           // ignore parse errors

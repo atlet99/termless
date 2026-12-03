@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../lib/api'
@@ -28,6 +29,7 @@ export function LoginPage() {
   const [totpCode, setTotpCode] = useState('')
   const [totp, setTotp] = useState<{ secret?: string; uri?: string } | null>(null)
   const [oidc, setOidc] = useState(false)
+  const [qr, setQr] = useState('')
   const setUser = useAuthStore((s) => s.setUser)
 
   useEffect(() => {
@@ -40,6 +42,15 @@ export function LoginPage() {
         // local login stays available
       })
   }, [])
+
+  useEffect(() => {
+    if (!totp?.uri) return
+    QRCode.toDataURL(totp.uri, { margin: 1, width: 192 })
+      .then(setQr)
+      .catch(() => {
+        // the key below the code can still be typed in
+      })
+  }, [totp?.uri])
 
   const handleSubmit = async (e: SyntheticEvent) => {
     e.preventDefault()
@@ -126,6 +137,13 @@ export function LoginPage() {
           </div>
           {totp && (
             <div>
+              {totp.secret && qr && (
+                <img
+                  src={qr}
+                  alt="QR code of the authenticator key"
+                  className="mx-auto mb-2 rounded"
+                />
+              )}
               {totp.secret && (
                 <p className="mb-2 text-sm text-[var(--color-text-dim)]">
                   {t('auth.totpSetup')}{' '}

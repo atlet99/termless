@@ -15,9 +15,9 @@
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import { useEffect, useRef, useState } from 'react'
+import { applyTerminalFont } from '../lib/terminal-font'
 import { openTerminalSocket } from '../lib/terminal-socket'
 import { TERMINAL_THEMES } from '../lib/terminal-themes'
 
@@ -58,7 +58,7 @@ export function TerminalView({
       cursorBlink: cursorStyle !== 'block',
       cursorStyle: cursorStyle as 'block' | 'underline' | 'bar',
       fontSize,
-      fontFamily: `${fontFamily}, Cascadia Code, monospace`,
+      fontFamily: 'monospace',
       theme: termTheme,
     })
 
@@ -72,12 +72,6 @@ export function TerminalView({
     searchAddonRef.current = searchAddon
 
     term.open(containerRef.current)
-
-    try {
-      term.loadAddon(new WebglAddon())
-    } catch {
-      // WebGL not available, fallback to canvas
-    }
 
     fitAddon.fit()
     termRef.current = term
@@ -120,6 +114,7 @@ export function TerminalView({
     }
 
     connect()
+    void applyTerminalFont(term, fitAddon, fontFamily, () => disposed)
 
     term.onSelectionChange(() => {
       const sel = term.getSelection()

@@ -12,6 +12,7 @@
  * limitations under the License.
  */
 
+import { sessionLabel } from '../lib/session-label'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../lib/api'
@@ -106,7 +107,7 @@ export function ProcessesPage() {
 
               {/* Name */}
               <span className="text-sm text-[var(--color-text)] truncate">
-                {session.name ?? session.id.slice(0, 12)}
+                {sessionLabel(session)}
               </span>
 
               {/* Uptime */}

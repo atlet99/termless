@@ -2,6 +2,9 @@
 termless_dir: /opt/termless
 termless_registry: ghcr.io/atlet99/termless
 
+# Run user terminals under gVisor (runsc) instead of runc
+termless_gvisor: false
+
 # Swap is added to hosts with less memory than this (MB)
 termless_swap_below_mb: 3072
 termless_swap_size: 2G
@@ -14,8 +17,9 @@ termless_docker_daemon_options:
     max-size: 10m
     max-file: "3"
 
-# A third of the memory per user terminal, at most 2 GB
-termless_workspace_memory: "{{ [2048, ansible_facts.memtotal_mb // 3] | min }}m"
+# Memory of a user's terminals, at most 2 GB. Two thirds of the host suits a single user; lower it
+# with REMOTE_APP_WORKSPACE_MEMORY when several work at once
+termless_workspace_memory: "{{ [2048, ansible_facts.memtotal_mb * 2 // 3] | min }}m"
 
 # Files of the repository the server needs; images come from the registry
 termless_files:
