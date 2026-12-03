@@ -2,14 +2,22 @@
 FROM node:24-bookworm-slim
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl git less openssh-client tmux \
+    && apt-get install -y --no-install-recommends ca-certificates curl git less openssh-client sudo tmux \
     && rm -rf /var/lib/apt/lists/* \
     && npm install -g @anthropic-ai/claude-code opencode-ai \
     && claude --version && opencode --version
 
+# sudo works only in the packages profile: elsewhere no-new-privileges disables setuid.
+# It keeps the proxy variables so apt can reach the mirrors
+RUN printf '%s\n' 'node ALL=(ALL) NOPASSWD:ALL' \
+      'Defaults env_keep += "HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy"' \
+      > /etc/sudoers.d/node \
+    && chmod 0440 /etc/sudoers.d/node && visudo -c
+
 # Users install their own npm packages into $HOME, which is a persistent volume
 ENV LANG=C.UTF-8 NPM_CONFIG_PREFIX=/home/node/.local
-RUN echo 'export PATH="$HOME/.local/bin:$PATH"' > /etc/profile.d/termless.sh \
+# docker exec starts with umask 0, which would make every new file world-writable
+RUN printf '%s\n' 'umask 022' 'export PATH="$HOME/.local/bin:$PATH"' > /etc/profile.d/termless.sh \
     && echo 'set -g history-limit 10000' > /etc/tmux.conf
 
 USER node

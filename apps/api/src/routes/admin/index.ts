@@ -16,7 +16,7 @@ import { revokeUserSessions } from '@termless/auth'
 import { ROLE_NAMES, updateUserRoleSchema } from '@termless/shared'
 import { z } from 'zod'
 import type { FastifyInstance } from 'fastify'
-import { runner, sessionPath } from '../../lib/runner.js'
+import { containerProfile, runner, sessionPath } from '../../lib/runner.js'
 import { requireAdminIpAllowlist, requireRole } from '../../plugins/rbac.js'
 
 const createUserSchema = z.object({
@@ -80,6 +80,8 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
       const adminUser = request.user
       if (!adminUser) return reply.code(401).send({ error: 'Unauthorized' })
 
+      const previous = await prisma.user.findUnique({ where: { id }, select: { role: true } })
+      if (!previous) return reply.code(404).send({ error: 'User not found' })
       const user = await prisma.user.update({
         where: { id },
         data: { role },
@@ -87,6 +89,11 @@ export async function registerAdminRoutes(fastify: FastifyInstance) {
       // The role is cached in the Redis session
       if (process.env.REDIS_URL) await revokeUserSessions(process.env.REDIS_URL, id)
       void fastify.audit(adminUser.id, 'admin.user.updateRole', { userId: id, role }, request.ip)
+      // Granted or revoked sudo applies now: running processes and live terminals end here.
+      // Saving the same role again repeats the removal, in case the runner failed the first time
+      if (previous.role === role || containerProfile(previous.role) !== containerProfile(role)) {
+        await runner('DELETE', `/users/${id}/container`)
+      }
       return { id: user.id, role: user.role }
     },
   )

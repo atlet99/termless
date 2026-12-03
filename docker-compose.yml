@@ -33,6 +33,9 @@ services:
       WORKSPACE_IMAGE: termless-workspace:latest
       WORKSPACE_NETWORK: ${COMPOSE_PROJECT_NAME}_workspaces
       DISK_QUOTA_MB: ${DISK_QUOTA_MB:-1024}
+      EGRESS_CONTAINER: ${COMPOSE_PROJECT_NAME}-egress
+      WORKSPACE_RUNTIME: ${WORKSPACE_RUNTIME:-}
+      WORKSPACE_SUBNET_PREFIX: ${WORKSPACE_SUBNET_PREFIX:-10.213}
       WORKSPACE_MEMORY: ${WORKSPACE_MEMORY:-2g}
       WORKSPACE_CPUS: ${WORKSPACE_CPUS:-2}
       WORKSPACE_PIDS: ${WORKSPACE_PIDS:-512}
@@ -41,6 +44,8 @@ services:
     depends_on:
       workspace-image:
         condition: service_completed_successfully
+      egress:
+        condition: service_healthy
     networks:
       - runner
 
@@ -52,6 +57,22 @@ services:
     image: termless-workspace:latest
     command: ["true"]
     network_mode: none
+
+  # The only way out of user containers; the runner joins it to each user's private network
+  egress:
+    build:
+      context: infra/egress
+    restart: unless-stopped
+    container_name: ${COMPOSE_PROJECT_NAME}-egress
+    volumes:
+      - ./infra/egress/allowlist.txt:/etc/squid/allowlist.txt:ro
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "3128"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - egress
 
   dashboard:
     build:
@@ -124,4 +145,6 @@ networks:
   termless:
     driver: bridge
   runner:
+    driver: bridge
+  egress:
     driver: bridge

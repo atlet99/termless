@@ -24,6 +24,7 @@ import {
   gitStatus,
   killSession,
   listFiles,
+  removeContainer,
   RunnerError,
   sendCommand,
 } from './docker.js'
@@ -39,6 +40,7 @@ const workspaceParameters = z.object({ userId, workspace: workspaceName })
 const sessionBody = z.object({
   tool: z.enum(['BASH', 'CLAUDE', 'OPENCODE']),
   env: z.record(z.string().regex(/^[A-Z_a-z]\w*$/), z.string()).default({}),
+  profile: z.enum(['base', 'packages']).default('base'),
   workspace: workspaceName.optional(),
 })
 
@@ -80,6 +82,12 @@ export async function buildServer(token: string, logger: FastifyServerOptions['l
   await app.register(websocket)
 
   app.get('/health', async () => ({ status: 'ok' }))
+
+  // Stops everything the user runs; the next session starts from a clean image
+  app.delete('/users/:userId/container', async (request) => {
+    await removeContainer(z.object({ userId }).parse(request.params).userId)
+    return { ok: true }
+  })
 
   app.put('/users/:userId/sessions/:name', async (request) => {
     const parameters = sessionParameters.parse(request.params)

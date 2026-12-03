@@ -13,6 +13,7 @@
  */
 
 import { execFile } from 'node:child_process'
+import { randomInt } from 'node:crypto'
 import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
@@ -20,9 +21,26 @@ const execFileAsync = promisify(execFile)
 const IMAGE = process.env.WORKSPACE_IMAGE ?? 'termless-workspace:latest'
 const NETWORK = process.env.WORKSPACE_NETWORK ?? 'termless_workspaces'
 const DISK_QUOTA_MB = Number(process.env.DISK_QUOTA_MB) || 1024
+const SUBNET_PREFIX = process.env.WORKSPACE_SUBNET_PREFIX ?? '10.213'
+// eslint-disable-next-line sonarjs/no-clear-text-protocols -- forward proxy on a private network
+const PROXY_URL = 'http://egress:3128'
 export const HOME = '/home/node'
 
 export type Tool = 'BASH' | 'CLAUDE' | 'OPENCODE'
+export type Profile = 'base' | 'packages'
+
+// What apt and dpkg need as root inside the container; sudo there is full root of that container
+const PACKAGE_CAPABILITIES = [
+  'AUDIT_WRITE',
+  'CHOWN',
+  'DAC_OVERRIDE',
+  'FOWNER',
+  'FSETID',
+  'KILL',
+  'SETFCAP',
+  'SETGID',
+  'SETUID',
+]
 
 // The shell stays after the tool exits, so the session and its scrollback survive
 const TOOL_COMMANDS: Record<Tool, string[]> = {
@@ -42,7 +60,40 @@ export class RunnerError extends Error {
 
 export const containerName = (userId: string) => `termless-user-${userId}`
 
-export function containerRunCommand(userId: string): string[] {
+/** With an egress proxy every user gets a private network, so containers cannot see each other. */
+const networkName = (userId: string) =>
+  process.env.EGRESS_CONTAINER ? `${NETWORK}-${userId}` : NETWORK
+
+const containerSpec = (userId: string, profile: Profile) => `${profile}:${networkName(userId)}`
+
+function profileArguments(profile: Profile): string[] {
+  // setuid binaries, including sudo, work only in the packages profile
+  if (profile === 'base') return ['--security-opt', 'no-new-privileges']
+  return PACKAGE_CAPABILITIES.flatMap((capability) => ['--cap-add', capability])
+}
+
+function proxyArguments(): string[] {
+  if (!process.env.EGRESS_CONTAINER) return []
+  const variables = {
+    HTTP_PROXY: PROXY_URL,
+    HTTPS_PROXY: PROXY_URL,
+    NO_PROXY: 'localhost,127.0.0.1',
+  }
+  return [
+    ...Object.entries(variables).flatMap(([key, value]) => [
+      '--env',
+      `${key}=${value}`,
+      '--env',
+      `${key.toLowerCase()}=${value}`,
+    ]),
+    // Node's fetch ignores proxy variables without this
+    '--env',
+    'NODE_USE_ENV_PROXY=1',
+  ]
+}
+
+export function containerRunCommand(userId: string, profile: Profile = 'base'): string[] {
+  const runtime = process.env.WORKSPACE_RUNTIME
   return [
     'run',
     '--detach',
@@ -53,14 +104,16 @@ export function containerRunCommand(userId: string): string[] {
     'termless',
     '--label',
     `termless.user=${userId}`,
+    '--label',
+    `termless.spec=${containerSpec(userId, profile)}`,
     '--restart',
     'unless-stopped',
+    ...(runtime ? ['--runtime', runtime] : []),
     '--user',
     'node',
     '--cap-drop',
     'ALL',
-    '--security-opt',
-    'no-new-privileges',
+    ...profileArguments(profile),
     '--memory',
     process.env.WORKSPACE_MEMORY ?? '2g',
     '--cpus',
@@ -68,7 +121,8 @@ export function containerRunCommand(userId: string): string[] {
     '--pids-limit',
     process.env.WORKSPACE_PIDS ?? '512',
     '--network',
-    NETWORK,
+    networkName(userId),
+    ...proxyArguments(),
     '--volume',
     `termless-home-${userId}:${HOME}`,
     IMAGE,
@@ -100,30 +154,91 @@ const succeeds = (arguments_: string[]) =>
 export const exec = (userId: string, arguments_: string[]) =>
   docker(['exec', containerName(userId), ...arguments_])
 
-async function ensureNetwork(): Promise<void> {
-  if (await succeeds(['network', 'inspect', NETWORK])) return
+const networkExists = (name: string) => succeeds(['network', 'inspect', name])
+
+async function createSharedNetwork(name: string): Promise<void> {
   // Containers of different users must not reach each other
-  const created = await succeeds([
-    'network',
-    'create',
-    '--opt',
-    'com.docker.network.bridge.enable_icc=false',
-    NETWORK,
-  ])
-  if (!created) await docker(['network', 'inspect', NETWORK])
+  const options = ['--opt', 'com.docker.network.bridge.enable_icc=false']
+  await docker(['network', 'create', ...options, name]).catch(async (error: unknown) => {
+    if (!(await networkExists(name))) throw error
+  })
 }
 
-export async function ensureContainer(userId: string): Promise<void> {
+/** No route to the internet or the host: the egress proxy is the only peer. */
+async function createIsolatedNetwork(name: string, attempts = 20): Promise<void> {
+  // Explicit /28 subnets: Docker's default pools run out after about 30 networks
+  const subnet = `${SUBNET_PREFIX}.${randomInt(256)}.${randomInt(16) * 16}/28`
+  const options = [
+    '--internal',
+    '--opt',
+    'com.docker.network.bridge.gateway_mode_ipv4=isolated',
+    '--subnet',
+    subnet,
+  ]
+  try {
+    await docker(['network', 'create', ...options, name])
+  } catch (error) {
+    if (await networkExists(name)) return
+    if (attempts <= 1) throw error
+    await createIsolatedNetwork(name, attempts - 1)
+  }
+}
+
+async function ensureNetwork(userId: string): Promise<void> {
+  const name = networkName(userId)
+  const proxy = process.env.EGRESS_CONTAINER
+  const exists = await networkExists(name)
+  if (!proxy) {
+    if (!exists) await createSharedNetwork(name)
+    return
+  }
+  if (!exists) await createIsolatedNetwork(name)
+  // Repeated every time: a recreated proxy container has lost its networks
+  await docker(['network', 'connect', '--alias', 'egress', name, proxy]).catch((error: unknown) => {
+    if (!(error as Error).message.includes('already exists')) throw error
+  })
+}
+
+async function containerLabel(userId: string): Promise<string | undefined> {
+  const format = '{{index .Config.Labels "termless.spec"}}'
+  try {
+    const label = await docker(['container', 'inspect', '--format', format, containerName(userId)])
+    return label.trim()
+  } catch {
+    return
+  }
+}
+
+// Packages vanish with the container; this user script brings them back
+const SETUP_SCRIPT =
+  'if [ -x ~/.termless/setup.sh ]; then ~/.termless/setup.sh > ~/.termless/setup.log 2>&1; fi'
+
+/**
+ * Without a profile an existing container is kept as it is; only session creation, which knows the
+ * owner's role, replaces a container of another profile. $HOME survives the replacement.
+ */
+export async function ensureContainer(userId: string, profile?: Profile): Promise<void> {
   const name = containerName(userId)
-  if (await succeeds(['container', 'inspect', name])) {
+  const current = await containerLabel(userId)
+  const wanted = profile ?? (current?.startsWith('packages:') ? 'packages' : 'base')
+  await ensureNetwork(userId)
+  if (current === containerSpec(userId, wanted)) {
     await docker(['start', name])
     return
   }
-  await ensureNetwork()
-  // A parallel request may have created it first
-  await docker(containerRunCommand(userId)).catch(async (error: unknown) => {
+  if (current !== undefined) await removeContainer(userId)
+  try {
+    await docker(containerRunCommand(userId, wanted))
+  } catch (error) {
+    // A parallel request may have created it first
     if (!(await succeeds(['start', name]))) throw error
-  })
+    return
+  }
+  await docker(['exec', '--detach', name, 'bash', '-lc', SETUP_SCRIPT])
+}
+
+export async function removeContainer(userId: string): Promise<void> {
+  await docker(['rm', '--force', containerName(userId)])
 }
 
 const hasSession = (userId: string, name: string) =>
@@ -132,11 +247,12 @@ const hasSession = (userId: string, name: string) =>
 export interface SessionSpec {
   tool: Tool
   env: Record<string, string>
+  profile: Profile
   workspace?: string | undefined
 }
 
 export async function ensureSession(userId: string, name: string, spec: SessionSpec) {
-  await ensureContainer(userId)
+  await ensureContainer(userId, spec.profile)
   if (await hasSession(userId, name)) return
 
   const usage = await exec(userId, ['du', '-sm', HOME])

@@ -15,7 +15,7 @@
 import { decryptEnvVariable } from '@termless/shared'
 import WebSocket from 'ws'
 
-import type { Session } from '@prisma/client'
+import type { Role, Session } from '@prisma/client'
 import type { FastifyInstance } from 'fastify'
 
 const runnerUrl = () => process.env.RUNNER_URL ?? 'http://localhost:3001'
@@ -59,13 +59,23 @@ export async function runner<T = { ok: boolean }>(
 export const sessionPath = (session: Pick<Session, 'userId' | 'tmuxSession'>) =>
   `/users/${session.userId}/sessions/${session.tmuxSession}`
 
+/** Roles allowed to install system packages inside their own container. */
+export const containerProfile = (role: Role) =>
+  role === 'OPERATOR' || role === 'ADMIN' ? 'packages' : 'base'
+
 /** Idempotent: creates the container and tmux session again after a restart of either. */
 export async function ensureTerminal(fastify: FastifyInstance, session: Session): Promise<void> {
+  // The owner's current role from the database: viewers and invitees attach to others' sessions
+  const owner = await fastify.prisma.user.findUnique({
+    where: { id: session.userId },
+    select: { role: true },
+  })
   const variables = await fastify.prisma.userEnvVar.findMany({ where: { userId: session.userId } })
   const env = Object.fromEntries(variables.map((v) => [v.name, decryptEnvVariable(v.encryptedVal)]))
   await runner('PUT', sessionPath(session), {
     tool: session.tool,
     env,
+    profile: containerProfile(owner?.role ?? 'VIEWER'),
     ...(session.workspace ? { workspace: session.workspace } : {}),
   })
 }
