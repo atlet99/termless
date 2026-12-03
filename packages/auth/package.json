@@ -21,7 +21,6 @@
   "dependencies": {
     "@termless/shared": "workspace:*",
     "argon2": "^0.44.0",
-    "openid-client": "^6.9.1",
     "otpauth": "^9.6.0",
     "redis": "^5.12.4"
   },

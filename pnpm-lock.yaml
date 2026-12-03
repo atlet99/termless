@@ -414,9 +414,6 @@ importers:
       argon2:
         specifier: ^0.44.0
         version: 0.44.0
-      openid-client:
-        specifier: ^6.9.1
-        version: 6.9.1
       otpauth:
         specifier: ^9.6.0
         version: 9.6.0
