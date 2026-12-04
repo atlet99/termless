@@ -40,7 +40,7 @@ trap 'rm -f "$askpass"' EXIT
 printf '#!/bin/sh\nexec security find-generic-password -s "$TERMLESS_KEYCHAIN_ITEM" -w\n' >"$askpass"
 chmod 700 "$askpass"
 
-control=termless
+control=termless persist=120
 remote() {
   TERMLESS_KEYCHAIN_ITEM=$item SSH_ASKPASS=$askpass SSH_ASKPASS_REQUIRE=force \
     ssh -o StrictHostKeyChecking=accept-new -o NumberOfPasswordPrompts=1 \
@@ -68,7 +68,8 @@ case ${1:-} in
     [ $# -ge 3 ] || usage
     forward=127.0.0.1:$2:127.0.0.1:$2
     shift 2
-    control=tl-tun
+    # No idle limit: a forwarding alone does not count as use, and a backup may come before the pull
+    control=tl-tun persist=yes
     remote -O exit 2>/dev/null || true
     remote -f -N -o ExitOnForwardFailure=yes -R "$forward"
     trap 'remote -O exit 2>/dev/null || true; rm -f "$askpass"' EXIT

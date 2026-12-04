@@ -80,8 +80,11 @@ secrets-scan:  ## Scan for secrets with Gitleaks
 	@gitleaks detect --source . --redact --verbose
 	$(call log_ok, "No secrets found")
 
-check-all: lint typecheck test build-ts i18n-check license-check peers-check docs-lint knip packages-audit  ## Run all checks (lint, typecheck, test, build, i18n, license, peers, docs, knip, audit)
+check-all: lint typecheck test remote-test build-ts i18n-check license-check peers-check docs-lint knip packages-audit  ## Run all checks (lint, typecheck, test, build, i18n, license, peers, docs, knip, audit)
 	$(call log_section, "All checks passed!")
+
+remote-test:  ## Check the server access script, without a server
+	@sh hack/test-remote.sh
 
 peers-check:  ## Check for peer dependency issues
 	$(call log_step, "Checking peer dependencies")
@@ -97,4 +100,4 @@ fix-all: lint-fix license-fix  ## Auto-fix all auto-fixable issues (lint, format
 ci: check-all  ## Alias for check-all (CI pipeline)
 	$(call log_section, "CI pipeline passed!")
 
-.PHONY: i18n-check license-check license-add license-fix knip docs-lint packages-sort packages-audit packages-dedupe shellcheck hadolint yamllint secrets-scan check-all peers-check fix-all ci
+.PHONY: i18n-check remote-test license-check license-add license-fix knip docs-lint packages-sort packages-audit packages-dedupe shellcheck hadolint yamllint secrets-scan check-all peers-check fix-all ci
