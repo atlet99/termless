@@ -123,24 +123,26 @@ export function EnvVarsManager() {
         <Loading />
       ) : (
         <div className="space-y-2">
-          {envVars?.map((v) => (
-            <Item
-              key={v.id}
-              actions={
-                <DeleteButton
-                  name={v.name}
-                  onDelete={() => {
-                    deleteEnvVar.mutate(v.name)
-                  }}
-                />
-              }
-            >
-              <div className="break-all text-sm font-mono text-[var(--color-text)]">{v.name}</div>
-              <div className="mt-1 text-xs font-mono text-[var(--color-text-dim)]">
-                {v.maskedValue}
-              </div>
-            </Item>
-          ))}
+          <ul className="space-y-2">
+            {envVars?.map((v) => (
+              <Item
+                key={v.id}
+                actions={
+                  <DeleteButton
+                    name={v.name}
+                    onDelete={() => {
+                      deleteEnvVar.mutate(v.name)
+                    }}
+                  />
+                }
+              >
+                <div className="break-all text-sm font-mono text-[var(--color-text)]">{v.name}</div>
+                <div className="mt-1 text-xs font-mono text-[var(--color-text-dim)]">
+                  {v.maskedValue}
+                </div>
+              </Item>
+            ))}
+          </ul>
           {envVars?.length === 0 && <Empty>{t('envVars.empty')}</Empty>}
         </div>
       )}

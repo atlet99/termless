@@ -97,6 +97,9 @@ browser's back button goes where you came from, and the browser tab is named aft
 anything asks first. When the sign-in expires the sign-in page appears and returns to the same
 place. The interface starts in the browser's language (English or Russian).
 
+Until a theme is chosen the interface follows the system's. Keyboard users can skip the navigation
+with the first *Tab* press; on a phone *Escape* closes the menu.
+
 ## Two terminals side by side
 
 The ◫ button of the tab bar shows a neighbouring terminal beside the active one (above and below on

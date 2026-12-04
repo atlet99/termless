@@ -153,11 +153,21 @@ export function AuditLog() {
                 className="sticky top-0 bg-[var(--color-surface)] text-[var(--color-text-dim)]"
                 style={{ borderBottom: '1px solid var(--color-border)' }}
               >
-                <th className="p-3">{t('audit.time')}</th>
-                <th className="p-3">{t('audit.user')}</th>
-                <th className="p-3">{t('audit.action')}</th>
-                <th className="p-3">{t('audit.details')}</th>
-                <th className="p-3">{t('audit.ip')}</th>
+                <th scope="col" className="p-3">
+                  {t('audit.time')}
+                </th>
+                <th scope="col" className="p-3">
+                  {t('audit.user')}
+                </th>
+                <th scope="col" className="p-3">
+                  {t('audit.action')}
+                </th>
+                <th scope="col" className="p-3">
+                  {t('audit.details')}
+                </th>
+                <th scope="col" className="p-3">
+                  {t('audit.ip')}
+                </th>
               </tr>
             </thead>
             <tbody>

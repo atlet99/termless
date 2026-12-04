@@ -56,12 +56,12 @@ export function Page({ title, hint, actions, children }: PageProps) {
 /** One entry of a list: what it is on the left, what can be done with it on the right. */
 export function Item({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   return (
-    <div
+    <li
       className={`${CARD} flex flex-wrap items-center gap-3 transition-colors hover:border-[var(--color-accent)]`}
     >
       <div className="flex-1 min-w-48">{children}</div>
       <div className="flex flex-wrap items-center gap-2">{actions}</div>
-    </div>
+    </li>
   )
 }
 

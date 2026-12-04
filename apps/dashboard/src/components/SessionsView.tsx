@@ -106,74 +106,78 @@ export function SessionsView({
       )}
 
       <div className="space-y-2">
-        {sessions.map((session) => {
-          const agent = agents.get(session.id)
-          return (
-            <Item
-              key={session.id}
-              actions={
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onConnect(session.id)
-                    }}
-                    className={CHIP}
-                  >
-                    {t('dashboard.connect')}
-                  </button>
-                  <button
-                    type="button"
-                    className={QUIET}
-                    onClick={() => {
-                      setEditing(session.id)
-                    }}
-                  >
-                    {t('session.rename')}
-                  </button>
-                  <button
-                    type="button"
-                    className={`${QUIET} hover:border-[var(--color-red)] hover:text-[var(--color-red)]`}
-                    onClick={() => {
-                      onDelete(session.id)
-                    }}
-                  >
-                    {t('dashboard.delete')}
-                  </button>
-                </>
-              }
-            >
-              <div className="flex flex-wrap items-center gap-3">
-                <ToolBadge tool={session.tool} />
-                {editing === session.id ? (
-                  <TabNameInput
-                    initial={sessionLabel(session)}
-                    label={t('session.renamePrompt')}
-                    onDone={(name) => {
-                      setEditing(null)
-                      if (name !== undefined) onRename(session.id, name)
-                    }}
-                  />
-                ) : (
-                  <span className="text-sm text-[var(--color-text)]">{sessionLabel(session)}</span>
-                )}
-                {agent && (
-                  <span className="flex items-center gap-1.5 text-xs text-[var(--color-text-dim)]">
-                    <AgentBadge state={agent} />
-                    {t(`agent.${agent}`)}
-                  </span>
-                )}
-              </div>
-              <div className="mt-1 flex flex-wrap gap-4 text-xs text-[var(--color-text-dim)]">
-                <span className="font-mono">~/{session.workspace ?? ''}</span>
-                <span>{t('session.age', { time: elapsed(session.createdAt) })}</span>
-                {session.lastSeenAt !== null && (
-                  <span>{t('session.seen', { time: elapsed(session.lastSeenAt) })}</span>
-                )}
-              </div>
-            </Item>
-          )
-        })}
+        <ul className="space-y-2">
+          {sessions.map((session) => {
+            const agent = agents.get(session.id)
+            return (
+              <Item
+                key={session.id}
+                actions={
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onConnect(session.id)
+                      }}
+                      className={CHIP}
+                    >
+                      {t('dashboard.connect')}
+                    </button>
+                    <button
+                      type="button"
+                      className={QUIET}
+                      onClick={() => {
+                        setEditing(session.id)
+                      }}
+                    >
+                      {t('session.rename')}
+                    </button>
+                    <button
+                      type="button"
+                      className={`${QUIET} hover:border-[var(--color-red)] hover:text-[var(--color-red)]`}
+                      onClick={() => {
+                        onDelete(session.id)
+                      }}
+                    >
+                      {t('dashboard.delete')}
+                    </button>
+                  </>
+                }
+              >
+                <div className="flex flex-wrap items-center gap-3">
+                  <ToolBadge tool={session.tool} />
+                  {editing === session.id ? (
+                    <TabNameInput
+                      initial={sessionLabel(session)}
+                      label={t('session.renamePrompt')}
+                      onDone={(name) => {
+                        setEditing(null)
+                        if (name !== undefined) onRename(session.id, name)
+                      }}
+                    />
+                  ) : (
+                    <span className="text-sm text-[var(--color-text)]">
+                      {sessionLabel(session)}
+                    </span>
+                  )}
+                  {agent && (
+                    <span className="flex items-center gap-1.5 text-xs text-[var(--color-text-dim)]">
+                      <AgentBadge state={agent} />
+                      {t(`agent.${agent}`)}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 flex flex-wrap gap-4 text-xs text-[var(--color-text-dim)]">
+                  <span className="font-mono">~/{session.workspace ?? ''}</span>
+                  <span>{t('session.age', { time: elapsed(session.createdAt) })}</span>
+                  {session.lastSeenAt !== null && (
+                    <span>{t('session.seen', { time: elapsed(session.lastSeenAt) })}</span>
+                  )}
+                </div>
+              </Item>
+            )
+          })}
+        </ul>
         {sessions.length === 0 && (
           <Empty>
             {t('dashboard.noSessions')}

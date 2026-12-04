@@ -170,35 +170,39 @@ export function WorkspaceManager({ onOpen }: WorkspaceManagerProps) {
         <Loading />
       ) : (
         <div className="space-y-2">
-          {workspaces?.map((ws) => (
-            <Item
-              key={ws.id}
-              actions={
-                <>
-                  {onOpen && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onOpen(ws.id, ws.name)
+          <ul className="space-y-2">
+            {workspaces?.map((ws) => (
+              <Item
+                key={ws.id}
+                actions={
+                  <>
+                    {onOpen && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpen(ws.id, ws.name)
+                        }}
+                        className={CHIP}
+                      >
+                        {t('workspaces.open')}
+                      </button>
+                    )}
+                    <DeleteButton
+                      name={ws.name}
+                      onDelete={() => {
+                        deleteWorkspace.mutate(ws.id)
                       }}
-                      className={CHIP}
-                    >
-                      {t('workspaces.open')}
-                    </button>
-                  )}
-                  <DeleteButton
-                    name={ws.name}
-                    onDelete={() => {
-                      deleteWorkspace.mutate(ws.id)
-                    }}
-                  />
-                </>
-              }
-            >
-              <div className="text-sm text-[var(--color-text)]">{ws.name}</div>
-              <div className="mt-1 text-xs font-mono text-[var(--color-text-dim)]">~/{ws.name}</div>
-            </Item>
-          ))}
+                    />
+                  </>
+                }
+              >
+                <div className="text-sm text-[var(--color-text)]">{ws.name}</div>
+                <div className="mt-1 text-xs font-mono text-[var(--color-text-dim)]">
+                  ~/{ws.name}
+                </div>
+              </Item>
+            ))}
+          </ul>
           {workspaces?.length === 0 && <Empty>{t('workspaces.empty')}</Empty>}
         </div>
       )}

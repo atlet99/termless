@@ -45,7 +45,8 @@ h2 {
 
 /* A field is marked only after the person has used it (guide: validate-input-after-interaction) */
 input:not([type="range"], [type="checkbox"], [type="radio"]):user-invalid,
-textarea:user-invalid {
+textarea:user-invalid,
+[aria-invalid="true"] {
   border-color: var(--color-red);
 }
 

@@ -24,6 +24,8 @@ export default defineConfig({
   use: {
     baseURL: process.env.E2E_URL ?? 'http://localhost:8090',
     viewport: { width: 1400, height: 850 },
+    // The interface follows the system until a theme is chosen
+    colorScheme: 'dark',
     screenshot: 'only-on-failure',
   },
 })

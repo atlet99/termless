@@ -16,8 +16,11 @@ import { useEffect, useState } from 'react'
 
 const KEY = 'termless_theme'
 
+/** The chosen theme; until there is a choice, the one the system asks for. */
 export function savedDark(): boolean {
-  return localStorage.getItem(KEY) !== 'light'
+  const chosen = localStorage.getItem(KEY)
+  if (chosen) return chosen !== 'light'
+  return typeof matchMedia !== 'function' || !matchMedia('(prefers-color-scheme: light)').matches
 }
 
 export function applyTheme(dark: boolean) {
@@ -33,12 +36,13 @@ export function useTheme(): [boolean, () => void] {
   const [dark, setDark] = useState(savedDark)
   useEffect(() => {
     applyTheme(dark)
-    localStorage.setItem(KEY, dark ? 'dark' : 'light')
   }, [dark])
   return [
     dark,
     () => {
-      setDark((value) => !value)
+      // Only a choice is remembered: without one the system keeps deciding
+      localStorage.setItem(KEY, dark ? 'light' : 'dark')
+      setDark(!dark)
     },
   ]
 }

@@ -14,6 +14,7 @@
 
 import { focusTerminal, isTerminalKey, useLeaveGuard } from '../lib/terminal-keys'
 import { useTheme } from '../lib/theme'
+import { useDrawerFocus } from '../lib/drawer-focus'
 import { usePageTitle } from '../lib/page-title'
 import { notifyDesktop, useAgentActivity } from '../lib/agent-activity'
 import { NewSessionDialog } from '../components/NewSessionDialog'
@@ -118,6 +119,7 @@ export function DashboardPage() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [isDark, toggleTheme] = useTheme()
   const [menuOpen, setMenuOpen] = useState(false)
+  const drawer = useDrawerFocus(menuOpen)
   const [splitChoice, setSplitChoice] = useState<string | null>(null)
   const { events: notifications, connected } = useNotifications(user?.id ?? null)
   const lastToastedRef = useRef<NotificationEvent | undefined>(undefined)
@@ -158,6 +160,7 @@ export function DashboardPage() {
       if (e.key === 'Escape') {
         setShowPalette(false)
         setShowSettings(false)
+        setMenuOpen(false)
       }
     }
     window.addEventListener('keydown', handler)
@@ -196,13 +199,14 @@ export function DashboardPage() {
       name?: string
       place?: Place | undefined
     }) => {
-      // Cloning takes a while: say so, the dialog is already gone
-      const waiting = place && 'clone' in place ? toast.loading(t('session.cloning')) : undefined
+      // A new container or a clone takes a while, and the dialog is already gone
+      const cloning = place !== undefined && 'clone' in place
+      const waiting = toast.loading(t(cloning ? 'session.cloning' : 'session.starting'))
       try {
         const where = await preparePlace(place)
         return await api.post<{ id: string }>('/api/v1/sessions', { ...body, ...where })
       } finally {
-        if (waiting !== undefined) toast.dismiss(waiting)
+        toast.dismiss(waiting)
       }
     },
     onSuccess: async (created) => {
@@ -577,6 +581,17 @@ export function DashboardPage() {
   // Main dashboard layout — sidebar + topbar + content
   return (
     <div className="h-screen flex flex-col bg-[var(--color-bg)]">
+      {/* First in the tab order, seen only when it has the keyboard. The address names the section,
+          so it moves the focus instead of following a link */}
+      <button
+        type="button"
+        onClick={() => {
+          document.getElementById('content')?.focus()
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:px-4 focus:py-2 focus:bg-[var(--color-accent)] focus:text-[var(--color-text-inverse)]"
+      >
+        {t('common.skip')}
+      </button>
       <TopBar
         onLogout={() => {
           void logout()
@@ -610,6 +625,7 @@ export function DashboardPage() {
         {/* On narrow screens the navigation is a drawer over the page */}
         <div
           className={`${menuOpen ? 'flex fixed left-0 bottom-0 top-16 z-40' : 'hidden'} md:static md:flex`}
+          ref={drawer}
         >
           <Sidebar
             active={activeNav}
@@ -627,7 +643,13 @@ export function DashboardPage() {
         </div>
         {newSessionDialog}
 
-        <main className="flex-1 overflow-y-auto">
+        {/* What lies behind the open drawer takes neither focus nor clicks */}
+        <main
+          id="content"
+          tabIndex={-1}
+          inert={menuOpen}
+          className="flex-1 overflow-y-auto outline-none"
+        >
           {/* Page content */}
           <div className="p-3 md:p-6">
             {activeNav === 'sessions' && (

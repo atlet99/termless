@@ -13,7 +13,7 @@
  */
 
 import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { savedDark, useTheme } from '../src/lib/theme'
 
 describe('useTheme', () => {
@@ -25,5 +25,14 @@ describe('useTheme', () => {
     })
     expect(document.documentElement.dataset.theme).toBe('light')
     expect(savedDark()).toBe(false)
+  })
+
+  it('follows the system until there is a choice', () => {
+    localStorage.clear()
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    expect(savedDark()).toBe(false)
+    localStorage.setItem('termless_theme', 'dark')
+    expect(savedDark()).toBe(true)
+    vi.unstubAllGlobals()
   })
 })

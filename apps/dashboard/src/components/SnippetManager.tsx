@@ -127,36 +127,38 @@ export function SnippetManager() {
         <Loading />
       ) : (
         <div className="space-y-2">
-          {snippets?.map((s) => (
-            <Item
-              key={s.id}
-              actions={
-                <DeleteButton
-                  name={s.name}
-                  onDelete={() => {
-                    deleteSnippet.mutate(s.id)
-                  }}
-                />
-              }
-            >
-              <div className="text-sm text-[var(--color-text)]">{s.name}</div>
-              <div className="mt-1 break-all text-xs font-mono text-[var(--color-accent)]">
-                {s.command}
-              </div>
-              {s.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1 mt-2">
-                  {s.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-1.5 py-0.5 rounded text-xs bg-[var(--color-surface-3)] text-[var(--color-text-dim)]"
-                    >
-                      {tag}
-                    </span>
-                  ))}
+          <ul className="space-y-2">
+            {snippets?.map((s) => (
+              <Item
+                key={s.id}
+                actions={
+                  <DeleteButton
+                    name={s.name}
+                    onDelete={() => {
+                      deleteSnippet.mutate(s.id)
+                    }}
+                  />
+                }
+              >
+                <div className="text-sm text-[var(--color-text)]">{s.name}</div>
+                <div className="mt-1 break-all text-xs font-mono text-[var(--color-accent)]">
+                  {s.command}
                 </div>
-              )}
-            </Item>
-          ))}
+                {s.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {s.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-1.5 py-0.5 rounded text-xs bg-[var(--color-surface-3)] text-[var(--color-text-dim)]"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </Item>
+            ))}
+          </ul>
           {snippets?.length === 0 && <Empty>{t('snippets.empty')}</Empty>}
         </div>
       )}

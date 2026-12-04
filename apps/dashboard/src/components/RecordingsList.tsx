@@ -82,49 +82,51 @@ export function RecordingsList() {
         <Loading />
       ) : (
         <div className="space-y-2">
-          {recordings?.map((rec) => {
-            const title = rec.title ?? new Date(rec.createdAt).toLocaleString(i18n.language)
-            return (
-              <Item
-                key={rec.id}
-                actions={
-                  <>
-                    <button
-                      type="button"
-                      className={QUIET}
-                      onClick={() => {
-                        setPlaying((id) => (id === rec.id ? null : rec.id))
-                      }}
-                    >
-                      {playing === rec.id ? t('common.close') : t('recordings.play')}
-                    </button>
-                    <a
-                      href={`/api/v1/recordings/${rec.id}/stream`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={QUIET}
-                    >
-                      {t('recordings.download')}
-                    </a>
-                    <DeleteButton
-                      name={title}
-                      onDelete={() => {
-                        setPlaying(null)
-                        deleteRecording.mutate(rec.id)
-                      }}
-                    />
-                  </>
-                }
-              >
-                <div className="text-sm text-[var(--color-text)]">{title}</div>
-                <div className="flex flex-wrap gap-4 mt-1 text-xs text-[var(--color-text-dim)]">
-                  <span>{formatDuration(rec.duration)}</span>
-                  <span>{formatBytes(rec.sizeBytes)}</span>
-                  <span>{new Date(rec.createdAt).toLocaleString(i18n.language)}</span>
-                </div>
-              </Item>
-            )
-          })}
+          <ul className="space-y-2">
+            {recordings?.map((rec) => {
+              const title = rec.title ?? new Date(rec.createdAt).toLocaleString(i18n.language)
+              return (
+                <Item
+                  key={rec.id}
+                  actions={
+                    <>
+                      <button
+                        type="button"
+                        className={QUIET}
+                        onClick={() => {
+                          setPlaying((id) => (id === rec.id ? null : rec.id))
+                        }}
+                      >
+                        {playing === rec.id ? t('common.close') : t('recordings.play')}
+                      </button>
+                      <a
+                        href={`/api/v1/recordings/${rec.id}/stream`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={QUIET}
+                      >
+                        {t('recordings.download')}
+                      </a>
+                      <DeleteButton
+                        name={title}
+                        onDelete={() => {
+                          setPlaying(null)
+                          deleteRecording.mutate(rec.id)
+                        }}
+                      />
+                    </>
+                  }
+                >
+                  <div className="text-sm text-[var(--color-text)]">{title}</div>
+                  <div className="flex flex-wrap gap-4 mt-1 text-xs text-[var(--color-text-dim)]">
+                    <span>{formatDuration(rec.duration)}</span>
+                    <span>{formatBytes(rec.sizeBytes)}</span>
+                    <span>{new Date(rec.createdAt).toLocaleString(i18n.language)}</span>
+                  </div>
+                </Item>
+              )
+            })}
+          </ul>
           {recordings?.length === 0 && <Empty>{t('recordings.empty')}</Empty>}
         </div>
       )}

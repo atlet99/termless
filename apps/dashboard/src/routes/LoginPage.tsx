@@ -91,6 +91,8 @@ export function LoginPage() {
             </label>
             <input
               id="email"
+              aria-invalid={error !== ''}
+              aria-describedby={error ? 'login-error' : undefined}
               type="email"
               autoComplete="username"
               spellCheck={false}
@@ -109,6 +111,8 @@ export function LoginPage() {
             </label>
             <input
               id="password"
+              aria-invalid={error !== ''}
+              aria-describedby={error ? 'login-error' : undefined}
               type={reveal ? 'text' : 'password'}
               autoComplete="current-password"
               spellCheck={false}
@@ -154,7 +158,7 @@ export function LoginPage() {
             </div>
           )}
           {error && (
-            <p className="text-[var(--color-red)] text-sm" role="alert" aria-live="polite">
+            <p id="login-error" className="text-[var(--color-red)] text-sm" role="alert">
               {error}
             </p>
           )}

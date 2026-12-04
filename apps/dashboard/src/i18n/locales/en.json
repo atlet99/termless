@@ -46,7 +46,8 @@
     "folderRule": "Letters, digits, - and _",
     "cloning": "Cloning the repository…",
     "age": "open for {{time}}",
-    "seen": "used {{time}} ago"
+    "seen": "used {{time}} ago",
+    "starting": "Starting the terminal…"
   },
   "sidebar": {
     "terminal": "Terminal",
@@ -165,7 +166,8 @@
     "copy": "Copy",
     "copyWhat": "Copy: {{what}}",
     "copied": "Copied",
-    "copyFailed": "Copy failed"
+    "copyFailed": "Copy failed",
+    "skip": "Skip to content"
   },
   "templates": {
     "new": "New Template",

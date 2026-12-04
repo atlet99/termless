@@ -143,29 +143,31 @@ export function WebhooksManager() {
       {isError && <LoadError onRetry={refetch} />}
 
       <div className="space-y-2">
-        {webhooks?.map((webhook) => (
-          <Item
-            key={webhook.id}
-            actions={
-              <DeleteButton
-                name={webhook.url}
-                onDelete={() => {
-                  remove.mutate(webhook.id)
-                }}
-              />
-            }
-          >
-            <div className="break-all text-sm font-mono text-[var(--color-text)]">
-              {webhook.url}
-            </div>
-            <div className="mt-1 text-xs text-[var(--color-text-dim)]">
-              {webhook.events.join(', ')}
-            </div>
-            {webhook.failing && (
-              <div className="mt-1 text-xs text-[var(--color-red)]">{t('webhooks.failing')}</div>
-            )}
-          </Item>
-        ))}
+        <ul className="space-y-2">
+          {webhooks?.map((webhook) => (
+            <Item
+              key={webhook.id}
+              actions={
+                <DeleteButton
+                  name={webhook.url}
+                  onDelete={() => {
+                    remove.mutate(webhook.id)
+                  }}
+                />
+              }
+            >
+              <div className="break-all text-sm font-mono text-[var(--color-text)]">
+                {webhook.url}
+              </div>
+              <div className="mt-1 text-xs text-[var(--color-text-dim)]">
+                {webhook.events.join(', ')}
+              </div>
+              {webhook.failing && (
+                <div className="mt-1 text-xs text-[var(--color-red)]">{t('webhooks.failing')}</div>
+              )}
+            </Item>
+          ))}
+        </ul>
         {webhooks?.length === 0 && <Empty>{t('webhooks.empty')}</Empty>}
       </div>
     </Page>
