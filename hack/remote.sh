@@ -15,7 +15,7 @@ set -eu
 umask 077
 
 usage() {
-  echo "usage: sh $0 run <command> | sh $0 root < script.sh" >&2
+  echo "usage: sh $0 run <command> | root < script.sh | tunnel <port> <local command>" >&2
   exit 2
 }
 
@@ -40,11 +40,12 @@ trap 'rm -f "$askpass"' EXIT
 printf '#!/bin/sh\nexec security find-generic-password -s "$TERMLESS_KEYCHAIN_ITEM" -w\n' >"$askpass"
 chmod 700 "$askpass"
 
+control=termless
 remote() {
   TERMLESS_KEYCHAIN_ITEM=$item SSH_ASKPASS=$askpass SSH_ASKPASS_REQUIRE=force \
     ssh -o StrictHostKeyChecking=accept-new -o NumberOfPasswordPrompts=1 \
     -o ConnectTimeout=15 -o ServerAliveInterval=30 \
-    -o ControlMaster=auto -o "ControlPath=$HOME/.ssh/termless-%C" -o ControlPersist=120 \
+    -o ControlMaster=auto -o "ControlPath=$HOME/.ssh/$control-%C" -o ControlPersist=120 \
     -l "$user" -p "$port" "$host" "$@"
 }
 
@@ -61,6 +62,18 @@ case ${1:-} in
     else
       { security find-generic-password -s "$item" -w; cat; } | remote "sudo -k -S -p '' sh -s"
     fi
+    ;;
+  tunnel)
+    # While the command runs here, the server's 127.0.0.1:<port> reaches the same port of this machine
+    [ $# -ge 3 ] || usage
+    forward=127.0.0.1:$2:127.0.0.1:$2
+    shift 2
+    control=tl-tun
+    remote -O exit 2>/dev/null || true
+    remote -f -N -o ExitOnForwardFailure=yes -R "$forward"
+    trap 'remote -O exit 2>/dev/null || true; rm -f "$askpass"' EXIT
+    trap 'exit 130' INT TERM
+    "$@"
     ;;
   *) usage ;;
 esac

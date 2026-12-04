@@ -1,7 +1,13 @@
 # Deployment with Ansible
 
-`runners/` deploys Termless to one Ubuntu or Debian server. Images are built by GitHub Actions and
-pulled from `ghcr.io/atlet99/termless`; nothing is built on the server.
+`runners/` deploys Termless to one Ubuntu or Debian server from your machine; nothing is built on
+the server, and neither its address nor its credentials leave your machine.
+
+`make ship` builds the images of the current commit here (`linux/amd64`), keeps them in a registry
+container on `127.0.0.1:5055`, opens an SSH tunnel to it and runs the role. The server downloads only
+the layers it does not have yet; the first deployment this way sends everything. `make ship-images`
+only builds. GitHub is not involved. `make deploy` without the tunnel instead pulls what the **Images**
+workflow published to `ghcr.io/atlet99/termless`.
 
 ## Everyday commands
 
@@ -10,7 +16,7 @@ pulled from `ghcr.io/atlet99/termless`; nothing is built on the server.
 | `make local-up` / `local-down` / `local-reset` | A stack on `http://localhost:8080` with its own `.env.local` |
 | `make local-password` | Local administrator password to the clipboard |
 | `make e2e` | Headless browser checks on a throwaway stack; closes and removes everything, also when interrupted |
-| `make ship` | Push, wait for the images of the commit, deploy |
+| `make ship` | Build the commit here, send it over SSH, deploy |
 | `make admin-password` | Server administrator password to the clipboard |
 
 Local image builds share one package cache, so a package is downloaded once. CI keeps a layer cache
@@ -23,7 +29,7 @@ when `workspace.Dockerfile` changes.
 - Server: SSH access for a user with `sudo`, a DNS name pointing at it, port 443 free.
 - A generic password item in the Keychain: its account is the SSH user, its password the
   SSH and `sudo` password.
-- The commit to deploy has been pushed and the **Images** workflow has finished for it.
+- Docker with buildx on the control machine. SSH of the server allows TCP forwarding.
 
 ## Settings
 

@@ -64,7 +64,7 @@ make openapi-ci     # OpenAPI validation
 make local-up        # Local stack on http://localhost:8080 (own .env.local)
 make local-password  # Its admin password, to the clipboard
 make local-down      # Stop it (local-reset removes data)
-make ship            # Push, wait for images, deploy to the server from .env
+make ship            # Build here, send over SSH, deploy to the server from .env
 make admin-password  # Server admin password, to the clipboard
 make server-backup   # Back up the server and keep a copy here (docs/reliability.md)
 ```
@@ -104,7 +104,7 @@ and admin plugin stay out (`docs/auth-migration.md`). `sh hack/test-db.sh` tests
 ## Deployment
 
 `make deploy-check` / `make deploy` run the Ansible role in `runners/` against the server from
-`.env` (`REMOTE_*`). Images come from the `Images` workflow. Never commit server addresses or
+`.env` (`REMOTE_*`). `make ship` builds the images locally and sends them over SSH. Never commit server addresses or
 credentials. See `docs/deployment.md`.
 
 ## External Dependencies
