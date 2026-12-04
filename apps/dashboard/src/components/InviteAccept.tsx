@@ -14,8 +14,10 @@
 
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { TerminalView } from './Terminal'
+import { TerminalView } from './LazyTerminal'
 import { api } from '../lib/api'
+import { ToolBadge } from './ToolBadge'
+import { QUIET } from './ui'
 
 interface InviteAcceptProps {
   inviteToken: string
@@ -24,7 +26,16 @@ interface InviteAcceptProps {
 interface InviteData {
   sessionId: string
   tool: string
-  inviterId: string
+  inviter: string
+}
+
+function Back() {
+  const { t } = useTranslation()
+  return (
+    <a href="#/sessions" className={QUIET}>
+      {t('invite.back')}
+    </a>
+  )
 }
 
 export function InviteAccept({ inviteToken }: InviteAcceptProps) {
@@ -41,34 +52,37 @@ export function InviteAccept({ inviteToken }: InviteAcceptProps) {
   if (isLoading) {
     return (
       <div className="h-screen flex items-center justify-center bg-[var(--color-bg)]">
-        <div className="text-[var(--color-text-dim)]">{t('invite.loading')}</div>
+        <p role="status" className="text-[var(--color-text-dim)]">
+          {t('invite.loading')}
+        </p>
       </div>
     )
   }
 
   if (error || !invite) {
     return (
-      <div className="h-screen flex items-center justify-center bg-[var(--color-bg)]">
-        <div className="text-[var(--color-red)]">{t('invite.invalid')}</div>
+      <div className="h-screen flex flex-col items-center justify-center gap-4 px-4 text-center bg-[var(--color-bg)]">
+        <p role="alert" className="text-[var(--color-red)]">
+          {t('invite.invalid')}
+        </p>
+        <Back />
       </div>
     )
   }
 
   return (
     <div className="h-screen flex flex-col bg-[var(--color-bg)]">
-      <div
-        className="flex items-center gap-4 px-4 py-2"
-        style={{
-          background: 'var(--color-surface)',
-          borderBottom: '1px solid var(--color-border)',
-        }}
-      >
-        <span className="text-sm text-[var(--color-accent)]">{t('invite.pairSession')}</span>
-        <span className="text-sm text-[var(--color-text-dim)]">
-          {invite.tool} · {t('invite.invitedBy')} {invite.inviterId.slice(0, 8)}
+      <header className="flex flex-wrap items-center gap-3 px-4 py-2 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
+        <h1 className="text-sm font-medium text-[var(--color-accent)]">
+          {t('invite.pairSession')}
+        </h1>
+        <ToolBadge tool={invite.tool} />
+        <span className="flex-1 min-w-0 truncate text-sm text-[var(--color-text-dim)]">
+          {t('invite.invitedBy')} {invite.inviter}
         </span>
-      </div>
-      <div className="flex-1">
+        <Back />
+      </header>
+      <div className="flex-1 min-h-0">
         <TerminalView sessionId={invite.sessionId} inviteToken={inviteToken} />
       </div>
     </div>

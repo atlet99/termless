@@ -45,3 +45,9 @@ page, so the dashboard passes the value of `data-theme`.
 
 `MutationCache`'s `onError` runs for every failed mutation; `mutation.options.onError` tells
 whether the caller handles it. `queryClient.clear()` drops cached data when the account changes.
+
+## Vite 8: code loaded on demand
+
+When a dynamically imported file is gone (a deployment replaced it) Vite fires
+`vite:preloadError` on `window` (`vite/client.d.ts`); `preventDefault()` stops the error from being
+thrown. The dashboard then reloads, at most once a minute.

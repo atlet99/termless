@@ -99,10 +99,16 @@ export async function registerInviteRoutes(fastify: FastifyInstance) {
       })
       if (!session) return reply.code(404).send({ error: 'Session not found' })
 
+      const inviter = await fastify.prisma.user.findUnique({
+        where: { id: inviteData.inviterId },
+        select: { displayName: true, email: true },
+      })
+
       return {
         sessionId: session.id,
         tool: session.tool,
         inviterId: inviteData.inviterId,
+        inviter: inviter?.displayName ?? inviter?.email ?? '',
       }
     },
   )

@@ -29,10 +29,12 @@ import '@fontsource/jetbrains-mono/700.css'
 import '@xterm/xterm/css/xterm.css'
 import './main.css'
 import { queryClient } from './lib/query-client'
+import { reloadOnStaleChunk } from './lib/stale-chunk'
 import { applyTheme, savedDark } from './lib/theme'
 
 // Before the first paint, so the sign-in page has the chosen theme too
 applyTheme(savedDark())
+reloadOnStaleChunk()
 
 const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('Root element not found')

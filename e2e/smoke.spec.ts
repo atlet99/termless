@@ -185,11 +185,21 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
 
   // The share dialog lies over the terminal
   await page.getByRole('button', { name: 'Share session' }).click()
-  await page.getByRole('button', { name: 'View link (read-only)' }).click({ trial: true })
-  await page
-    .getByRole('dialog', { name: 'Share session' })
-    .getByRole('button', { name: 'Close' })
-    .click()
+  await page.getByRole('button', { name: 'View link (read-only)' }).click()
+  const share = page.getByRole('dialog', { name: 'Share session' })
+  const link = await share.getByRole('textbox').inputValue()
+  // Somebody without an account watches, and is told when the link is taken back
+  const guest = await page.context().browser()?.newContext()
+  const viewer = await guest?.newPage()
+  if (!viewer) throw new Error('no second browser')
+  await viewer.goto(link)
+  await expect(viewer.getByText('Read-Only')).toBeVisible()
+  await share.getByRole('button', { name: 'Revoke all links' }).click()
+  await expect(page.getByText('Links revoked')).toBeVisible()
+  await viewer.reload()
+  await expect(viewer.getByText('This link has expired or was revoked.')).toBeVisible()
+  await guest?.close()
+  await share.getByRole('button', { name: 'Close' }).click()
 
   // Closing the active tab asks, ends that terminal and shows its neighbour
   page.once('dialog', (dialog) => void dialog.accept())

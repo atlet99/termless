@@ -46,7 +46,9 @@ ENV LANG=C.UTF-8 NPM_CONFIG_PREFIX=/home/node/.local COREPACK_ENABLE_DOWNLOAD_PR
 # docker exec starts with umask 0, which would make every new file world-writable
 RUN printf '%s\n' 'umask 022' 'export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"' > /etc/profile.d/termless.sh \
     && printf '%s\n' 'set -g history-limit 10000' 'set -g status off' \
-      'set -g set-clipboard on' "set -as terminal-features ',xterm-256color:clipboard'" > /etc/tmux.conf \
+      'set -g set-clipboard on' "set -as terminal-features ',xterm-256color:clipboard'" \
+      # A viewer with a larger window sees blank space around the terminal, not dots
+      "set -gw fill-character ' '" > /etc/tmux.conf \
     # Written after every command: a crash must not take the shell history with it
     && echo 'PROMPT_COMMAND="history -a"' >> /etc/bash.bashrc
 

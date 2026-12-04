@@ -39,7 +39,7 @@ import { type NavItem, Sidebar } from '../components/Sidebar'
 import { SnippetManager } from '../components/SnippetManager'
 import { SystemPanel } from '../components/SystemPanel'
 import { TemplatesManager } from '../components/TemplatesManager'
-import { TerminalView } from '../components/Terminal'
+import { loadTerminal, TerminalView } from '../components/LazyTerminal'
 import { TerminalStatusBar } from '../components/TerminalStatusBar'
 import { TasksPage } from '../components/TasksPage'
 import { TerminalTabBar } from '../components/TerminalTabBar'
@@ -93,6 +93,10 @@ interface SessionTemplate {
 }
 
 export function DashboardPage() {
+  // Fetched while the list is read, so that the first terminal does not wait
+  useEffect(() => {
+    void loadTerminal()
+  }, [])
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)

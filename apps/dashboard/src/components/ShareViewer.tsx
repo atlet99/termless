@@ -15,7 +15,10 @@
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { Terminal } from '@xterm/xterm'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { closedState, type ViewerState } from '../lib/viewer-state'
+import { PRIMARY } from './ui'
 import { applyTerminalFont } from '../lib/terminal-font'
 import { openTerminalSocket } from '../lib/terminal-socket'
 import { TERMINAL_THEMES } from '../lib/terminal-themes'
@@ -25,7 +28,9 @@ interface ShareViewerProps {
 }
 
 export function ShareViewer({ shareToken }: ShareViewerProps) {
+  const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState<ViewerState>('connecting')
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -53,11 +58,13 @@ export function ShareViewer({ shareToken }: ShareViewerProps) {
     const connection = openTerminalSocket(term, `/ws/view/${shareToken}`)
 
     connection.socket.addEventListener('open', () => {
-      term.writeln('\x1b[1;33m[Read-Only Viewer]\x1b[0m\r')
+      // tmux redraws the screen on attach
+      term.reset()
+      setState('live')
     })
 
-    connection.socket.addEventListener('close', () => {
-      term.writeln('\r\n\x1b[1;31m[Connection closed]\x1b[0m\r')
+    connection.socket.addEventListener('close', (event) => {
+      if (!disposed) setState(closedState(event.code))
     })
 
     const resizeObserver = new ResizeObserver(() => {
@@ -75,24 +82,34 @@ export function ShareViewer({ shareToken }: ShareViewerProps) {
 
   return (
     <div className="h-screen flex flex-col bg-[var(--color-bg)]">
-      <header
-        className="px-4 py-2 flex items-center justify-between"
-        style={{ borderBottom: '1px solid var(--color-border)' }}
-      >
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium text-[var(--color-text)]">Termless</span>
-          <span
-            className="px-2 py-0.5 text-xs rounded"
-            style={{
-              background: 'var(--color-yellow-muted)',
-              color: 'var(--color-yellow)',
-            }}
-          >
-            Read-Only
-          </span>
-        </div>
+      <header className="px-4 py-2 flex items-center gap-2 border-b border-[var(--color-border)]">
+        <h1 className="text-sm font-medium text-[var(--color-text)]">{t('app.title')}</h1>
+        <span className="px-2 py-0.5 text-xs rounded bg-[var(--color-yellow-muted)] text-[var(--color-yellow)]">
+          {t('share.readOnly')}
+        </span>
       </header>
-      <div ref={containerRef} className="flex-1" />
+      <div className="relative flex-1 min-h-0">
+        <div ref={containerRef} className="h-full" />
+        {(state === 'ended' || state === 'lost') && (
+          <div
+            role="alert"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-4 text-center bg-[var(--color-overlay)]"
+          >
+            <p className="text-sm text-[var(--color-text)]">{t(`share.${state}`)}</p>
+            {state === 'lost' && (
+              <button
+                type="button"
+                className={PRIMARY}
+                onClick={() => {
+                  window.location.reload()
+                }}
+              >
+                {t('common.retry')}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

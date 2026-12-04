@@ -132,7 +132,9 @@
     "pairSession": "Pair Session",
     "invitedBy": "Invited by",
     "invalid": "Invalid or expired invite",
-    "loading": "Loading invite..."
+    "loading": "Loading invite...",
+    "signIn": "Sign in to join the shared terminal.",
+    "back": "My terminals"
   },
   "share": {
     "readOnly": "Read-Only",
@@ -142,7 +144,9 @@
     "inviteLink": "Invite link (can type)",
     "revoke": "Revoke all links",
     "copied": "Link copied",
-    "revoked": "Links revoked"
+    "revoked": "Links revoked",
+    "ended": "This link has expired or was revoked.",
+    "lost": "The connection was lost."
   },
   "common": {
     "error": "Error",

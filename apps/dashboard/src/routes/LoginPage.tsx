@@ -73,6 +73,11 @@ export function LoginPage() {
         }}
       >
         <h1 className="text-2xl font-bold text-[var(--color-text)] mb-6">{t('app.title')}</h1>
+        {window.location.hash.startsWith('#/invite/') && (
+          <p role="status" className="mb-4 text-sm text-[var(--color-accent)]">
+            {t('invite.signIn')}
+          </p>
+        )}
         {expired && (
           <p role="status" className="mb-4 text-sm text-[var(--color-yellow)]">
             {t('auth.expired')}
