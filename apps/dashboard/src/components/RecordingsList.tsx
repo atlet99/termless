@@ -17,7 +17,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
-import { DeleteButton, Empty, Item, Loading, Page, QUIET } from './ui'
+import { DeleteButton, Empty, Item, Loading, Page, QUIET, LoadError } from './ui'
 import { RecordingPlayer } from './RecordingPlayer'
 
 interface Recording {
@@ -36,7 +36,12 @@ export function RecordingsList() {
   const queryClient = useQueryClient()
   const [playing, setPlaying] = useState<string | null>(null)
 
-  const { data: recordings, isLoading } = useQuery<Recording[]>({
+  const {
+    data: recordings,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<Recording[]>({
     queryKey: ['recordings'],
     queryFn: () => api.get('/api/v1/recordings'),
   })
@@ -72,6 +77,7 @@ export function RecordingsList() {
         </div>
       )}
 
+      {isError && <LoadError onRetry={refetch} />}
       {isLoading ? (
         <Loading />
       ) : (
@@ -119,7 +125,7 @@ export function RecordingsList() {
               </Item>
             )
           })}
-          {(!recordings || recordings.length === 0) && <Empty>{t('recordings.empty')}</Empty>}
+          {recordings?.length === 0 && <Empty>{t('recordings.empty')}</Empty>}
         </div>
       )}
     </Page>

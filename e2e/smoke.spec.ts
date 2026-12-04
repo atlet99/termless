@@ -108,6 +108,13 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await page.keyboard.type('termless-status clear\n')
   await expect(waiting).toHaveCount(0)
 
+  // Searching the output counts what it finds
+  await page.keyboard.press('Control+Shift+F')
+  await page.getByPlaceholder('Search...').fill('e2e-42')
+  await expect(page.getByText(/^\d+\/\d+$/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.xterm-helper-textarea')).toBeFocused()
+
   // "+" asks what to run instead of assuming a tool
   await page.getByRole('button', { name: 'New session' }).first().click()
   await expect(page.getByRole('radio', { name: 'Bash' })).toBeChecked()

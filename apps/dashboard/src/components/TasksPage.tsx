@@ -17,6 +17,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
+import { LoadError } from './ui'
 import { DiffView } from './DiffView'
 import { ToolBadge } from './ToolBadge'
 import type { SyntheticEvent } from 'react'
@@ -115,7 +116,11 @@ export function TasksPage() {
   const [shown, setShown] = useState<string | null>(null)
   const [followed, setFollowed] = useState<Task | null>(null)
 
-  const { data: tasks } = useQuery<Task[]>({
+  const {
+    data: tasks,
+    isError,
+    refetch,
+  } = useQuery<Task[]>({
     queryKey: ['tasks'],
     queryFn: () => api.get('/api/v1/tasks'),
     // Quick while something is open, silent otherwise
@@ -270,6 +275,7 @@ export function TasksPage() {
         </p>
       </form>
 
+      {isError && <LoadError onRetry={refetch} />}
       <div className="space-y-2">
         {(Array.isArray(tasks) ? tasks : []).map((task) => (
           <div key={task.id} className={CARD}>
@@ -281,7 +287,7 @@ export function TasksPage() {
                 onClick={() => {
                   setShown((id) => (id === task.id ? null : task.id))
                 }}
-                className="min-w-0 flex-1 truncate text-left text-sm text-[var(--color-text)]"
+                className="min-w-40 flex-1 truncate py-1 text-left text-sm text-[var(--color-text)] cursor-pointer"
               >
                 {task.prompt}
               </button>

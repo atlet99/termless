@@ -16,6 +16,8 @@
 /* Source of truth: DESIGN.md */
 
 :root {
+  color-scheme: dark;
+
   /* Background levels (darkest → lightest) */
   --color-bg: #0d0e1a;
   --color-surface: #13141f;
@@ -29,8 +31,8 @@
 
   /* Text hierarchy */
   --color-text: #a9b1d6;
-  --color-text-dim: #7f88b5;
-  --color-text-muted: #656d99;
+  --color-text-dim: #949cc8;
+  --color-text-muted: #828ab6;
   --color-text-inverse: #1a1b26;
 
   /* Accent (primary actions, links, focus) */
@@ -65,6 +67,8 @@
 
 /* ── Light theme ── */
 [data-theme="light"] {
+  color-scheme: light;
+
   --color-bg: #f3f4f8;
   --color-surface: #ffffff;
   --color-surface-2: #eaecf4;
@@ -79,9 +83,9 @@
   --color-text-muted: #6b7494;
   --color-text-inverse: #ffffff;
 
-  --color-accent: #4062d0;
-  --color-accent-muted: rgba(64, 98, 208, 0.1);
-  --color-accent-hover: rgba(64, 98, 208, 0.14);
+  --color-accent: #3753b4;
+  --color-accent-muted: rgba(55, 83, 180, 0.1);
+  --color-accent-hover: rgba(55, 83, 180, 0.14);
 
   --color-green: #3d7a10;
   --color-green-muted: rgba(61, 122, 16, 0.1);

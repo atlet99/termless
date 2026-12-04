@@ -12,7 +12,7 @@
  * limitations under the License.
  */
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavIcon } from './NavIcon'
 import { NAV_ITEMS, type NavItem } from './Sidebar'
@@ -163,6 +163,7 @@ export function CommandPalette({
     (e: React.KeyboardEvent) => {
       switch (e.key) {
         case 'Escape': {
+          e.preventDefault()
           onClose()
           break
         }
@@ -191,21 +192,32 @@ export function CommandPalette({
     [filtered, selectedIndex, onClose],
   )
 
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+  // Moving with the arrows keeps the chosen entry in sight
+  const chosen = filtered[selectedIndex]?.id
+  useEffect(() => {
+    if (chosen) document.getElementById(`command-${chosen}`)?.scrollIntoView({ block: 'nearest' })
+  }, [chosen])
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh]"
-      style={{ background: 'var(--color-overlay)', backdropFilter: 'blur(4px)' }}
-      role="dialog"
-      aria-modal="true"
+    // The backdrop closes it; the keyboard has Escape in the search field
+    // biome-ignore lint/a11y/useKeyWithClickEvents: see above
+    <dialog
+      ref={dialog}
       aria-label={t('palette.title')}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      className="mx-auto mt-[15vh] w-[calc(100%-1.5rem)] max-w-lg rounded-xl p-0 shadow-2xl overflow-hidden backdrop:bg-black/60 bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)]"
     >
-      <div
-        className="mx-3 w-full max-w-lg rounded-xl shadow-2xl overflow-hidden"
-        style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-        }}
-      >
+      <div>
         {/* Input */}
         <div className="p-3" style={{ borderBottom: '1px solid var(--color-border)' }}>
           <input
@@ -220,6 +232,10 @@ export function CommandPalette({
             className="w-full bg-transparent outline-none text-sm"
             style={{ color: 'var(--color-text)' }}
             aria-label={t('palette.search')}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="commands"
+            aria-activedescendant={chosen ? `command-${chosen}` : undefined}
             ref={(input) => {
               if (input) input.focus()
             }}
@@ -227,12 +243,12 @@ export function CommandPalette({
         </div>
 
         {/* Results */}
-        <div className="max-h-80 overflow-y-auto">
+        <div id="commands" role="listbox" className="max-h-80 overflow-y-auto">
           {[...groups.entries()].map(([group, items]) => (
             <div key={group}>
               {/* Group header */}
               <div
-                className="px-4 py-1.5 text-[10px] uppercase tracking-widest font-medium"
+                className="px-4 py-1.5 text-xs font-medium"
                 style={{
                   color: 'var(--color-text-dim)',
                   background: 'var(--color-surface-2)',
@@ -249,7 +265,9 @@ export function CommandPalette({
                   <button
                     key={item.id}
                     type="button"
+                    id={`command-${item.id}`}
                     role="option"
+                    tabIndex={-1}
                     aria-selected={globalIndex === selectedIndex}
                     onClick={() => {
                       item.action()
@@ -308,6 +326,6 @@ export function CommandPalette({
           <span>Esc {t('common.close')}</span>
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

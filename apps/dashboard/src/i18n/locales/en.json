@@ -47,7 +47,6 @@
     "seen": "used {{time}} ago"
   },
   "sidebar": {
-    "navigation": "Navigation",
     "terminal": "Terminal",
     "sessions": "Sessions",
     "workspaces": "Workspaces",
@@ -107,18 +106,19 @@
     "title": "Audit Log",
     "exportCsv": "Export CSV",
     "userId": "User ID",
-    "action": "Action (e.g. auth.login)",
+    "action": "Action",
     "time": "Time",
     "user": "User",
     "details": "Details",
     "ip": "IP",
     "prev": "Prev",
-    "next": "Next"
+    "next": "Next",
+    "from": "From",
+    "to": "To"
   },
   "admin": {
     "title": "User Management",
     "auditLog": "Audit Log",
-    "actionPlaceholder": "Action (e.g. auth.login)",
     "confirmDelete": "Delete {{email}} with all their files, recordings and settings? This cannot be undone.",
     "resetTotp": "Reset 2FA",
     "totpReset": "Two-factor authentication switched off",
@@ -154,7 +154,8 @@
     "retry": "Try again",
     "confirmDelete": "Delete \"{{name}}\"?",
     "show": "Show",
-    "hide": "Hide"
+    "hide": "Hide",
+    "loadFailed": "Could not load this list. Check the connection and try again."
   },
   "templates": {
     "new": "New Template",
@@ -342,5 +343,9 @@
     "restart": "Restart environment",
     "confirm": "Running programs in all your terminals stop. Files, shell screens and Claude conversations come back. Continue?",
     "restarted": "Environment replaced: open a terminal"
+  },
+  "search": {
+    "previous": "Previous match",
+    "next": "Next match"
   }
 }

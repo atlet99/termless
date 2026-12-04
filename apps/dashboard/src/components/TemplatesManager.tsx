@@ -18,7 +18,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { ToolBadge } from './ToolBadge'
-import { DeleteButton } from './ui'
+import { DeleteButton, LoadError } from './ui'
 
 interface SessionTemplate {
   id: string
@@ -59,7 +59,12 @@ export function TemplatesManager() {
     queryFn: () => api.getSnippets(),
   })
 
-  const { data: templates, isLoading } = useQuery<SessionTemplate[]>({
+  const {
+    data: templates,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<SessionTemplate[]>({
     queryKey: ['templates'],
     queryFn: () => api.get('/api/v1/templates'),
   })
@@ -308,6 +313,7 @@ export function TemplatesManager() {
       )}
 
       {/* Templates list */}
+      {isError && <LoadError onRetry={refetch} />}
       {isLoading ? (
         <p className="text-[var(--color-text-dim)] text-sm">{t('common.loading')}</p>
       ) : (
@@ -375,7 +381,7 @@ export function TemplatesManager() {
               </div>
             </div>
           ))}
-          {(!templates || templates.length === 0) && (
+          {templates?.length === 0 && (
             <p className="text-[var(--color-text-dim)] text-sm">{t('templates.empty')}</p>
           )}
         </div>

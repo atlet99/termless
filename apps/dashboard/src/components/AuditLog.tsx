@@ -16,6 +16,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../lib/api'
+import { CARD, FIELD, LoadError, Loading, PRIMARY } from './ui'
 
 interface AuditEntry {
   id: string
@@ -32,12 +33,6 @@ interface AuditResponse {
   pagination: { page: number; limit: number; total: number; pages: number }
 }
 
-const inputStyle = {
-  background: 'var(--color-surface-2)',
-  border: '1px solid var(--color-border)',
-  color: 'var(--color-text)',
-}
-
 export function AuditLog() {
   const { t } = useTranslation()
   const [page, setPage] = useState(1)
@@ -46,7 +41,7 @@ export function AuditLog() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
 
-  const { data, isLoading } = useQuery<AuditResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<AuditResponse>({
     queryKey: ['audit-logs', page, userId, action, from, to],
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), limit: '50' })
@@ -87,72 +82,62 @@ export function AuditLog() {
     URL.revokeObjectURL(url)
   }
 
+  const filter = (set: (value: string) => void) => (e: { target: { value: string } }) => {
+    set(e.target.value)
+    setPage(1)
+  }
+
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h1 className="text-lg font-semibold text-[var(--color-text)]">{t('admin.auditLog')}</h1>
-        <button
-          type="button"
-          onClick={handleExport}
-          className="rounded-md px-4 py-2 text-sm font-medium transition-colors"
-          style={{
-            background: 'var(--color-accent)',
-            color: 'var(--color-text-inverse)',
-          }}
-        >
+        <button type="button" onClick={() => void handleExport()} className={PRIMARY}>
           {t('audit.exportCsv')}
         </button>
       </div>
 
-      {/* Filters */}
-      <div
-        className="flex flex-wrap gap-3 mb-6 p-4 rounded-xl"
-        style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
-      >
-        <input
-          placeholder={t('audit.userId')}
-          value={userId}
-          onChange={(e) => {
-            setUserId(e.target.value)
-            setPage(1)
-          }}
-          className="rounded-md px-3 py-2 text-sm outline-none font-mono"
-          style={inputStyle}
-        />
-        <input
-          placeholder={t('admin.actionPlaceholder')}
-          value={action}
-          onChange={(e) => {
-            setAction(e.target.value)
-            setPage(1)
-          }}
-          className="rounded-md px-3 py-2 text-sm outline-none"
-          style={inputStyle}
-        />
-        <input
-          type="datetime-local"
-          value={from}
-          onChange={(e) => {
-            setFrom(e.target.value)
-            setPage(1)
-          }}
-          className="rounded-md px-3 py-2 text-sm outline-none"
-          style={inputStyle}
-        />
-        <input
-          type="datetime-local"
-          value={to}
-          onChange={(e) => {
-            setTo(e.target.value)
-            setPage(1)
-          }}
-          className="rounded-md px-3 py-2 text-sm outline-none"
-          style={inputStyle}
-        />
+      <div className={`${CARD} mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4`}>
+        <label className="text-xs text-[var(--color-text-dim)]">
+          {t('audit.userId')}
+          <input
+            value={userId}
+            onChange={filter(setUserId)}
+            className={`${FIELD} mt-1 font-mono`}
+          />
+        </label>
+        <label className="text-xs text-[var(--color-text-dim)]">
+          {t('audit.action')}
+          <input
+            value={action}
+            placeholder="auth.login"
+            onChange={filter(setAction)}
+            className={`${FIELD} mt-1`}
+          />
+        </label>
+        <label className="text-xs text-[var(--color-text-dim)]">
+          {t('audit.from')}
+          <input
+            type="datetime-local"
+            value={from}
+            onChange={filter(setFrom)}
+            className={`${FIELD} mt-1`}
+          />
+        </label>
+        <label className="text-xs text-[var(--color-text-dim)]">
+          {t('audit.to')}
+          <input
+            type="datetime-local"
+            value={to}
+            onChange={filter(setTo)}
+            className={`${FIELD} mt-1`}
+          />
+        </label>
       </div>
 
+      {isError && <LoadError onRetry={refetch} />}
+
       {isLoading ? (
-        <p className="text-[var(--color-text-dim)]">{t('common.loading')}</p>
+        <Loading />
       ) : (
         <div
           className="overflow-auto rounded-xl"
@@ -187,7 +172,7 @@ export function AuditLog() {
                       className="rounded px-1.5 py-0.5 text-xs"
                       style={{
                         background: 'var(--color-surface-3)',
-                        color: 'var(--color-accent)',
+                        color: 'var(--color-text)',
                       }}
                     >
                       {entry.action}

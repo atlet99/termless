@@ -17,7 +17,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
-import { CARD, DeleteButton, Empty, FIELD, Item, Loading, Page, PRIMARY } from './ui'
+import { CARD, DeleteButton, Empty, FIELD, Item, Loading, Page, PRIMARY, LoadError } from './ui'
 
 interface EnvVar {
   id: string
@@ -34,7 +34,12 @@ export function EnvVarsManager() {
   const [value, setValue] = useState('')
   const [showValue, setShowValue] = useState(false)
 
-  const { data: envVars, isLoading } = useQuery<EnvVar[]>({
+  const {
+    data: envVars,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<EnvVar[]>({
     queryKey: ['env-vars'],
     queryFn: () => api.get<{ data: EnvVar[] }>('/api/v1/env-vars').then((r) => r.data),
   })
@@ -99,7 +104,7 @@ export function EnvVarsManager() {
             onClick={() => {
               setShowValue(!showValue)
             }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
           >
             {t(showValue ? 'common.hide' : 'common.show')}
           </button>
@@ -113,6 +118,7 @@ export function EnvVarsManager() {
         </button>
       </form>
 
+      {isError && <LoadError onRetry={refetch} />}
       {isLoading ? (
         <Loading />
       ) : (
@@ -135,7 +141,7 @@ export function EnvVarsManager() {
               </div>
             </Item>
           ))}
-          {(!envVars || envVars.length === 0) && <Empty>{t('envVars.empty')}</Empty>}
+          {envVars?.length === 0 && <Empty>{t('envVars.empty')}</Empty>}
         </div>
       )}
     </Page>

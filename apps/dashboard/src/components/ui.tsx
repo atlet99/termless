@@ -70,9 +70,32 @@ export function Empty({ children }: { children: ReactNode }) {
   )
 }
 
+/** Placeholders in the shape of the entries to come. */
 export function Loading() {
   const { t } = useTranslation()
-  return <p className="text-sm text-[var(--color-text-dim)]">{t('common.loading')}</p>
+  return (
+    <div role="status" aria-label={t('common.loading')} className="space-y-2">
+      {[0, 1, 2].map((row) => (
+        <div
+          key={row}
+          className="h-16 rounded-xl bg-[var(--color-surface)] motion-safe:animate-pulse"
+        />
+      ))}
+    </div>
+  )
+}
+
+/** A list that could not be fetched must not look like an empty one. */
+export function LoadError({ onRetry }: { onRetry: () => unknown }) {
+  const { t } = useTranslation()
+  return (
+    <div role="alert" className={`${CARD} mb-2 flex flex-wrap items-center gap-3`}>
+      <p className="flex-1 text-sm text-[var(--color-red)]">{t('common.loadFailed')}</p>
+      <button type="button" className={QUIET} onClick={() => void onRetry()}>
+        {t('common.retry')}
+      </button>
+    </div>
+  )
 }
 
 interface DeleteButtonProps {

@@ -24,6 +24,17 @@ import { applyTerminalFont } from '../lib/terminal-font'
 import { openTerminalSocket } from '../lib/terminal-socket'
 import { keySequence, TOUCH_KEYS } from '../lib/key-sequence'
 import { TERMINAL_THEMES } from '../lib/terminal-themes'
+import { NavIcon } from './NavIcon'
+
+// The addon needs #RRGGBB; readable on every terminal theme here
+const SEARCH = {
+  decorations: {
+    matchBackground: '#3d59a1',
+    activeMatchBackground: '#9a6a1f',
+    matchOverviewRuler: '#3d59a1',
+    activeMatchColorOverviewRuler: '#e0af68',
+  },
+}
 
 interface TerminalViewProps {
   sessionId: string
@@ -48,10 +59,18 @@ export function TerminalView({
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const searchAddonRef = useRef<SearchAddon | null>(null)
+  const [matches, setMatches] = useState<{ index: number; count: number } | null>(null)
   const [reconnectAttempt, setReconnectAttempt] = useState(0)
   const [isConnected, setIsConnected] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+
+  const closeSearch = () => {
+    setShowSearch(false)
+    setSearchQuery('')
+    searchAddonRef.current?.clearDecorations()
+    termRef.current?.focus()
+  }
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -64,6 +83,8 @@ export function TerminalView({
       cursorStyle: cursorStyle as 'block' | 'underline' | 'bar',
       fontSize,
       fontFamily: 'monospace',
+      // The search addon marks matches with decorations, which xterm still calls proposed
+      allowProposedApi: true,
       // Option+B, Option+F, Option+Enter: Alt shortcuts of shells and AI tools on macOS
       macOptionIsMeta: true,
       theme: termTheme,
@@ -78,6 +99,9 @@ export function TerminalView({
     term.loadAddon(searchAddon)
     enableClipboard(term)
     searchAddonRef.current = searchAddon
+    searchAddon.onDidChangeResults(({ resultIndex, resultCount }) => {
+      setMatches({ index: resultIndex, count: resultCount })
+    })
 
     term.open(containerRef.current)
 
@@ -206,19 +230,18 @@ export function TerminalView({
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value)
-              searchAddonRef.current?.findNext(e.target.value)
+              searchAddonRef.current?.findNext(e.target.value, SEARCH)
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 if (e.shiftKey) {
-                  searchAddonRef.current?.findPrevious(searchQuery)
+                  searchAddonRef.current?.findPrevious(searchQuery, SEARCH)
                 } else {
-                  searchAddonRef.current?.findNext(searchQuery)
+                  searchAddonRef.current?.findNext(searchQuery, SEARCH)
                 }
               }
               if (e.key === 'Escape') {
-                setShowSearch(false)
-                setSearchQuery('')
+                closeSearch()
               }
             }}
             placeholder={t('terminal.search')}
@@ -228,33 +251,41 @@ export function TerminalView({
               if (input) input.focus()
             }}
           />
+          <span
+            aria-live="polite"
+            className="min-w-12 text-right text-xs tabular-nums text-[var(--color-text-dim)]"
+          >
+            {searchQuery !== '' && matches
+              ? `${String(matches.index + 1)}/${String(matches.count)}`
+              : ''}
+          </span>
           <button
             type="button"
+            aria-label={t('search.previous')}
             onClick={() => {
-              searchAddonRef.current?.findPrevious(searchQuery)
+              searchAddonRef.current?.findPrevious(searchQuery, SEARCH)
             }}
-            className="text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
+            className="w-7 h-7 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)]"
           >
-            &uarr;
+            <NavIcon icon="up" size={14} />
           </button>
           <button
             type="button"
+            aria-label={t('search.next')}
             onClick={() => {
-              searchAddonRef.current?.findNext(searchQuery)
+              searchAddonRef.current?.findNext(searchQuery, SEARCH)
             }}
-            className="text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
+            className="w-7 h-7 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)]"
           >
-            &darr;
+            <NavIcon icon="down" size={14} />
           </button>
           <button
             type="button"
-            onClick={() => {
-              setShowSearch(false)
-              setSearchQuery('')
-            }}
-            className="text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
+            aria-label={t('common.close')}
+            onClick={closeSearch}
+            className="w-7 h-7 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)]"
           >
-            &times;
+            <NavIcon icon="close" size={14} />
           </button>
         </div>
       )}

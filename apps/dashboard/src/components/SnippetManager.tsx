@@ -17,7 +17,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
-import { CARD, DeleteButton, Empty, FIELD, Item, Loading, Page, PRIMARY } from './ui'
+import { CARD, DeleteButton, Empty, FIELD, Item, Loading, Page, PRIMARY, LoadError } from './ui'
 
 interface Snippet {
   id: string
@@ -34,7 +34,12 @@ export function SnippetManager() {
   const [command, setCommand] = useState('')
   const [tags, setTags] = useState('')
 
-  const { data: snippets, isLoading } = useQuery<Snippet[]>({
+  const {
+    data: snippets,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<Snippet[]>({
     queryKey: ['snippets'],
     queryFn: () => api.get('/api/v1/snippets'),
   })
@@ -117,6 +122,7 @@ export function SnippetManager() {
         </button>
       </form>
 
+      {isError && <LoadError onRetry={refetch} />}
       {isLoading ? (
         <Loading />
       ) : (
@@ -151,7 +157,7 @@ export function SnippetManager() {
               )}
             </Item>
           ))}
-          {(!snippets || snippets.length === 0) && <Empty>{t('snippets.empty')}</Empty>}
+          {snippets?.length === 0 && <Empty>{t('snippets.empty')}</Empty>}
         </div>
       )}
     </Page>

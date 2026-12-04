@@ -29,3 +29,14 @@ Checked with opencode 1.19.6: its model list comes from `models.opencode.ai`. Wi
 the process grew to about 1.3 GB. With `.opencode.ai` allowed the free model answers and the
 process stays near 630 MB. When a tool looks frozen, check
 `~/.local/share/opencode/log/opencode.log` for `Proxy refused to open a tunnel`.
+
+## Terminal search (`@xterm/addon-search` 0.16)
+
+`onDidChangeResults` reports a position and a count only when `findNext`/`findPrevious` get
+`decorations` (typings: `ISearchDecorationOptions`, colours as `#RRGGBB`). Decorations are proposed
+API: without `allowProposedApi: true` on the terminal they throw. `clearDecorations()` removes them.
+
+## Toasts (`sonner`)
+
+`Toaster` takes `theme="light" | "dark" | "system"`; `system` follows the operating system, not the
+page, so the dashboard passes the value of `data-theme`.

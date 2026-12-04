@@ -17,3 +17,11 @@ import * as matchers from '@testing-library/jest-dom/matchers'
 import { expect } from 'vitest'
 
 expect.extend(matchers)
+
+// jsdom lays nothing out, so it cannot scroll
+Element.prototype.scrollIntoView ??= function scrollIntoView() {}
+
+// jsdom has no modal dialogs
+HTMLDialogElement.prototype.showModal ??= function showModal() {
+  this.open = true
+}

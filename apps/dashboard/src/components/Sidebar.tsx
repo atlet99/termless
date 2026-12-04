@@ -192,15 +192,12 @@ export function Sidebar({
       className="bg-[var(--color-surface)] border-r border-[var(--color-border)] flex flex-col overflow-hidden flex-shrink-0 transition-all duration-300"
       style={{ width: 240 }}
     >
-      {/* Header */}
-      <div className="h-11 flex items-center px-5 flex-shrink-0">
-        <span className="flex-1 text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-widest">
-          {t('sidebar.navigation')}
-        </span>
+      <div className="h-11 flex items-center justify-end px-3 flex-shrink-0">
         <button
           type="button"
           onClick={onToggle}
-          className="text-[var(--color-text-dim)] hover:text-[var(--color-text)] transition-colors"
+          className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
+          aria-label={t('sidebar.collapse')}
           title={t('sidebar.collapse')}
         >
           <svg

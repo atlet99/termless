@@ -13,12 +13,14 @@
  */
 
 import { Toaster } from 'sonner'
+import { useDocumentTheme } from '../lib/document-theme'
 
 export function AppToaster() {
+  const theme = useDocumentTheme()
   return (
     <Toaster
       position="bottom-right"
-      theme="dark"
+      theme={theme}
       richColors
       closeButton
       toastOptions={{

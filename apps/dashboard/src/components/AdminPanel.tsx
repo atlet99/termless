@@ -16,6 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
+import { LoadError } from './ui'
 
 interface User {
   id: string
@@ -38,7 +39,12 @@ export function AdminPanel() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
 
-  const { data: users, isLoading } = useQuery<User[]>({
+  const {
+    data: users,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<User[]>({
     queryKey: ['admin-users'],
     queryFn: () => api.get('/api/v1/admin/users'),
   })
@@ -89,6 +95,7 @@ export function AdminPanel() {
     <div>
       <h1 className="text-lg font-semibold text-[var(--color-text)] mb-6">{t('admin.title')}</h1>
 
+      {isError && <LoadError onRetry={refetch} />}
       {isLoading ? (
         <p className="text-[var(--color-text-dim)] text-sm">{t('common.loading')}</p>
       ) : (
@@ -160,7 +167,7 @@ export function AdminPanel() {
               </div>
             </div>
           ))}
-          {(!users || users.length === 0) && (
+          {users?.length === 0 && (
             <p className="text-[var(--color-text-dim)] text-sm">{t('admin.empty')}</p>
           )}
         </div>

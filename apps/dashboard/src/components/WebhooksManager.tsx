@@ -17,7 +17,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
-import { CARD, DeleteButton, Empty, FIELD, Item, Page, PRIMARY } from './ui'
+import { CARD, DeleteButton, Empty, FIELD, Item, Page, PRIMARY, LoadError } from './ui'
 
 const EVENTS = [
   'session.created',
@@ -43,7 +43,11 @@ export function WebhooksManager() {
   const [events, setEvents] = useState<string[]>([])
   const [secret, setSecret] = useState('')
 
-  const { data: webhooks } = useQuery({
+  const {
+    data: webhooks,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ['webhooks'],
     queryFn: () => api.get<Webhook[]>('/api/v1/webhooks'),
   })
@@ -135,6 +139,8 @@ export function WebhooksManager() {
           />
         </label>
       )}
+
+      {isError && <LoadError onRetry={refetch} />}
 
       <div className="space-y-2">
         {webhooks?.map((webhook) => (

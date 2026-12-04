@@ -18,7 +18,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { repositoryFolder } from '../lib/session-place'
-import { CARD, DeleteButton, Empty, FIELD, Item, Loading, Page, PRIMARY } from './ui'
+import { CARD, DeleteButton, Empty, FIELD, Item, Loading, Page, PRIMARY, LoadError } from './ui'
 
 interface Workspace {
   id: string
@@ -39,7 +39,12 @@ export function WorkspaceManager({ onOpen }: WorkspaceManagerProps) {
   const [cloneName, setCloneName] = useState('')
   const [newName, setNewName] = useState('')
 
-  const { data: workspaces, isLoading } = useQuery<Workspace[]>({
+  const {
+    data: workspaces,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<Workspace[]>({
     queryKey: ['workspaces'],
     queryFn: () => api.get('/api/v1/workspaces'),
   })
@@ -149,6 +154,7 @@ export function WorkspaceManager({ onOpen }: WorkspaceManagerProps) {
         </button>
       </form>
 
+      {isError && <LoadError onRetry={refetch} />}
       {isLoading ? (
         <Loading />
       ) : (
@@ -182,7 +188,7 @@ export function WorkspaceManager({ onOpen }: WorkspaceManagerProps) {
               <div className="mt-1 text-xs font-mono text-[var(--color-text-dim)]">~/{ws.name}</div>
             </Item>
           ))}
-          {(!workspaces || workspaces.length === 0) && <Empty>{t('workspaces.empty')}</Empty>}
+          {workspaces?.length === 0 && <Empty>{t('workspaces.empty')}</Empty>}
         </div>
       )}
     </Page>

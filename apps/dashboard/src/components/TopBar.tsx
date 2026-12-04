@@ -13,6 +13,8 @@
  */
 
 import { useTranslation } from 'react-i18next'
+import { shortcutLabel } from '../lib/shortcut'
+import { NavIcon } from './NavIcon'
 import { StatusBadge } from './StatusBadge'
 import { ThemeSwitch } from './ThemeSwitch'
 
@@ -59,9 +61,9 @@ export function TopBar({
           type="button"
           onClick={onOpenMenu}
           aria-label={t('topbar.menu')}
-          className="md:hidden w-9 h-9 flex-shrink-0 rounded text-lg text-[var(--color-text)] hover:bg-[var(--color-selection-hover)]"
+          className="md:hidden w-9 h-9 flex-shrink-0 rounded flex items-center justify-center text-[var(--color-text)] hover:bg-[var(--color-selection-hover)]"
         >
-          ☰
+          <NavIcon icon="menu" />
         </button>
       )}
       {/* Logo */}
@@ -98,7 +100,7 @@ export function TopBar({
           {t('topbar.search')}
         </span>
         <kbd className="hidden md:inline ml-1 text-[10px] text-[var(--color-text-muted)] border border-[var(--color-border)] rounded px-1.5 py-0.5 font-mono">
-          Ctrl+K
+          {shortcutLabel('K')}
         </kbd>
       </button>
 
@@ -156,7 +158,7 @@ export function TopBar({
         <button
           type="button"
           onClick={onLogout}
-          className="text-xs text-[var(--color-text-dim)] hover:text-[var(--color-red)] transition-colors"
+          className="rounded px-2 py-1.5 text-xs text-[var(--color-text-dim)] hover:text-[var(--color-red)] hover:bg-[var(--color-selection-hover)] transition-colors"
         >
           {t('dashboard.logout')}
         </button>

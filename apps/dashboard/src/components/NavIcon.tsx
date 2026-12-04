@@ -13,6 +13,11 @@
  */
 
 const PATHS: Record<string, string> = {
+  split: 'M2.500 3h11v10h-11zM8 3v10',
+  menu: 'M2.500 4.500h11M2.500 8h11M2.500 11.500h11',
+  up: 'M4 10l4-4 4 4',
+  down: 'M4 6l4 4 4-4',
+  close: 'M4 4l8 8M12 4l-8 8',
   terminal: 'M2.5 3.5h11v9h-11zM4.5 6l2 2-2 2M8 10h3',
   sessions: 'M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z',
   tasks: 'M2.5 4l1.2 1.2L6 3M2.5 11l1.2 1.2L6 10M8.5 4.5h5M8.5 11.5h5',

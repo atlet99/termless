@@ -27,6 +27,7 @@ import { AdminPanel } from '../components/AdminPanel'
 import { CommandPalette } from '../components/CommandPalette'
 import { EnvVarsManager } from '../components/EnvVarsManager'
 import { AuditLog } from '../components/AuditLog'
+import { NavIcon } from '../components/NavIcon'
 import { OfflineBanner } from '../components/OfflineBanner'
 import { RecordingsList } from '../components/RecordingsList'
 import { SessionActions } from '../components/SessionActions'
@@ -471,7 +472,7 @@ export function DashboardPage() {
                 onClick={toggleSplit}
                 className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] aria-pressed:text-[var(--color-accent)] transition-colors"
               >
-                {'\u25EB'}
+                <NavIcon icon="split" size={15} />
               </button>
               <button
                 type="button"
@@ -482,8 +483,7 @@ export function DashboardPage() {
                 }}
                 className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
               >
-                {/* The selector keeps the sign a glyph, not an emoji */}
-                {'\u2699\uFE0E'}
+                <NavIcon icon="settings" size={15} />
               </button>
             </>
           }

@@ -84,7 +84,7 @@ export function ThemeSwitch({ isDark, onToggle }: ThemeSwitchProps) {
           background: isDark ? 'var(--color-text-dim)' : 'var(--color-accent)',
           left: isDark ? '2px' : '22px',
           boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
-          transitionTimingFunction: 'cubic-bezier(.34,1.56,.64,1)',
+          transitionTimingFunction: 'cubic-bezier(.22,1,.36,1)',
         }}
       >
         <svg
