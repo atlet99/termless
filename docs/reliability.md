@@ -59,4 +59,3 @@ the newest copy in `backups/server/` is a day old; seven copies are kept. It run
 is awake and uses the same `.env` and Keychain item as deployment; macOS may ask once to allow
 access to that item. `make watch` runs one round, `make watch-remove` removes the agent. The log is
 `backups/watch.log`.
-
