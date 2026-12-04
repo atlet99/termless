@@ -20,11 +20,14 @@ export const CARD = 'rounded-xl p-4 bg-[var(--color-surface)] border border-[var
 export const FIELD =
   'w-full min-w-0 rounded-lg px-3 py-2 text-sm bg-[var(--color-surface-2)] border border-[var(--color-border)] text-[var(--color-text)] outline-none focus:border-[var(--color-accent)]'
 export const PRIMARY =
-  'rounded-lg px-4 py-2 text-sm font-medium whitespace-nowrap bg-[var(--color-accent)] text-[var(--color-text-inverse)] disabled:opacity-50 cursor-pointer disabled:cursor-default'
+  'pointer-coarse:min-h-11 rounded-lg px-4 py-2 text-sm font-medium whitespace-nowrap bg-[var(--color-accent)] text-[var(--color-text-inverse)] disabled:opacity-50 cursor-pointer disabled:cursor-default'
 export const QUIET =
-  'rounded-full px-3 py-1 text-xs whitespace-nowrap border border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-accent)] cursor-pointer'
+  'inline-flex items-center justify-center pointer-coarse:min-h-11 rounded-full px-3 py-1 text-xs whitespace-nowrap border border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-accent)] cursor-pointer'
+/** The main action inside a list entry. */
+export const CHIP =
+  'inline-flex items-center justify-center pointer-coarse:min-h-11 rounded-full px-3 py-1 text-xs whitespace-nowrap bg-[var(--color-accent)] text-[var(--color-text-inverse)] cursor-pointer'
 const DANGER =
-  'rounded-full px-3 py-1 text-xs whitespace-nowrap border border-[var(--color-border)] text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] cursor-pointer'
+  'inline-flex items-center justify-center pointer-coarse:min-h-11 rounded-full px-3 py-1 text-xs whitespace-nowrap border border-[var(--color-border)] text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] cursor-pointer'
 
 interface PageProps {
   title: string

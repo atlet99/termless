@@ -242,7 +242,7 @@ export function TerminalTabBar({
               e.stopPropagation()
               onClose(tab.id)
             }}
-            className="w-5 h-5 flex items-center justify-center rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 hover:bg-[var(--color-surface-3)]"
+            className="w-6 h-6 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 hover:bg-[var(--color-surface-3)]"
             style={{ color: 'var(--color-text-muted)' }}
             aria-label={`Close ${tab.name}`}
           >

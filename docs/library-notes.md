@@ -40,3 +40,8 @@ API: without `allowProposedApi: true` on the terminal they throw. `clearDecorati
 
 `Toaster` takes `theme="light" | "dark" | "system"`; `system` follows the operating system, not the
 page, so the dashboard passes the value of `data-theme`.
+
+## TanStack Query 5: failed changes
+
+`MutationCache`'s `onError` runs for every failed mutation; `mutation.options.onError` tells
+whether the caller handles it. `queryClient.clear()` drops cached data when the account changes.

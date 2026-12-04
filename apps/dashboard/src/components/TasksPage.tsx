@@ -17,7 +17,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
-import { LoadError } from './ui'
+import { Empty, QUIET, LoadError } from './ui'
 import { DiffView } from './DiffView'
 import { ToolBadge } from './ToolBadge'
 import type { SyntheticEvent } from 'react'
@@ -45,6 +45,8 @@ const STATUS_COLORS: Record<Task['status'], string> = {
 const FIELD =
   'rounded-lg px-3 py-2 text-sm bg-[var(--color-surface-2)] border border-[var(--color-border)] text-[var(--color-text)]'
 const CARD = 'rounded-xl p-4 bg-[var(--color-surface)] border border-[var(--color-border)]'
+
+const EXAMPLES = ['tasks.exampleExplain', 'tasks.exampleTests', 'tasks.exampleReview']
 
 const open = (task: Task) => task.status === 'queued' || task.status === 'running'
 
@@ -287,7 +289,7 @@ export function TasksPage() {
                 onClick={() => {
                   setShown((id) => (id === task.id ? null : task.id))
                 }}
-                className="min-w-40 flex-1 truncate py-1 text-left text-sm text-[var(--color-text)] cursor-pointer"
+                className="min-w-40 flex-1 truncate py-1 pointer-coarse:py-3 text-left text-sm text-[var(--color-text)] cursor-pointer"
               >
                 {task.prompt}
               </button>
@@ -306,7 +308,7 @@ export function TasksPage() {
                   if (open(task) && !window.confirm(t('tasks.confirmStop'))) return
                   remove.mutate(task.id)
                 }}
-                className="text-xs rounded-full px-3 py-1 border border-[var(--color-border)] text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)]"
+                className="text-xs rounded-full px-3 py-1 pointer-coarse:py-3 border border-[var(--color-border)] text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)]"
               >
                 {t(open(task) ? 'tasks.stop' : 'common.delete')}
               </button>
@@ -315,7 +317,24 @@ export function TasksPage() {
           </div>
         ))}
         {tasks?.length === 0 && (
-          <p className="text-sm text-[var(--color-text-dim)]">{t('tasks.empty')}</p>
+          <Empty>
+            {t('tasks.empty')}
+            <span className="mt-3 flex flex-wrap justify-center gap-2">
+              {EXAMPLES.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={QUIET}
+                  onClick={() => {
+                    setPrompt(t(key))
+                    write()
+                  }}
+                >
+                  {t(key)}
+                </button>
+              ))}
+            </span>
+          </Empty>
         )}
       </div>
     </div>

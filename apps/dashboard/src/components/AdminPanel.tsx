@@ -36,7 +36,7 @@ const selectStyle = {
 }
 
 export function AdminPanel() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
 
   const {
@@ -113,7 +113,7 @@ export function AdminPanel() {
                 <div className="text-sm text-[var(--color-text)]">{u.displayName ?? u.email}</div>
                 <div className="text-xs text-[var(--color-text-dim)]">{u.email}</div>
                 <div className="text-xs text-[var(--color-text-muted)] font-mono mt-1">
-                  {u.id} · {new Date(u.createdAt).toLocaleDateString()}
+                  {u.id} · {new Date(u.createdAt).toLocaleDateString(i18n.language)}
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">

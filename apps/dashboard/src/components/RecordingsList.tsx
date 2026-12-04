@@ -32,7 +32,7 @@ interface Recording {
 }
 
 export function RecordingsList() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const [playing, setPlaying] = useState<string | null>(null)
 
@@ -83,7 +83,7 @@ export function RecordingsList() {
       ) : (
         <div className="space-y-2">
           {recordings?.map((rec) => {
-            const title = rec.title ?? new Date(rec.createdAt).toLocaleString()
+            const title = rec.title ?? new Date(rec.createdAt).toLocaleString(i18n.language)
             return (
               <Item
                 key={rec.id}
@@ -120,7 +120,7 @@ export function RecordingsList() {
                 <div className="flex flex-wrap gap-4 mt-1 text-xs text-[var(--color-text-dim)]">
                   <span>{formatDuration(rec.duration)}</span>
                   <span>{formatBytes(rec.sizeBytes)}</span>
-                  <span>{new Date(rec.createdAt).toLocaleString()}</span>
+                  <span>{new Date(rec.createdAt).toLocaleString(i18n.language)}</span>
                 </div>
               </Item>
             )

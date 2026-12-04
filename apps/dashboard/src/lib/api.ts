@@ -81,6 +81,15 @@ export class ApiError extends Error {
   }
 }
 
+let signedOut = () => {
+  // nobody listens yet
+}
+
+/** Called when the server no longer knows the session of this page. */
+export function onSignedOut(listener: () => void) {
+  signedOut = listener
+}
+
 // Auth is the HttpOnly session cookie, which the browser attaches to same-origin requests
 async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -91,6 +100,8 @@ async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
     },
   })
   if (!res.ok) {
+    // The sign-in routes answer 401 for a wrong password; anywhere else it means the session is over
+    if (res.status === 401 && path.startsWith('/api/')) signedOut()
     throw new ApiError(res.status, await res.json().catch(() => ({})))
   }
   return res.json()

@@ -14,6 +14,7 @@
 
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import { startLanguage } from '../lib/language'
 import en from './locales/en.json'
 import ru from './locales/ru.json'
 
@@ -24,11 +25,17 @@ void i18n.use(initReactI18next).init({
     en: { translation: en },
     ru: { translation: ru },
   },
-  lng: savedLang ?? 'en',
+  lng: startLanguage(savedLang, typeof navigator === 'undefined' ? [] : navigator.languages),
   fallbackLng: 'en',
   interpolation: {
     escapeValue: false,
   },
 })
+
+// Screen readers and hyphenation follow the language of the page
+i18n.on('languageChanged', (language) => {
+  if (typeof document !== 'undefined') document.documentElement.lang = language
+})
+if (typeof document !== 'undefined') document.documentElement.lang = i18n.language
 
 export default i18n

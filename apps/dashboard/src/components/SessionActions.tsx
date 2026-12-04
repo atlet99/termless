@@ -32,7 +32,7 @@ export function SessionActions({ sessionId, recording, onToggleRecording }: Sess
     <>
       <button
         type="button"
-        className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
+        className="w-8 h-8 pointer-coarse:w-11 pointer-coarse:h-11 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
         title={t('share.title')}
         aria-label={t('share.title')}
         onClick={() => {
@@ -55,7 +55,7 @@ export function SessionActions({ sessionId, recording, onToggleRecording }: Sess
       </button>
       <button
         type="button"
-        className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
+        className="w-8 h-8 pointer-coarse:w-11 pointer-coarse:h-11 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
         title={recordLabel}
         aria-label={recordLabel}
         aria-pressed={recording}

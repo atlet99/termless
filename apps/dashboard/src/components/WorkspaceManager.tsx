@@ -18,7 +18,18 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { repositoryFolder } from '../lib/session-place'
-import { CARD, DeleteButton, Empty, FIELD, Item, Loading, Page, PRIMARY, LoadError } from './ui'
+import {
+  CARD,
+  CHIP,
+  DeleteButton,
+  Empty,
+  FIELD,
+  Item,
+  Loading,
+  Page,
+  PRIMARY,
+  LoadError,
+} from './ui'
 
 interface Workspace {
   id: string
@@ -170,7 +181,7 @@ export function WorkspaceManager({ onOpen }: WorkspaceManagerProps) {
                       onClick={() => {
                         onOpen(ws.id, ws.name)
                       }}
-                      className="text-xs rounded-full px-3 py-1 bg-[var(--color-accent)] text-[var(--color-text-inverse)] cursor-pointer"
+                      className={CHIP}
                     >
                       {t('workspaces.open')}
                     </button>

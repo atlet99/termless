@@ -14,6 +14,7 @@
 
 import { focusTerminal, isTerminalKey, useLeaveGuard } from '../lib/terminal-keys'
 import { useTheme } from '../lib/theme'
+import { usePageTitle } from '../lib/page-title'
 import { notifyDesktop, useAgentActivity } from '../lib/agent-activity'
 import { NewSessionDialog } from '../components/NewSessionDialog'
 import { sessionLabel } from '../lib/session-label'
@@ -52,6 +53,22 @@ import type { TabColor } from '../lib/tab-order'
 
 // The resizing library is loaded by those who split
 const SplitTerminals = lazy(() => import('../components/SplitTerminals'))
+
+/** Where the name of each section is in the translations. */
+const SECTION_KEYS: Record<NavItem, string> = {
+  terminal: 'terminal',
+  sessions: 'sessions',
+  tasks: 'tasks',
+  workspaces: 'workspaces',
+  recordings: 'recordings',
+  templates: 'templates',
+  snippets: 'snippets',
+  'env-vars': 'envVars',
+  webhooks: 'webhooks',
+  logs: 'logs',
+  admin: 'admin',
+  settings: 'settings',
+}
 
 interface Session {
   id: string
@@ -301,6 +318,12 @@ export function DashboardPage() {
     if (!next) setActiveNav('sessions')
   }
 
+  const shownSession = sessions?.find((s) => s.id === activeSessionId)
+  usePageTitle(
+    shownSession ? sessionLabel(shownSession) : t(`sidebar.${SECTION_KEYS[activeNav]}`),
+    [...agents.values()].filter((state) => state === 'waiting').length,
+  )
+
   const newSessionDialog = asking && (
     <NewSessionDialog
       onClose={() => {
@@ -470,7 +493,7 @@ export function DashboardPage() {
                 aria-label={t('split.toggle')}
                 aria-pressed={beside !== null}
                 onClick={toggleSplit}
-                className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] aria-pressed:text-[var(--color-accent)] transition-colors"
+                className="w-8 h-8 pointer-coarse:w-11 pointer-coarse:h-11 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] aria-pressed:text-[var(--color-accent)] transition-colors"
               >
                 <NavIcon icon="split" size={15} />
               </button>
@@ -481,7 +504,7 @@ export function DashboardPage() {
                 onClick={() => {
                   setShowSettings(true)
                 }}
-                className="w-8 h-8 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
+                className="w-8 h-8 pointer-coarse:w-11 pointer-coarse:h-11 flex items-center justify-center rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)] transition-colors"
               >
                 <NavIcon icon="settings" size={15} />
               </button>

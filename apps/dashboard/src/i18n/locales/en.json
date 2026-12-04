@@ -10,7 +10,8 @@
     "loginFailed": "Login failed",
     "totpCode": "Authenticator code",
     "signInOidc": "Sign in with SSO",
-    "totpOrBackup": "Authenticator or backup code"
+    "totpOrBackup": "Authenticator or backup code",
+    "expired": "Your session has ended. Sign in to continue where you were."
   },
   "dashboard": {
     "activeSessions": "Active Sessions",
@@ -21,7 +22,8 @@
     "logout": "Logout",
     "settings": "Settings",
     "viewAuditLog": "View Audit Log",
-    "fromTemplate": "From Template"
+    "fromTemplate": "From Template",
+    "firstSteps": "Open Claude Code and type /login the first time; Bash is there for everything else."
   },
   "session": {
     "new": "New session",
@@ -334,7 +336,10 @@
     "show": "Show",
     "reuse": "Use again",
     "continue": "Continue",
-    "following": "Continuing: {{prompt}}"
+    "following": "Continuing: {{prompt}}",
+    "exampleExplain": "Explain how this project is organised",
+    "exampleTests": "Add tests for the part that has none",
+    "exampleReview": "Review the uncommitted changes"
   },
   "environment": {
     "outdated": "A newer environment for your terminals is ready.",

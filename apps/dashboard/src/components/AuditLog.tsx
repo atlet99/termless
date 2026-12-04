@@ -34,7 +34,7 @@ interface AuditResponse {
 }
 
 export function AuditLog() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [page, setPage] = useState(1)
   const [userId, setUserId] = useState('')
   const [action, setAction] = useState('')
@@ -164,7 +164,7 @@ export function AuditLog() {
                   style={{ borderBottom: '1px solid var(--color-border-muted)' }}
                 >
                   <td className="p-3 whitespace-nowrap">
-                    {new Date(entry.createdAt).toLocaleString()}
+                    {new Date(entry.createdAt).toLocaleString(i18n.language)}
                   </td>
                   <td className="p-3 font-mono text-xs">{entry.user?.email ?? entry.userId}</td>
                   <td className="p-3">

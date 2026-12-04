@@ -13,7 +13,7 @@
  */
 
 import { create } from 'zustand'
-import { api } from '../lib/api'
+import { api, onSignedOut } from '../lib/api'
 
 interface AuthUser {
   id: string
@@ -26,6 +26,8 @@ interface AuthUser {
 interface AuthState {
   user: AuthUser | null
   ready: boolean
+  /** The sign-in page says why it is shown. */
+  expired: boolean
   setUser: (user: AuthUser) => void
   hydrate: () => Promise<void>
   logout: () => Promise<void>
@@ -34,8 +36,9 @@ interface AuthState {
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   ready: false,
+  expired: false,
   setUser: (user) => {
-    set({ user })
+    set({ user, expired: false })
   },
   hydrate: async () => {
     try {
@@ -49,6 +52,11 @@ export const useAuthStore = create<AuthState>((set) => ({
     await api.logout().catch(() => {
       // the local state is cleared anyway
     })
-    set({ user: null })
+    set({ user: null, expired: false })
   },
 }))
+
+onSignedOut(() => {
+  // The address stays: signing in again returns to the same place
+  if (useAuthStore.getState().user) useAuthStore.setState({ user: null, expired: true })
+})

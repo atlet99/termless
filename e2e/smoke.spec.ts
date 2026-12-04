@@ -45,6 +45,8 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await page.getByRole('button', { name: 'Sign in' }).click()
 
   // The default password has to be replaced before anything else
+  // The sign-in page has a current-password field too: wait for the next page
+  await expect(page.getByRole('heading', { name: 'Change password' })).toBeVisible()
   await page.locator('input[autocomplete=current-password]').fill(process.env.E2E_PASSWORD ?? '')
   await page.locator('input[autocomplete=new-password]').fill(newPassword)
   await page.getByRole('button', { name: 'Change password' }).click()
@@ -61,11 +63,12 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   const secret = await page.locator('code').innerText()
   await page.getByLabel('Authenticator code').fill(oneTimeCode(secret))
   await page.getByRole('button', { name: 'Enable' }).click()
-  const backup = await page
+  // Reading all of them does not wait by itself
+  await expect(page.getByRole('list', { name: 'Backup codes' }).locator('li').first()).toBeVisible()
+  const [backup = '', secondCode = ''] = await page
     .getByRole('list', { name: 'Backup codes' })
     .locator('li')
-    .first()
-    .innerText()
+    .allInnerTexts()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('button', { name: 'Logout' }).click()
   await page.locator('input[type=email]').fill(email)
@@ -104,7 +107,7 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await page.keyboard.type('termless-status waiting\n')
   const waiting = page.getByRole('tab').getByRole('img', { name: 'Waiting for your answer' })
   await expect(waiting).toBeVisible()
-  await expect(page).toHaveTitle('(1) Termless')
+  await expect(page).toHaveTitle(/^\(1\) /)
   await page.keyboard.type('termless-status clear\n')
   await expect(waiting).toHaveCount(0)
 
@@ -250,6 +253,19 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await page.keyboard.type('echo back-$((8*8))\n')
   await expect.poll(() => output, { timeout: 60_000 }).toContain('back-64')
   await page.getByRole('button', { name: /Back/ }).click()
+  // A session that ended elsewhere returns to the sign-in page, and signing in to the same place
+  await page.getByRole('button', { name: 'Snippets', exact: true }).click()
+  await page.context().clearCookies()
+  await page.getByRole('button', { name: 'Tasks', exact: true }).click()
+  await expect(page.getByText('Your session has ended.', { exact: false })).toBeVisible()
+  await expect(page).toHaveURL(/#\/tasks$/)
+  await page.locator('input[type=email]').fill(email)
+  await page.locator('input[type=password]').fill(replaced)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByLabel('Authenticator or backup code').fill(secondCode)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible()
+
   // On a phone the navigation hides behind a button
   await page.setViewportSize({ width: 390, height: 844 })
   const sessions = page.getByRole('button', { name: 'Sessions', exact: true })

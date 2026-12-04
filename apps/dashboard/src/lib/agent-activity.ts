@@ -60,10 +60,6 @@ export function useAgentActivity(enabled: boolean, onAlert: (alert: Activity) =>
     for (const alert of newAlerts(seen.current, data)) report.current(alert)
     seen.current = data
   }, [data])
-  const waiting = data?.filter((a) => a.state === 'waiting').length ?? 0
-  useEffect(() => {
-    document.title = waiting > 0 ? `(${String(waiting)}) Termless` : 'Termless'
-  }, [waiting])
   return new Map((data ?? []).map((a) => [a.id, a.state]))
 }
 

@@ -14,6 +14,7 @@
 
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { FIELD } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { useAuthStore } from '../stores/auth'
 
@@ -29,6 +30,7 @@ export function LoginPage() {
   const [totp, setTotp] = useState(false)
   const [oidc, setOidc] = useState(false)
   const setUser = useAuthStore((s) => s.setUser)
+  const expired = useAuthStore((s) => s.expired)
 
   useEffect(() => {
     api
@@ -64,13 +66,18 @@ export function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg)]">
       <div
-        className="w-full max-w-md p-8 rounded-xl"
+        className="mx-3 w-full max-w-md p-8 rounded-xl"
         style={{
           background: 'var(--color-surface)',
           border: '1px solid var(--color-border)',
         }}
       >
         <h1 className="text-2xl font-bold text-[var(--color-text)] mb-6">{t('app.title')}</h1>
+        {expired && (
+          <p role="status" className="mb-4 text-sm text-[var(--color-yellow)]">
+            {t('auth.expired')}
+          </p>
+        )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="email" className="block text-sm text-[var(--color-text-dim)] mb-1">
@@ -79,22 +86,12 @@ export function LoginPage() {
             <input
               id="email"
               type="email"
+              autoComplete="username"
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value)
               }}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none transition-colors"
-              style={{
-                background: 'var(--color-surface-2)',
-                border: '1px solid var(--color-border)',
-                color: 'var(--color-text)',
-              }}
-              onFocus={(e) => {
-                e.currentTarget.style.borderColor = 'var(--color-accent)'
-              }}
-              onBlur={(e) => {
-                e.currentTarget.style.borderColor = 'var(--color-border)'
-              }}
+              className={FIELD}
               required
             />
           </div>
@@ -105,22 +102,12 @@ export function LoginPage() {
             <input
               id="password"
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value)
               }}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none transition-colors"
-              style={{
-                background: 'var(--color-surface-2)',
-                border: '1px solid var(--color-border)',
-                color: 'var(--color-text)',
-              }}
-              onFocus={(e) => {
-                e.currentTarget.style.borderColor = 'var(--color-accent)'
-              }}
-              onBlur={(e) => {
-                e.currentTarget.style.borderColor = 'var(--color-border)'
-              }}
+              className={FIELD}
               required
             />
           </div>

@@ -21,7 +21,7 @@ import { AgentBadge } from './AgentBadge'
 import { EnvironmentUpdate } from './EnvironmentUpdate'
 import { TabNameInput } from './TabNameInput'
 import { ToolBadge } from './ToolBadge'
-import { Empty, Item, Page, PRIMARY, QUIET } from './ui'
+import { CHIP, Empty, Item, Page, PRIMARY, QUIET } from './ui'
 
 interface Session {
   id: string
@@ -118,7 +118,7 @@ export function SessionsView({
                     onClick={() => {
                       onConnect(session.id)
                     }}
-                    className="rounded-full px-3 py-1 text-xs bg-[var(--color-accent)] text-[var(--color-text-inverse)] cursor-pointer"
+                    className={CHIP}
                   >
                     {t('dashboard.connect')}
                   </button>
@@ -174,7 +174,13 @@ export function SessionsView({
             </Item>
           )
         })}
-        {sessions.length === 0 && <Empty>{t('dashboard.noSessions')}</Empty>}
+        {sessions.length === 0 && (
+          <Empty>
+            {t('dashboard.noSessions')}
+            <br />
+            {t('dashboard.firstSteps')}
+          </Empty>
+        )}
       </div>
     </Page>
   )

@@ -12,10 +12,12 @@
  * limitations under the License.
  */
 
+import i18n from '../i18n'
+
 /** A session without a name is told apart by its tool and start time, not by its database id. */
 export function sessionLabel(session: { name: string | null; tool: string; createdAt: string }) {
   if (session.name) return session.name
-  const started = new Date(session.createdAt).toLocaleTimeString([], {
+  const started = new Date(session.createdAt).toLocaleTimeString(i18n.language, {
     hour: '2-digit',
     minute: '2-digit',
   })

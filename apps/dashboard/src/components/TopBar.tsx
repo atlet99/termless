@@ -61,7 +61,7 @@ export function TopBar({
           type="button"
           onClick={onOpenMenu}
           aria-label={t('topbar.menu')}
-          className="md:hidden w-9 h-9 flex-shrink-0 rounded flex items-center justify-center text-[var(--color-text)] hover:bg-[var(--color-selection-hover)]"
+          className="md:hidden w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 flex-shrink-0 rounded flex items-center justify-center text-[var(--color-text)] hover:bg-[var(--color-selection-hover)]"
         >
           <NavIcon icon="menu" />
         </button>
@@ -118,7 +118,7 @@ export function TopBar({
               onClick={() => {
                 if (lang !== i18n.language) toggleLanguage()
               }}
-              className="px-2.5 py-1 text-[11px] font-medium font-mono transition-colors border-none cursor-pointer"
+              className="px-2.5 py-1 pointer-coarse:py-3 text-[11px] font-medium font-mono transition-colors border-none cursor-pointer"
               style={{
                 background: i18n.language === lang ? 'var(--color-accent-muted)' : 'transparent',
                 color: i18n.language === lang ? 'var(--color-accent)' : 'var(--color-text-dim)',
@@ -158,7 +158,7 @@ export function TopBar({
         <button
           type="button"
           onClick={onLogout}
-          className="rounded px-2 py-1.5 text-xs text-[var(--color-text-dim)] hover:text-[var(--color-red)] hover:bg-[var(--color-selection-hover)] transition-colors"
+          className="rounded px-2 py-1.5 pointer-coarse:py-3 text-xs text-[var(--color-text-dim)] hover:text-[var(--color-red)] hover:bg-[var(--color-selection-hover)] transition-colors"
         >
           {t('dashboard.logout')}
         </button>

@@ -92,7 +92,9 @@ Code), Ctrl+C, the arrows and Enter.
 ## Finding your way
 
 The address names what is shown (`#/tasks`, `#/t/<terminal>`): reload returns there, and the
-browser's back button goes where you came from. Deleting anything asks first.
+browser's back button goes where you came from, and the browser tab is named after it. Deleting
+anything asks first. When the sign-in expires the sign-in page appears and returns to the same
+place. The interface starts in the browser's language (English or Russian).
 
 ## Two terminals side by side
 
