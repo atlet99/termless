@@ -81,7 +81,7 @@ export function ShareViewer({ shareToken }: ShareViewerProps) {
   }, [shareToken])
 
   return (
-    <div className="h-screen flex flex-col bg-[var(--color-bg)]">
+    <div className="h-dvh flex flex-col bg-[var(--color-bg)]">
       <header className="px-4 py-2 flex items-center gap-2 border-b border-[var(--color-border)]">
         <h1 className="text-sm font-medium text-[var(--color-text)]">{t('app.title')}</h1>
         <span className="px-2 py-0.5 text-xs rounded bg-[var(--color-yellow-muted)] text-[var(--color-yellow)]">

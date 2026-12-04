@@ -15,6 +15,7 @@
 import { focusTerminal, isTerminalKey, useLeaveGuard } from '../lib/terminal-keys'
 import { useTheme } from '../lib/theme'
 import { useDrawerFocus } from '../lib/drawer-focus'
+import { useVisibleHeight } from '../lib/visible-height'
 import { usePageTitle } from '../lib/page-title'
 import { notifyDesktop, useAgentActivity } from '../lib/agent-activity'
 import { NewSessionDialog } from '../components/NewSessionDialog'
@@ -120,6 +121,7 @@ export function DashboardPage() {
   const [isDark, toggleTheme] = useTheme()
   const [menuOpen, setMenuOpen] = useState(false)
   const drawer = useDrawerFocus(menuOpen)
+  const visibleHeight = useVisibleHeight()
   const [splitChoice, setSplitChoice] = useState<string | null>(null)
   const { events: notifications, connected } = useNotifications(user?.id ?? null)
   const lastToastedRef = useRef<NotificationEvent | undefined>(undefined)
@@ -479,7 +481,10 @@ export function DashboardPage() {
     }))
 
     return (
-      <div className="relative h-screen flex flex-col bg-[var(--color-bg)]">
+      <div
+        className="relative h-dvh flex flex-col bg-[var(--color-bg)]"
+        style={{ height: visibleHeight }}
+      >
         <TerminalTabBar
           onBack={() => {
             setRecordingId(null)
@@ -580,7 +585,7 @@ export function DashboardPage() {
 
   // Main dashboard layout — sidebar + topbar + content
   return (
-    <div className="h-screen flex flex-col bg-[var(--color-bg)]">
+    <div className="h-dvh flex flex-col bg-[var(--color-bg)]">
       {/* First in the tab order, seen only when it has the keyboard. The address names the section,
           so it moves the focus instead of following a link */}
       <button

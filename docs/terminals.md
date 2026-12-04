@@ -1,5 +1,12 @@
 # Terminals
 
+## On a phone
+
+*Add to Home Screen* (Safari: the share button; Chrome: the menu) opens Termless full screen with its
+own icon. While the on-screen keyboard is open the terminal shrinks to the room above it, so the
+prompt and the key row stay visible. Chrome and Firefox on Android do this from the viewport setting;
+for iOS Safari the page follows `visualViewport`.
+
 ## Lifetime
 
 A terminal is a tmux session in the user's container: closing the browser or losing the network does

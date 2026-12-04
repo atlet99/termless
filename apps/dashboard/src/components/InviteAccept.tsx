@@ -51,7 +51,7 @@ export function InviteAccept({ inviteToken }: InviteAcceptProps) {
 
   if (isLoading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-[var(--color-bg)]">
+      <div className="h-dvh flex items-center justify-center bg-[var(--color-bg)]">
         <p role="status" className="text-[var(--color-text-dim)]">
           {t('invite.loading')}
         </p>
@@ -61,7 +61,7 @@ export function InviteAccept({ inviteToken }: InviteAcceptProps) {
 
   if (error || !invite) {
     return (
-      <div className="h-screen flex flex-col items-center justify-center gap-4 px-4 text-center bg-[var(--color-bg)]">
+      <div className="h-dvh flex flex-col items-center justify-center gap-4 px-4 text-center bg-[var(--color-bg)]">
         <p role="alert" className="text-[var(--color-red)]">
           {t('invite.invalid')}
         </p>
@@ -71,7 +71,7 @@ export function InviteAccept({ inviteToken }: InviteAcceptProps) {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-[var(--color-bg)]">
+    <div className="h-dvh flex flex-col bg-[var(--color-bg)]">
       <header className="flex flex-wrap items-center gap-3 px-4 py-2 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
         <h1 className="text-sm font-medium text-[var(--color-accent)]">
           {t('invite.pairSession')}

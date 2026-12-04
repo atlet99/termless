@@ -60,3 +60,13 @@ textarea:user-invalid,
 :focus:not(:focus-visible) {
   outline: none;
 }
+
+/* A scroll that ends inside a dialog, or starts on its backdrop, stays there */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

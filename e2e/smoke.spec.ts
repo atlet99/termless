@@ -38,6 +38,11 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   })
 
   await page.goto('/')
+  // Enough to be added to a phone's home screen
+  const manifest = await page.request.get('/manifest.json')
+  expect(manifest.headers()['content-type']).toContain('json')
+  for (const icon of ((await manifest.json()) as { icons: { src: string }[] }).icons)
+    expect((await page.request.get(icon.src)).headers()['content-type']).toBe('image/png')
   const email = process.env.E2E_EMAIL ?? 'admin@example.com'
   const newPassword = 'e2e-replaced-password'
   await page.locator('input[type=email]').fill(email)

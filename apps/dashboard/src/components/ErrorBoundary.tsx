@@ -40,7 +40,7 @@ export class ErrorBoundary extends Component<Props, State> {
       if (this.props.fallback) return this.props.fallback
 
       return (
-        <div className="flex h-screen items-center justify-center bg-[var(--color-bg)]">
+        <div className="flex h-dvh items-center justify-center bg-[var(--color-bg)]">
           <div className="max-w-md text-center">
             <h1 className="text-2xl font-bold text-[var(--color-red)]">
               {i18n.t('common.crashed')}

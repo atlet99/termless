@@ -21,7 +21,7 @@ export function ChangePasswordPage() {
   const { t } = useTranslation()
   const logout = useAuthStore((s) => s.logout)
   return (
-    <main className="min-h-screen flex items-center justify-center bg-[var(--color-bg)] p-4">
+    <main className="min-h-dvh flex items-center justify-center bg-[var(--color-bg)] p-4">
       <div
         className="w-full max-w-sm rounded-xl p-8"
         style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}

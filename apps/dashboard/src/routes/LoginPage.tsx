@@ -65,7 +65,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg)]">
+    <div className="min-h-dvh flex items-center justify-center bg-[var(--color-bg)]">
       <div
         className="mx-3 w-full max-w-md p-8 rounded-xl"
         style={{
