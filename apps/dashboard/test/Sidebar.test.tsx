@@ -131,10 +131,10 @@ describe('Sidebar', () => {
     expect(screen.getByTitle('sidebar.expand')).toBeInTheDocument()
   })
 
-  it('renders quick launch section', () => {
+  it('marks the section shown', () => {
     render(
       <Sidebar
-        active="sessions"
+        active="tasks"
         onNav={vi.fn()}
         collapsed={false}
         onToggle={vi.fn()}
@@ -142,9 +142,9 @@ describe('Sidebar', () => {
         isAdmin={false}
       />,
     )
-    expect(screen.getByText('sidebar.quickLaunch')).toBeInTheDocument()
-    expect(screen.getByText('+ opencode')).toBeInTheDocument()
-    expect(screen.getByText('+ claude')).toBeInTheDocument()
-    expect(screen.getByText('+ bash')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'sidebar.tasks' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
   })
 })

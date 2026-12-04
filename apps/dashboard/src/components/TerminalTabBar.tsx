@@ -290,7 +290,7 @@ export function TerminalTabBar({
       <span className="flex-1" />
 
       {/* Right actions */}
-      <div className="sticky right-0 flex flex-shrink-0 items-center gap-1 px-2 bg-[var(--color-surface)]">
+      <div className="sticky right-0 z-30 flex flex-shrink-0 items-center gap-1 px-2 bg-[var(--color-surface)]">
         {actions}
       </div>
 

@@ -17,6 +17,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
+import { CARD, DeleteButton, Empty, FIELD, Item, Loading, Page, PRIMARY } from './ui'
 
 interface EnvVar {
   id: string
@@ -24,12 +25,6 @@ interface EnvVar {
   maskedValue: string
   createdAt: string
   updatedAt: string
-}
-
-const inputStyle = {
-  background: 'var(--color-surface-2)',
-  border: '1px solid var(--color-border)',
-  color: 'var(--color-text)',
 }
 
 export function EnvVarsManager() {
@@ -67,32 +62,37 @@ export function EnvVarsManager() {
   })
 
   return (
-    <div>
-      <h1 className="text-lg font-semibold text-[var(--color-text)] mb-6">{t('envVars.title')}</h1>
-
-      <div
-        className="flex gap-3 mb-4 p-4 rounded-xl"
-        style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
+    <Page title={t('envVars.title')} hint={t('envVars.encrypted')}>
+      <form
+        className={`${CARD} mb-4 flex flex-col gap-3 md:flex-row`}
+        onSubmit={(event) => {
+          event.preventDefault()
+          upsertEnvVar.mutate({ name: name.trim(), value: value.trim() })
+        }}
       >
         <input
+          aria-label={t('envVars.name')}
           placeholder={t('envVars.name')}
           value={name}
+          required
+          autoComplete="off"
           onChange={(e) => {
             setName(e.target.value.toUpperCase())
           }}
-          className="w-48 rounded-md px-3 py-2 text-sm outline-none font-mono"
-          style={inputStyle}
+          className={`${FIELD} font-mono md:w-80 md:flex-none`}
         />
         <div className="relative flex-1">
           <input
             type={showValue ? 'text' : 'password'}
+            aria-label={t('envVars.value')}
             placeholder={t('envVars.value')}
             value={value}
+            required
+            autoComplete="off"
             onChange={(e) => {
               setValue(e.target.value)
             }}
-            className="w-full rounded-md px-3 py-2 text-sm outline-none font-mono pr-12"
-            style={inputStyle}
+            className={`${FIELD} font-mono pr-20`}
           />
           <button
             type="button"
@@ -101,62 +101,43 @@ export function EnvVarsManager() {
             }}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
           >
-            {showValue ? 'Hide' : 'Show'}
+            {t(showValue ? 'common.hide' : 'common.show')}
           </button>
         </div>
         <button
-          type="button"
+          type="submit"
           disabled={!name.trim() || !value.trim() || upsertEnvVar.isPending}
-          onClick={() => {
-            upsertEnvVar.mutate({ name: name.trim(), value: value.trim() })
-          }}
-          className="rounded-md px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
-          style={{
-            background: 'var(--color-accent)',
-            color: 'var(--color-text-inverse)',
-          }}
+          className={PRIMARY}
         >
           {t('envVars.save')}
         </button>
-      </div>
-
-      <p className="text-xs text-[var(--color-text-dim)] mb-4">{t('envVars.encrypted')}</p>
+      </form>
 
       {isLoading ? (
-        <p className="text-[var(--color-text-dim)] text-sm">{t('common.loading')}</p>
+        <Loading />
       ) : (
         <div className="space-y-2">
           {envVars?.map((v) => (
-            <div
+            <Item
               key={v.id}
-              className="flex items-center justify-between p-4 rounded-xl transition-colors hover:border-[var(--color-accent)]"
-              style={{
-                background: 'var(--color-surface)',
-                border: '1px solid var(--color-border)',
-              }}
+              actions={
+                <DeleteButton
+                  name={v.name}
+                  onDelete={() => {
+                    deleteEnvVar.mutate(v.name)
+                  }}
+                />
+              }
             >
-              <div className="flex-1">
-                <div className="text-sm text-[var(--color-text)] font-mono">{v.name}</div>
-                <div className="text-xs text-[var(--color-text-dim)] font-mono mt-1">
-                  {v.maskedValue}
-                </div>
+              <div className="break-all text-sm font-mono text-[var(--color-text)]">{v.name}</div>
+              <div className="mt-1 text-xs font-mono text-[var(--color-text-dim)]">
+                {v.maskedValue}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  deleteEnvVar.mutate(v.name)
-                }}
-                className="text-xs border border-[var(--color-border)] rounded-full px-3 py-1 text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] transition-colors"
-              >
-                {t('common.delete')}
-              </button>
-            </div>
+            </Item>
           ))}
-          {(!envVars || envVars.length === 0) && (
-            <p className="text-[var(--color-text-dim)] text-sm">{t('envVars.empty')}</p>
-          )}
+          {(!envVars || envVars.length === 0) && <Empty>{t('envVars.empty')}</Empty>}
         </div>
       )}
-    </div>
+    </Page>
   )
 }

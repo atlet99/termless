@@ -89,6 +89,11 @@ user's own hooks. The runner reads the options when the dashboard asks (every 5 
 On touch screens a row under the terminal offers Esc, Tab, Shift+Tab (the mode switch of Claude
 Code), Ctrl+C, the arrows and Enter.
 
+## Finding your way
+
+The address names what is shown (`#/tasks`, `#/t/<terminal>`): reload returns there, and the
+browser's back button goes where you came from. Deleting anything asks first.
+
 ## Two terminals side by side
 
 The ◫ button of the tab bar shows a neighbouring terminal beside the active one (above and below on

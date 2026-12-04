@@ -58,7 +58,6 @@ export interface Preferences {
   terminalFont: string
   terminalSize: number
   cursorStyle: string
-  layoutMode: string
 }
 
 export interface LoginResponse {

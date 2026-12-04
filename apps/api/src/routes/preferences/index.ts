@@ -24,7 +24,6 @@ const updatePreferencesSchema = z.object({
     .optional(),
   terminalSize: z.number().min(12).max(28).optional(),
   cursorStyle: z.enum(['block', 'underline', 'bar']).optional(),
-  layoutMode: z.enum(['popup', 'embedded']).optional(),
 })
 
 export async function registerPreferencesRoutes(fastify: FastifyInstance) {
@@ -47,7 +46,6 @@ export async function registerPreferencesRoutes(fastify: FastifyInstance) {
           terminalFont: 'JetBrains Mono',
           terminalSize: 15,
           cursorStyle: 'block',
-          layoutMode: 'popup',
         }
       )
     },
@@ -73,7 +71,6 @@ export async function registerPreferencesRoutes(fastify: FastifyInstance) {
       if (body.terminalFont !== undefined) data.terminalFont = body.terminalFont
       if (body.terminalSize !== undefined) data.terminalSize = body.terminalSize
       if (body.cursorStyle !== undefined) data.cursorStyle = body.cursorStyle
-      if (body.layoutMode !== undefined) data.layoutMode = body.layoutMode
 
       const prefs = await fastify.prisma.userPreference.upsert({
         where: { userId: user.id },

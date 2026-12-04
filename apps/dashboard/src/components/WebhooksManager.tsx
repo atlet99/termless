@@ -17,6 +17,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
+import { CARD, DeleteButton, Empty, FIELD, Item, Page, PRIMARY } from './ui'
 
 const EVENTS = [
   'session.created',
@@ -34,11 +35,6 @@ interface Webhook {
   events: string[]
   failing: boolean
 }
-
-const FIELD =
-  'w-full bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md px-3 py-2 text-sm font-mono text-[var(--color-text)] outline-none focus:border-[var(--color-accent)]'
-const BUTTON =
-  'px-4 py-2 text-xs border border-[var(--color-border)] rounded-full text-[var(--color-text)] hover:border-[var(--color-accent)] transition-colors disabled:opacity-50 cursor-pointer'
 
 export function WebhooksManager() {
   const { t } = useTranslation()
@@ -75,11 +71,9 @@ export function WebhooksManager() {
   })
 
   return (
-    <div>
-      <h1 className="text-lg font-semibold text-[var(--color-text)] mb-6">{t('webhooks.title')}</h1>
-
+    <Page title={t('webhooks.title')} hint={t('webhooks.hint')}>
       <form
-        className="mb-6 flex flex-col gap-3"
+        className={`${CARD} mb-4 flex flex-col gap-3`}
         onSubmit={(event) => {
           event.preventDefault()
           create.mutate()
@@ -91,19 +85,19 @@ export function WebhooksManager() {
           value={url}
           placeholder="https://example.com/hook"
           aria-label="URL"
-          className={FIELD}
+          className={`${FIELD} font-mono`}
           onChange={(event) => {
             setUrl(event.target.value)
           }}
         />
-        <fieldset className="flex flex-wrap gap-3">
-          <legend className="text-xs text-[var(--color-text-dim)] mb-1">
+        <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
+          <legend className="text-xs text-[var(--color-text-dim)] mb-2">
             {t('webhooks.events')}
           </legend>
           {EVENTS.map((name) => (
             <label
               key={name}
-              className="flex items-center gap-1.5 text-xs text-[var(--color-text)]"
+              className="flex items-center gap-1.5 text-xs font-mono text-[var(--color-text)]"
             >
               <input
                 type="checkbox"
@@ -121,7 +115,7 @@ export function WebhooksManager() {
         </fieldset>
         <button
           type="submit"
-          className={`${BUTTON} self-start`}
+          className={`${PRIMARY} self-end`}
           disabled={events.length === 0 || create.isPending}
         >
           {t('webhooks.add')}
@@ -129,12 +123,12 @@ export function WebhooksManager() {
       </form>
 
       {secret && (
-        <label className="block mb-6 text-xs text-[var(--color-yellow)]">
+        <label className="block mb-4 text-xs text-[var(--color-yellow)]">
           {t('webhooks.secretOnce')}
           <input
             readOnly
             value={secret}
-            className={`${FIELD} mt-1`}
+            className={`${FIELD} mt-1 font-mono`}
             onFocus={(event) => {
               event.target.select()
             }}
@@ -144,36 +138,30 @@ export function WebhooksManager() {
 
       <div className="space-y-2">
         {webhooks?.map((webhook) => (
-          <div
+          <Item
             key={webhook.id}
-            className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]"
+            actions={
+              <DeleteButton
+                name={webhook.url}
+                onDelete={() => {
+                  remove.mutate(webhook.id)
+                }}
+              />
+            }
           >
-            <div className="min-w-0">
-              <div className="text-sm font-mono text-[var(--color-text)] truncate">
-                {webhook.url}
-              </div>
-              <div className="text-xs text-[var(--color-text-dim)] mt-1">
-                {webhook.events.join(', ')}
-              </div>
-              {webhook.failing && (
-                <div className="text-xs text-[var(--color-red)] mt-1">{t('webhooks.failing')}</div>
-              )}
+            <div className="break-all text-sm font-mono text-[var(--color-text)]">
+              {webhook.url}
             </div>
-            <button
-              type="button"
-              className={BUTTON}
-              onClick={() => {
-                remove.mutate(webhook.id)
-              }}
-            >
-              {t('common.delete')}
-            </button>
-          </div>
+            <div className="mt-1 text-xs text-[var(--color-text-dim)]">
+              {webhook.events.join(', ')}
+            </div>
+            {webhook.failing && (
+              <div className="mt-1 text-xs text-[var(--color-red)]">{t('webhooks.failing')}</div>
+            )}
+          </Item>
         ))}
-        {webhooks?.length === 0 && (
-          <p className="text-[var(--color-text-dim)] text-sm">{t('webhooks.empty')}</p>
-        )}
+        {webhooks?.length === 0 && <Empty>{t('webhooks.empty')}</Empty>}
       </div>
-    </div>
+    </Page>
   )
 }

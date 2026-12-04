@@ -14,6 +14,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { NavIcon } from './NavIcon'
 import { NAV_ITEMS, type NavItem } from './Sidebar'
 
 interface Snippet {
@@ -54,47 +55,6 @@ function CommandIcon({ icon }: { icon: string }) {
     'aria-hidden': true,
   }
   switch (icon) {
-    case 'terminal':
-      return (
-        <svg {...p}>
-          <rect x="1" y="2" width="14" height="12" rx="1" />
-          <path d="M4 6l3 2.5L4 11M9 11h3" />
-        </svg>
-      )
-    case 'sessions':
-      return (
-        <svg {...p}>
-          <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1" />
-          <rect x="9" y="1.5" width="5.5" height="5.5" rx="1" />
-          <rect x="1.5" y="9" width="5.5" height="5.5" rx="1" />
-          <rect x="9" y="9" width="5.5" height="5.5" rx="1" />
-        </svg>
-      )
-    case 'files':
-      return (
-        <svg {...p}>
-          <path d="M2 3a1 1 0 011-1h4l2 2h4a1 1 0 011 1v8a1 1 0 01-1 1H3a1 1 0 01-1-1V3z" />
-        </svg>
-      )
-    case 'snippets':
-      return (
-        <svg {...p}>
-          <path d="M4 4L1 8l3 4M12 4l3 4-3 4M10 2L6 14" />
-        </svg>
-      )
-    case 'logs':
-      return (
-        <svg {...p}>
-          <path d="M2 4.5h12M2 8h9M2 11.5h6" />
-        </svg>
-      )
-    case 'settings':
-      return (
-        <svg {...p}>
-          <circle cx="8" cy="8" r="2.3" />
-          <path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.3 3.3l1.3 1.3M11.4 11.4l1.3 1.3M3.3 12.7l1.3-1.3M11.4 4.6l1.3-1.3" />
-        </svg>
-      )
     case 'opencode':
       return (
         <svg {...p}>
@@ -123,11 +83,7 @@ function CommandIcon({ icon }: { icon: string }) {
         </svg>
       )
     default:
-      return (
-        <svg {...p}>
-          <circle cx="8" cy="8" r="5.5" />
-        </svg>
-      )
+      return <NavIcon icon={icon} size={14} />
   }
 }
 

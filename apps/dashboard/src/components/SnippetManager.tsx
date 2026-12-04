@@ -17,6 +17,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
+import { CARD, DeleteButton, Empty, FIELD, Item, Loading, Page, PRIMARY } from './ui'
 
 interface Snippet {
   id: string
@@ -24,12 +25,6 @@ interface Snippet {
   command: string
   tags: string[]
   createdAt: string
-}
-
-const inputStyle = {
-  background: 'var(--color-surface-2)',
-  border: '1px solid var(--color-border)',
-  color: 'var(--color-text)',
 }
 
 export function SnippetManager() {
@@ -69,115 +64,96 @@ export function SnippetManager() {
   })
 
   return (
-    <div>
-      <h1 className="text-lg font-semibold text-[var(--color-text)] mb-6">{t('snippets.title')}</h1>
-
-      {/* Create form */}
-      <div
-        className="flex flex-col gap-3 mb-6 p-4 rounded-xl"
-        style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
+    <Page title={t('snippets.title')} hint={t('snippets.hint')}>
+      <form
+        className={`${CARD} mb-4 grid gap-3 md:grid-cols-[1fr_2fr]`}
+        onSubmit={(event) => {
+          event.preventDefault()
+          createSnippet.mutate({
+            name: name.trim(),
+            command: command.trim(),
+            tags: tags
+              .split(',')
+              .map((tag) => tag.trim())
+              .filter(Boolean),
+          })
+        }}
       >
         <input
+          aria-label={t('snippets.name')}
           placeholder={t('snippets.name')}
           value={name}
+          required
           onChange={(e) => {
             setName(e.target.value)
           }}
-          className="rounded-md px-3 py-2 text-sm outline-none font-mono"
-          style={inputStyle}
+          className={FIELD}
         />
         <input
+          aria-label={t('snippets.command')}
           placeholder={t('snippets.command')}
           value={command}
+          required
           onChange={(e) => {
             setCommand(e.target.value)
           }}
-          className="rounded-md px-3 py-2 text-sm outline-none font-mono"
-          style={inputStyle}
+          className={`${FIELD} font-mono`}
         />
         <input
+          aria-label={t('snippets.tags')}
           placeholder={t('snippets.tags')}
           value={tags}
           onChange={(e) => {
             setTags(e.target.value)
           }}
-          className="rounded-md px-3 py-2 text-sm outline-none"
-          style={inputStyle}
+          className={FIELD}
         />
         <button
-          type="button"
+          type="submit"
           disabled={!name.trim() || !command.trim() || createSnippet.isPending}
-          onClick={() => {
-            createSnippet.mutate({
-              name: name.trim(),
-              command: command.trim(),
-              tags: tags
-                .split(',')
-                .map((t) => t.trim())
-                .filter(Boolean),
-            })
-          }}
-          className="rounded-md px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
-          style={{
-            background: 'var(--color-accent)',
-            color: 'var(--color-text-inverse)',
-          }}
+          className={`${PRIMARY} justify-self-end`}
         >
           {t('snippets.add')}
         </button>
-      </div>
-
-      <p className="text-xs text-[var(--color-text-dim)] mb-4">{t('snippets.hint')}</p>
+      </form>
 
       {isLoading ? (
-        <p className="text-[var(--color-text-dim)] text-sm">{t('common.loading')}</p>
+        <Loading />
       ) : (
         <div className="space-y-2">
           {snippets?.map((s) => (
-            <div
+            <Item
               key={s.id}
-              className="flex items-center justify-between p-4 rounded-xl transition-colors hover:border-[var(--color-accent)]"
-              style={{
-                background: 'var(--color-surface)',
-                border: '1px solid var(--color-border)',
-              }}
+              actions={
+                <DeleteButton
+                  name={s.name}
+                  onDelete={() => {
+                    deleteSnippet.mutate(s.id)
+                  }}
+                />
+              }
             >
-              <div className="flex-1">
-                <div className="text-sm text-[var(--color-text)]">{s.name}</div>
-                <div className="text-xs text-[var(--color-accent)] font-mono mt-1">{s.command}</div>
-                {s.tags.length > 0 && (
-                  <div className="flex gap-1 mt-2">
-                    {s.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-1.5 py-0.5 rounded text-xs"
-                        style={{
-                          background: 'var(--color-surface-3)',
-                          color: 'var(--color-text-dim)',
-                        }}
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
+              <div className="text-sm text-[var(--color-text)]">{s.name}</div>
+              <div className="mt-1 break-all text-xs font-mono text-[var(--color-accent)]">
+                {s.command}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  deleteSnippet.mutate(s.id)
-                }}
-                className="text-xs border border-[var(--color-border)] rounded-full px-3 py-1 text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] transition-colors"
-              >
-                {t('common.delete')}
-              </button>
-            </div>
+              {s.tags.length > 0 && (
+                <div className="flex flex-wrap gap-1 mt-2">
+                  {s.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-1.5 py-0.5 rounded text-xs bg-[var(--color-surface-3)] text-[var(--color-text-dim)]"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </Item>
           ))}
-          {(!snippets || snippets.length === 0) && (
-            <p className="text-[var(--color-text-dim)] text-sm">{t('snippets.empty')}</p>
-          )}
+          {(!snippets || snippets.length === 0) && <Empty>{t('snippets.empty')}</Empty>}
         </div>
       )}
-    </div>
+    </Page>
   )
 }

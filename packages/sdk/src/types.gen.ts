@@ -509,7 +509,6 @@ export type PatchApiV1MePreferencesData = {
         terminalFont?: 'JetBrains Mono' | 'Cascadia Code' | 'Fira Code' | 'IBM Plex Mono';
         terminalSize?: number;
         cursorStyle?: 'block' | 'underline' | 'bar';
-        layoutMode?: 'popup' | 'embedded';
     };
     path?: never;
     query?: never;

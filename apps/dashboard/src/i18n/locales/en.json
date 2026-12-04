@@ -42,7 +42,9 @@
     "newFolder": "New folder…",
     "folderName": "Folder name",
     "folderRule": "Letters, digits, - and _",
-    "cloning": "Cloning the repository…"
+    "cloning": "Cloning the repository…",
+    "age": "open for {{time}}",
+    "seen": "used {{time}} ago"
   },
   "sidebar": {
     "navigation": "Navigation",
@@ -54,11 +56,9 @@
     "envVars": "Env Vars",
     "snippets": "Snippets",
     "logs": "Logs",
-    "processes": "Processes",
     "admin": "Admin",
     "settings": "Settings",
     "newSession": "New Session",
-    "quickLaunch": "Quick Launch",
     "webhooks": "Webhooks",
     "expand": "Expand sidebar",
     "collapse": "Collapse sidebar",
@@ -74,14 +74,15 @@
     "name": "Name",
     "empty": "No workspaces yet",
     "open": "Open terminal",
-    "confirmDelete": "Remove \"{{name}}\" from the list?"
+    "hint": "Project folders in your home directory."
   },
   "recordings": {
     "title": "Recordings",
     "download": "Download",
     "delete": "Delete",
     "empty": "No recordings yet",
-    "play": "Play"
+    "play": "Play",
+    "hint": "Started with the record button of an open terminal."
   },
   "envVars": {
     "title": "Environment Variables",
@@ -100,7 +101,7 @@
     "add": "Add Snippet",
     "delete": "Delete",
     "empty": "No snippets yet",
-    "hint": "Use Ctrl+Shift+P in terminal to quickly insert snippets"
+    "hint": "Commands you repeat. Over a terminal, Ctrl+Shift+K inserts one."
   },
   "audit": {
     "title": "Audit Log",
@@ -150,7 +151,10 @@
     "delete": "Delete",
     "close": "Close",
     "crashed": "Something went wrong",
-    "retry": "Try again"
+    "retry": "Try again",
+    "confirmDelete": "Delete \"{{name}}\"?",
+    "show": "Show",
+    "hide": "Hide"
   },
   "templates": {
     "new": "New Template",
@@ -165,7 +169,8 @@
     "create": "Create",
     "save": "Save",
     "empty": "No templates yet",
-    "commands": "Start-up commands (snippets)"
+    "commands": "Start-up commands (snippets)",
+    "envCount": "variables: {{total}}"
   },
   "toast": {
     "sessionCreated": "Session created",
@@ -187,7 +192,8 @@
     "add": "Add webhook",
     "secretOnce": "Signing secret. Copy it now, it is not shown again.",
     "failing": "Delivery is failing",
-    "empty": "No webhooks yet"
+    "empty": "No webhooks yet",
+    "hint": "An address of yours that is told when something happens here."
   },
   "password": {
     "title": "Change password",
@@ -259,17 +265,6 @@
     "newTool": "New {{tool}} session",
     "noTerminal": "Open a terminal first"
   },
-  "processes": {
-    "active": "{{total}} active",
-    "tool": "Tool",
-    "name": "Name",
-    "uptime": "Uptime",
-    "lastSeen": "Last Seen",
-    "status": "Status",
-    "running": "Running",
-    "idle": "Idle",
-    "ago": "{{time}} ago"
-  },
   "terminal": {
     "toggleSystem": "Toggle system panel",
     "fontSmaller": "Smaller font",
@@ -280,10 +275,6 @@
     "record": "Record session",
     "stopRecording": "Stop recording",
     "search": "Search..."
-  },
-  "embedded": {
-    "empty": "No sessions",
-    "select": "Select a session from the sidebar"
   },
   "settings": {
     "theme": "Terminal theme",

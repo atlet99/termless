@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { ToolBadge } from './ToolBadge'
+import { DeleteButton } from './ui'
 
 interface SessionTemplate {
   id: string
@@ -344,11 +345,11 @@ export function TemplatesManager() {
                 </div>
                 <div className="flex gap-4">
                   <span className="text-xs text-[var(--color-text-dim)] font-mono truncate">
-                    {tpl.workingDir || '—'}
+                    ~/{tpl.workingDir}
                   </span>
                   {tpl.envVars && (
                     <span className="text-xs text-[var(--color-text-dim)]">
-                      {tpl.envVars.split(',').length} env vars
+                      {t('templates.envCount', { total: tpl.envVars.split(',').length })}
                     </span>
                   )}
                 </div>
@@ -365,15 +366,12 @@ export function TemplatesManager() {
                 >
                   {t('common.edit')}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
+                <DeleteButton
+                  name={tpl.name}
+                  onDelete={() => {
                     deleteTemplate.mutate(tpl.id)
                   }}
-                  className="px-3 py-1 text-xs border border-[var(--color-border)] rounded-full text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] transition-colors"
-                >
-                  {t('common.delete')}
-                </button>
+                />
               </div>
             </div>
           ))}

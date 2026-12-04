@@ -84,6 +84,8 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   })
   await bash.click()
   await expect.poll(() => output).toContain('$')
+  // The address names the terminal: a reload returns to it
+  await expect(page).toHaveURL(/#\/t\//)
   // The stream's own greeting is not a notification
   await expect(page.getByText('{}', { exact: true })).toHaveCount(0)
   await expect(page.locator('.xterm-helper-textarea')).toBeFocused()
@@ -171,6 +173,14 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await expect(page.locator('.xterm')).toHaveCount(1)
   await expect(page.getByRole('tab')).toHaveCount(2)
 
+  // The share dialog lies over the terminal
+  await page.getByRole('button', { name: 'Share session' }).click()
+  await page.getByRole('button', { name: 'View link (read-only)' }).click({ trial: true })
+  await page
+    .getByRole('dialog', { name: 'Share session' })
+    .getByRole('button', { name: 'Close' })
+    .click()
+
   // Closing the active tab asks, ends that terminal and shows its neighbour
   page.once('dialog', (dialog) => void dialog.accept())
   await page.getByRole('button', { name: 'Close renamed shell' }).click()
@@ -178,6 +188,14 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await expect(page.locator('.xterm')).toBeVisible()
 
   await page.getByRole('button', { name: /Back/ }).click()
+  // The browser's back button returns from a section to the one before
+  await page.getByRole('button', { name: 'Tasks', exact: true }).click()
+  await page.getByRole('button', { name: 'Snippets', exact: true }).click()
+  await page.goBack()
+  await expect(page).toHaveURL(/#\/tasks$/)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sessions', exact: true }).click()
   // "Terminal" returns to the terminal used last
   await page.getByRole('button', { name: 'Terminal', exact: true }).click()
   await expect(page.locator('.xterm')).toBeVisible()
@@ -191,7 +209,6 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
     'Env Vars',
     'Snippets',
     'Webhooks',
-    'Processes',
     'Logs',
     'Admin',
   ]) {

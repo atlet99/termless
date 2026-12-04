@@ -14,8 +14,7 @@
 
 import { focusTerminal, isTerminalKey, useLeaveGuard } from '../lib/terminal-keys'
 import { useTheme } from '../lib/theme'
-import { notifyDesktop, useAgentActivity, type AgentState } from '../lib/agent-activity'
-import { AgentBadge } from '../components/AgentBadge'
+import { notifyDesktop, useAgentActivity } from '../lib/agent-activity'
 import { NewSessionDialog } from '../components/NewSessionDialog'
 import { sessionLabel } from '../lib/session-label'
 import { preparePlace, type Place } from '../lib/session-place'
@@ -28,11 +27,11 @@ import { AdminPanel } from '../components/AdminPanel'
 import { CommandPalette } from '../components/CommandPalette'
 import { EnvVarsManager } from '../components/EnvVarsManager'
 import { AuditLog } from '../components/AuditLog'
-import { EnvironmentUpdate } from '../components/EnvironmentUpdate'
 import { OfflineBanner } from '../components/OfflineBanner'
-import { ProcessesPage } from '../components/ProcessesPage'
 import { RecordingsList } from '../components/RecordingsList'
 import { SessionActions } from '../components/SessionActions'
+import { SessionsView } from '../components/SessionsView'
+import { readLocation, useLocationSync } from '../lib/location'
 import { SettingsPanel } from '../components/SettingsPanel'
 import { type NavItem, Sidebar } from '../components/Sidebar'
 import { SnippetManager } from '../components/SnippetManager'
@@ -40,10 +39,8 @@ import { SystemPanel } from '../components/SystemPanel'
 import { TemplatesManager } from '../components/TemplatesManager'
 import { TerminalView } from '../components/Terminal'
 import { TerminalStatusBar } from '../components/TerminalStatusBar'
-import { TabNameInput } from '../components/TabNameInput'
 import { TasksPage } from '../components/TasksPage'
 import { TerminalTabBar } from '../components/TerminalTabBar'
-import { ToolBadge } from '../components/ToolBadge'
 import { TopBar } from '../components/TopBar'
 import { WebhooksManager } from '../components/WebhooksManager'
 import { WorkspaceManager } from '../components/WorkspaceManager'
@@ -52,12 +49,7 @@ import { noticeKey, useNotifications, type NotificationEvent } from '../lib/noti
 import { useAuthStore } from '../stores/auth'
 import type { TabColor } from '../lib/tab-order'
 
-// The split layout and its resizing library are loaded by those who use them
-const EmbeddedTerminalLayout = lazy(async () => {
-  const module = await import('../components/EmbeddedTerminalLayout')
-  return { default: module.EmbeddedTerminalLayout }
-})
-
+// The resizing library is loaded by those who split
 const SplitTerminals = lazy(() => import('../components/SplitTerminals'))
 
 interface Session {
@@ -87,12 +79,20 @@ export function DashboardPage() {
   const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
+  // A reload returns to what the address names
+  const [opened] = useState(() => readLocation(window.location.hash))
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(opened.terminal)
   const [showSettings, setShowSettings] = useState(false)
   const [showPalette, setShowPalette] = useState(false)
   const [showSystem, setShowSystem] = useState(false)
   const [recordingId, setRecordingId] = useState<string | null>(null)
-  const [activeNav, setActiveNav] = useState<NavItem>('sessions')
+  const [activeNav, setActiveNav] = useState<NavItem>(opened.section)
+  useLocationSync({ section: activeNav, terminal: activeSessionId }, (location) => {
+    setRecordingId(null)
+    setActiveSessionId(location.terminal)
+    // Behind a terminal the section stays as it was: closing it returns there
+    if (location.terminal === null) setActiveNav(location.section)
+  })
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [isDark, toggleTheme] = useTheme()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -203,8 +203,6 @@ export function DashboardPage() {
       toast.error(err.message)
     },
   })
-
-  const layoutMode = preferences?.layoutMode ?? 'popup'
 
   const agents = useAgentActivity((sessions?.length ?? 0) > 0, ({ id, state }) => {
     const session = sessions?.find((s) => s.id === id)
@@ -437,8 +435,8 @@ export function DashboardPage() {
     />
   )
 
-  // Popup terminal mode — full screen terminal
-  if (activeSessionId && layoutMode === 'popup') {
+  // A chosen terminal takes the whole screen
+  if (activeSessionId) {
     const activeSession = sessions?.find((s) => s.id === activeSessionId)
     const terminalTabs = (sessions ?? []).map((s) => ({
       id: s.id,
@@ -549,41 +547,6 @@ export function DashboardPage() {
     )
   }
 
-  // Embedded terminal mode — sidebar + terminal split
-  if (layoutMode === 'embedded') {
-    return (
-      <div className="h-screen flex flex-col bg-[var(--color-bg)]">
-        <TopBar
-          connectionStatus={connectionStatus}
-          onOpenPalette={() => {
-            setShowPalette(true)
-          }}
-          isDark={isDark}
-          onToggleTheme={toggleTheme}
-          onLogout={() => {
-            void logout()
-          }}
-          userEmail={user?.email}
-        />
-        <div className="flex-1">
-          <Suspense fallback={null}>
-            <EmbeddedTerminalLayout
-              sessions={sessions ?? []}
-              activeSessionId={activeSessionId}
-              onSelectSession={setActiveSessionId}
-              onClose={() => {
-                setActiveSessionId(null)
-              }}
-            />
-          </Suspense>
-        </div>
-        {newSessionDialog}
-        {settings}
-        {palette}
-      </div>
-    )
-  }
-
   // Main dashboard layout — sidebar + topbar + content
   return (
     <div className="h-screen flex flex-col bg-[var(--color-bg)]">
@@ -675,7 +638,6 @@ export function DashboardPage() {
             {activeNav === 'env-vars' && <EnvVarsManager />}
             {activeNav === 'snippets' && <SnippetManager />}
             {activeNav === 'templates' && <TemplatesManager />}
-            {activeNav === 'processes' && <ProcessesPage />}
             {activeNav === 'logs' && user?.role === 'ADMIN' && <AuditLog />}
             {activeNav === 'admin' && user?.role === 'ADMIN' && <AdminPanel />}
           </div>
@@ -684,150 +646,6 @@ export function DashboardPage() {
 
       {settings}
       {palette}
-    </div>
-  )
-}
-
-/* ── Sessions view (inline component) ── */
-
-interface SessionsViewProps {
-  sessions: Session[]
-  agents: Map<string, AgentState>
-  templates: SessionTemplate[] | undefined
-  onCreateSession: (tool: string, templateId?: string) => void
-  onConnect: (id: string) => void
-  onDelete: (id: string) => void
-  onRename: (id: string, name: string) => void
-  isPending: boolean
-}
-
-function SessionsView({
-  sessions,
-  agents,
-  templates,
-  onCreateSession,
-  onConnect,
-  onDelete,
-  onRename,
-  isPending,
-}: SessionsViewProps) {
-  const { t } = useTranslation()
-  const [editing, setEditing] = useState<string | null>(null)
-
-  return (
-    <div>
-      <EnvironmentUpdate />
-
-      {/* New session buttons */}
-      <div className="flex flex-wrap gap-3 mb-6">
-        {(['BASH', 'CLAUDE', 'OPENCODE'] as const).map((tool) => (
-          <button
-            key={tool}
-            type="button"
-            onClick={() => {
-              onCreateSession(tool)
-            }}
-            disabled={isPending}
-            className="px-4 py-2 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg text-[var(--color-text)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors text-sm"
-          >
-            {t(`session.new${tool.charAt(0) + tool.slice(1).toLowerCase()}`)}
-          </button>
-        ))}
-      </div>
-
-      {/* Templates */}
-      {templates && templates.length > 0 && (
-        <div className="mb-6">
-          <h3 className="text-sm font-medium text-[var(--color-text-dim)] mb-2">
-            {t('dashboard.fromTemplate')}
-          </h3>
-          <div className="flex flex-wrap gap-2">
-            {templates.map((tpl) => (
-              <button
-                key={tpl.id}
-                type="button"
-                onClick={() => {
-                  onCreateSession(tpl.tool, tpl.id)
-                }}
-                className="px-3 py-1.5 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded text-xs text-[var(--color-text)] hover:border-[var(--color-accent)] transition-colors"
-              >
-                {tpl.name} ({tpl.tool})
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Active sessions */}
-      <h2 className="text-lg font-semibold text-[var(--color-text)] mb-4">
-        {t('dashboard.activeSessions')}
-      </h2>
-      <div className="space-y-2">
-        {sessions.map((session) => (
-          <div
-            key={session.id}
-            className="flex flex-wrap items-center justify-between gap-3 p-4 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl transition-colors hover:border-[var(--color-accent)]"
-          >
-            <div className="flex items-center gap-4">
-              <ToolBadge tool={session.tool} />
-              {agents.get(session.id) && (
-                <span className="flex items-center gap-1.5 text-xs text-[var(--color-text-dim)]">
-                  <AgentBadge state={agents.get(session.id) ?? 'done'} />
-                  {t(`agent.${agents.get(session.id) ?? 'done'}`)}
-                </span>
-              )}
-              {editing === session.id ? (
-                <TabNameInput
-                  initial={sessionLabel(session)}
-                  label={t('session.renamePrompt')}
-                  onDone={(name) => {
-                    setEditing(null)
-                    if (name !== undefined) onRename(session.id, name)
-                  }}
-                />
-              ) : (
-                <span className="text-sm text-[var(--color-text)]">{sessionLabel(session)}</span>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  onConnect(session.id)
-                }}
-                className="px-3 py-1 text-sm rounded transition-colors"
-                style={{
-                  background: 'var(--color-accent)',
-                  color: 'var(--color-text-inverse)',
-                }}
-              >
-                {t('dashboard.connect')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditing(session.id)
-                }}
-                className="px-3 py-1 text-sm border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] transition-colors"
-              >
-                {t('session.rename')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onDelete(session.id)
-                }}
-                className="px-3 py-1 text-sm border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] transition-colors"
-              >
-                {t('dashboard.delete')}
-              </button>
-            </div>
-          </div>
-        ))}
-        {sessions.length === 0 && (
-          <p className="text-[var(--color-text-dim)] text-sm">{t('dashboard.noSessions')}</p>
-        )}
-      </div>
     </div>
   )
 }

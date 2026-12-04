@@ -13,6 +13,7 @@
  */
 
 import { useTranslation } from 'react-i18next'
+import { NavIcon } from './NavIcon'
 
 export type NavItem =
   | 'terminal'
@@ -24,7 +25,6 @@ export type NavItem =
   | 'webhooks'
   | 'env-vars'
   | 'snippets'
-  | 'processes'
   | 'logs'
   | 'admin'
   | 'settings'
@@ -38,100 +38,28 @@ interface SidebarProps {
   isAdmin: boolean
 }
 
-export const NAV_ITEMS: { id: NavItem; labelKey: string; icon: string; admin?: true }[] = [
+export interface NavEntry {
+  id: NavItem
+  labelKey: string
+  icon: string
+  admin?: true
+  /** Starts a new group: a line is drawn above it. */
+  first?: true
+}
+
+export const NAV_ITEMS: NavEntry[] = [
   { id: 'terminal', labelKey: 'sidebar.terminal', icon: 'terminal' },
   { id: 'sessions', labelKey: 'sidebar.sessions', icon: 'sessions' },
-  { id: 'tasks', labelKey: 'sidebar.tasks', icon: 'processes' },
-  { id: 'workspaces', labelKey: 'sidebar.workspaces', icon: 'files' },
-  { id: 'templates', labelKey: 'sidebar.templates', icon: 'snippets' },
-  { id: 'recordings', labelKey: 'sidebar.recordings', icon: 'rec' },
-  { id: 'env-vars', labelKey: 'sidebar.envVars', icon: 'settings' },
+  { id: 'tasks', labelKey: 'sidebar.tasks', icon: 'tasks' },
+  { id: 'workspaces', labelKey: 'sidebar.workspaces', icon: 'workspaces' },
+  { id: 'recordings', labelKey: 'sidebar.recordings', icon: 'recordings' },
+  { id: 'templates', labelKey: 'sidebar.templates', icon: 'templates', first: true },
   { id: 'snippets', labelKey: 'sidebar.snippets', icon: 'snippets' },
-  { id: 'webhooks', labelKey: 'sidebar.webhooks', icon: 'logs' },
-  { id: 'processes', labelKey: 'sidebar.processes', icon: 'processes' },
-  { id: 'logs', labelKey: 'sidebar.logs', icon: 'logs', admin: true },
-  { id: 'admin', labelKey: 'sidebar.admin', icon: 'settings', admin: true },
+  { id: 'env-vars', labelKey: 'sidebar.envVars', icon: 'vars' },
+  { id: 'webhooks', labelKey: 'sidebar.webhooks', icon: 'webhooks' },
+  { id: 'logs', labelKey: 'sidebar.logs', icon: 'logs', admin: true, first: true },
+  { id: 'admin', labelKey: 'sidebar.admin', icon: 'admin', admin: true },
 ]
-
-const TOOLS = [
-  { id: 'OPENCODE', label: 'opencode', color: 'var(--color-tool-opencode)' },
-  { id: 'CLAUDE', label: 'claude', color: 'var(--color-tool-claude)' },
-  { id: 'BASH', label: 'bash', color: 'var(--color-tool-bash)' },
-]
-
-function NavIcon({ icon, size = 20 }: { icon: string; size?: number }) {
-  const p = {
-    stroke: 'currentColor',
-    strokeWidth: '1.35',
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    fill: 'none',
-    width: size,
-    height: size,
-    viewBox: '0 0 16 16',
-    'aria-hidden': 'true' as const,
-  }
-
-  switch (icon) {
-    case 'terminal':
-      return (
-        <svg {...p}>
-          <rect x="1" y="2" width="14" height="12" rx="1" />
-          <path d="M4 6l3 2.5L4 11M9 11h3" />
-        </svg>
-      )
-    case 'sessions':
-      return (
-        <svg {...p}>
-          <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1" />
-          <rect x="9" y="1.5" width="5.5" height="5.5" rx="1" />
-          <rect x="1.5" y="9" width="5.5" height="5.5" rx="1" />
-          <rect x="9" y="9" width="5.5" height="5.5" rx="1" />
-        </svg>
-      )
-    case 'files':
-      return (
-        <svg {...p}>
-          <path d="M2 3a1 1 0 011-1h4l2 2h4a1 1 0 011 1v8a1 1 0 01-1 1H3a1 1 0 01-1-1V3z" />
-        </svg>
-      )
-    case 'snippets':
-      return (
-        <svg {...p}>
-          <path d="M4 4L1 8l3 4M12 4l3 4-3 4M10 2L6 14" />
-        </svg>
-      )
-    case 'processes':
-      return (
-        <svg {...p}>
-          <rect x="2" y="2" width="12" height="12" rx="1" />
-          <path d="M5 5h6M5 8h6M5 11h3" />
-        </svg>
-      )
-    case 'logs':
-      return (
-        <svg {...p}>
-          <path d="M2 4.5h12M2 8h9M2 11.5h6" />
-        </svg>
-      )
-    case 'rec':
-      return (
-        <svg {...p}>
-          <circle cx="8" cy="8" r="5.5" />
-          <circle cx="8" cy="8" r="3" fill="currentColor" stroke="none" />
-        </svg>
-      )
-    case 'settings':
-      return (
-        <svg {...p}>
-          <circle cx="8" cy="8" r="2.3" />
-          <path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.3 3.3l1.3 1.3M11.4 11.4l1.3 1.3M3.3 12.7l1.3-1.3M11.4 4.6l1.3-1.3" />
-        </svg>
-      )
-    default:
-      return null
-  }
-}
 
 export function Sidebar({
   active,
@@ -323,48 +251,25 @@ export function Sidebar({
       {/* Nav items */}
       <div className="flex-1 overflow-y-auto pb-2">
         {allItems.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => {
-              onNav(item.id)
-            }}
-            className={`w-full h-10 flex items-center gap-3 px-4 cursor-pointer transition-colors rounded-full mx-3 ${
-              active === item.id
-                ? 'text-[var(--color-accent)] bg-[var(--color-accent-hover)]'
-                : 'text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)]'
-            }`}
-            style={{ width: 'calc(100% - 24px)' }}
-          >
-            <NavIcon icon={item.icon} />
-            <span className="text-sm font-medium truncate">{t(item.labelKey)}</span>
-          </button>
-        ))}
-      </div>
-
-      <span className="h-px bg-[var(--color-border)] mx-4" />
-
-      {/* Quick Launch */}
-      <div className="px-3 py-2 flex-shrink-0">
-        <div className="text-[10px] text-[var(--color-text-muted)] px-4 py-1 uppercase tracking-widest mb-1">
-          {t('sidebar.quickLaunch')}
-        </div>
-        {TOOLS.map((tool) => (
-          <button
-            key={tool.id}
-            type="button"
-            onClick={() => {
-              onNewSession(tool.id)
-            }}
-            className="w-full h-8 flex items-center gap-3 px-4 cursor-pointer transition-colors rounded-full"
-            style={{ color: tool.color }}
-          >
-            <span
-              className="w-2 h-2 rounded-full flex-shrink-0"
-              style={{ background: tool.color }}
-            />
-            <span className="text-xs font-mono font-medium">+ {tool.label}</span>
-          </button>
+          <div key={item.id}>
+            {item.first && <span className="block h-px mx-5 my-2 bg-[var(--color-border)]" />}
+            <button
+              type="button"
+              onClick={() => {
+                onNav(item.id)
+              }}
+              aria-current={active === item.id ? 'page' : undefined}
+              className={`w-full h-10 flex items-center gap-3 px-4 cursor-pointer transition-colors rounded-full mx-3 ${
+                active === item.id
+                  ? 'text-[var(--color-accent)] bg-[var(--color-accent-hover)]'
+                  : 'text-[var(--color-text-dim)] hover:text-[var(--color-text)] hover:bg-[var(--color-selection-hover)]'
+              }`}
+              style={{ width: 'calc(100% - 24px)' }}
+            >
+              <NavIcon icon={item.icon} />
+              <span className="text-sm font-medium truncate">{t(item.labelKey)}</span>
+            </button>
+          </div>
         ))}
       </div>
 

@@ -113,6 +113,7 @@ model UserPreference {
   terminalFont    String   @default("JetBrains Mono")
   terminalSize    Int      @default(15)
   cursorStyle     String   @default("block")
+  // Unused since the split view replaced the second layout; dropped with the other dead columns
   layoutMode      String   @default("popup")
   claudeVersion   String   @default("image")
   opencodeVersion String   @default("image")
