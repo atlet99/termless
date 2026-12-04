@@ -159,7 +159,7 @@ export function Sidebar({
             <span className="relative z-10">
               <NavIcon icon={item.icon} />
             </span>
-            <span className="relative z-10 text-[10px] font-medium">
+            <span className="relative z-10 text-[0.625rem] font-medium">
               {t(item.labelKey).split(' ')[0]}
             </span>
           </button>
@@ -181,7 +181,7 @@ export function Sidebar({
           }`}
         >
           <NavIcon icon="settings" />
-          <span className="text-[10px] font-medium">{t('sidebar.settings').split(' ')[0]}</span>
+          <span className="text-[0.625rem] font-medium">{t('sidebar.settings').split(' ')[0]}</span>
         </button>
       </nav>
     )
@@ -222,7 +222,7 @@ export function Sidebar({
           onClick={() => {
             onNewSession('ASK')
           }}
-          className="w-full h-12 rounded-[14px] flex items-center justify-center gap-2 text-[13px] font-bold cursor-pointer transition-all border-none"
+          className="w-full h-12 rounded-[14px] flex items-center justify-center gap-2 text-[0.8125rem] font-bold cursor-pointer transition-all border-none"
           style={{
             background: 'var(--color-accent)',
             color: 'var(--color-text-inverse)',

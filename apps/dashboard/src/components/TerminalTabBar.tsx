@@ -12,7 +12,7 @@
  * limitations under the License.
  */
 
-import { moveTab, TAB_COLORS, type TabColor } from '../lib/tab-order'
+import { moveTab, neighbourTab, TAB_COLORS, type TabColor } from '../lib/tab-order'
 import { useCallback, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AgentState } from '../lib/agent-activity'
@@ -143,125 +143,137 @@ export function TerminalTabBar({
           {t('dashboard.back')}
         </button>
       )}
-      {tabs.map((tab) => (
-        <div
-          key={tab.id}
-          role="tab"
-          aria-selected={activeId === tab.id}
-          tabIndex={activeId === tab.id ? 0 : -1}
-          className="flex items-center gap-1.5 px-4 cursor-pointer relative transition-colors flex-shrink-0 outline-none"
-          style={{
-            color: activeId === tab.id ? 'var(--color-text)' : 'var(--color-text-dim)',
-            background: activeId === tab.id ? 'var(--color-surface-2)' : 'transparent',
-          }}
-          // A click on the tab already shown renames it, so a double click renames any tab
-          onClick={() => {
-            if (activeId === tab.id) setEditing(tab.id)
-            else onSelect(tab.id)
-          }}
-          onContextMenu={(e) => {
-            e.preventDefault()
-            const box = e.currentTarget.getBoundingClientRect()
-            // The keyboard menu key reports no pointer position
-            setMenu({ id: tab.id, x: e.clientX || box.left, y: e.clientY || box.bottom })
-          }}
-          draggable={editing !== tab.id}
-          onDragStart={(e) => {
-            e.dataTransfer.setData('text/plain', tab.name)
-            setDragged(tab.id)
-          }}
-          onDragOver={(e) => {
-            if (dragged) e.preventDefault()
-          }}
-          onDrop={(e) => {
-            e.preventDefault()
-            if (dragged) move(dragged, ids.indexOf(tab.id))
-          }}
-          onDragEnd={() => {
-            setDragged(null)
-          }}
-          title={`${tab.name}\n${t('tabs.hint')}`}
-          onKeyDown={(e) => {
-            if (e.key === 'F2') {
-              e.preventDefault()
-              setEditing(tab.id)
-            }
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              onSelect(tab.id)
-            }
-          }}
-          onMouseEnter={(e) => {
-            if (activeId !== tab.id) {
-              e.currentTarget.style.background = 'var(--color-selection-hover)'
-            }
-          }}
-          onMouseLeave={(e) => {
-            if (activeId !== tab.id) {
-              e.currentTarget.style.background = 'transparent'
-            }
-          }}
-        >
-          {/* Active indicator */}
-          {(activeId === tab.id || tab.color) && (
-            <span
-              className="absolute bottom-0 left-0 right-0 rounded-t"
-              style={{
-                height: activeId === tab.id ? 3 : 2,
-                background: tab.color ? TAB_COLORS[tab.color] : 'var(--color-accent)',
-              }}
-            />
-          )}
-
-          {/* Tool dot */}
-          <span
-            className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-            style={{ background: getToolColor(tab.tool) }}
-          />
-
-          {/* Tab name */}
-          {editing === tab.id ? (
-            <TabNameInput
-              initial={tab.name}
-              label={t('session.renamePrompt')}
-              onDone={(name) => {
-                setEditing(null)
-                if (name !== undefined) onRename?.(tab.id, name)
-              }}
-            />
-          ) : (
-            <span className="text-xs font-mono whitespace-nowrap">{tab.name}</span>
-          )}
-
-          {tab.agent && <AgentBadge state={tab.agent} />}
-
-          {/* Close button */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onClose(tab.id)
+      <div role="tablist" aria-label={t('tabs.list')} className="flex items-stretch">
+        {tabs.map((tab) => (
+          <div
+            key={tab.id}
+            role="tab"
+            aria-selected={activeId === tab.id}
+            tabIndex={activeId === tab.id ? 0 : -1}
+            className="flex items-center gap-1.5 px-4 cursor-pointer relative transition-colors flex-shrink-0"
+            style={{
+              color: activeId === tab.id ? 'var(--color-text)' : 'var(--color-text-dim)',
+              background: activeId === tab.id ? 'var(--color-surface-2)' : 'transparent',
             }}
-            className="w-6 h-6 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 hover:bg-[var(--color-surface-3)]"
-            style={{ color: 'var(--color-text-muted)' }}
-            aria-label={`Close ${tab.name}`}
+            // A click on the tab already shown renames it, so a double click renames any tab
+            onClick={() => {
+              if (activeId === tab.id) setEditing(tab.id)
+              else onSelect(tab.id)
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              const box = e.currentTarget.getBoundingClientRect()
+              // The keyboard menu key reports no pointer position
+              setMenu({ id: tab.id, x: e.clientX || box.left, y: e.clientY || box.bottom })
+            }}
+            draggable={editing !== tab.id}
+            onDragStart={(e) => {
+              e.dataTransfer.setData('text/plain', tab.name)
+              setDragged(tab.id)
+            }}
+            onDragOver={(e) => {
+              if (dragged) e.preventDefault()
+            }}
+            onDrop={(e) => {
+              e.preventDefault()
+              if (dragged) move(dragged, ids.indexOf(tab.id))
+            }}
+            onDragEnd={() => {
+              setDragged(null)
+            }}
+            title={`${tab.name}\n${t('tabs.hint')}`}
+            onKeyDown={(e) => {
+              // Arrows move the focus; Enter chooses, as choosing connects a terminal
+              const next = neighbourTab(e.key, ids.indexOf(tab.id), ids.length)
+              if (next !== undefined) {
+                e.preventDefault()
+                const tabs =
+                  e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role=tab]')
+                tabs?.[next]?.focus()
+              }
+              if (e.key === 'F2') {
+                e.preventDefault()
+                setEditing(tab.id)
+              }
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onSelect(tab.id)
+              }
+            }}
+            onMouseEnter={(e) => {
+              if (activeId !== tab.id) {
+                e.currentTarget.style.background = 'var(--color-selection-hover)'
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (activeId !== tab.id) {
+                e.currentTarget.style.background = 'transparent'
+              }
+            }}
           >
-            <svg
-              width="10"
-              height="10"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+            {/* Active indicator */}
+            {(activeId === tab.id || tab.color) && (
+              // A border, not a background: forced colors remove backgrounds
+              <span
+                className="absolute bottom-0 left-0 right-0"
+                style={{
+                  borderBottom: `${activeId === tab.id ? '3px' : '2px'} solid ${
+                    tab.color ? TAB_COLORS[tab.color] : 'var(--color-accent)'
+                  }`,
+                }}
+              />
+            )}
+
+            {/* Tool dot */}
+            <span
+              className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+              style={{ background: getToolColor(tab.tool) }}
+            />
+
+            {/* Tab name */}
+            {editing === tab.id ? (
+              <TabNameInput
+                initial={tab.name}
+                label={t('session.renamePrompt')}
+                onDone={(name) => {
+                  setEditing(null)
+                  if (name !== undefined) onRename?.(tab.id, name)
+                }}
+              />
+            ) : (
+              <span className="text-xs font-mono whitespace-nowrap">{tab.name}</span>
+            )}
+
+            {tab.agent && <AgentBadge state={tab.agent} />}
+
+            {/* Close button */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onClose(tab.id)
+              }}
+              className="w-6 h-6 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 hover:bg-[var(--color-surface-3)]"
+              style={{ color: 'var(--color-text-muted)' }}
+              aria-label={`Close ${tab.name}`}
             >
-              <path d="M4 4l8 8M12 4l-8 8" />
-            </svg>
-          </button>
-        </div>
-      ))}
+              <svg
+                width="10"
+                height="10"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 4l8 8M12 4l-8 8" />
+              </svg>
+            </button>
+          </div>
+        ))}
+      </div>
 
       {/* Add tab button */}
       <button

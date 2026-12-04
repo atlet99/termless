@@ -161,7 +161,11 @@
     "confirmDelete": "Delete \"{{name}}\"?",
     "show": "Show",
     "hide": "Hide",
-    "loadFailed": "Could not load this list. Check the connection and try again."
+    "loadFailed": "Could not load this list. Check the connection and try again.",
+    "copy": "Copy",
+    "copyWhat": "Copy: {{what}}",
+    "copied": "Copied",
+    "copyFailed": "Copy failed"
   },
   "templates": {
     "new": "New Template",
@@ -254,7 +258,8 @@
       "green": "Green",
       "blue": "Blue",
       "purple": "Purple"
-    }
+    },
+    "list": "Terminals"
   },
   "topbar": {
     "search": "Search",

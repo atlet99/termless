@@ -84,7 +84,7 @@ export function TerminalStatusBar({
               onClick={() => {
                 onFontSize(fontSize + step)
               }}
-              className="px-2 py-0.5 pointer-coarse:py-3 text-[11px] border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] disabled:opacity-40 transition-colors"
+              className="px-2 py-0.5 pointer-coarse:py-3 text-[0.6875rem] border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] disabled:opacity-40 transition-colors"
             >
               {text}
             </button>
@@ -97,7 +97,7 @@ export function TerminalStatusBar({
             })
           }}
           title={t('terminal.fullKeysHint')}
-          className="px-2 py-0.5 pointer-coarse:py-3 text-[11px] border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] transition-colors"
+          className="px-2 py-0.5 pointer-coarse:py-3 text-[0.6875rem] border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:text-[var(--color-text)] transition-colors"
         >
           ⛶ {t('terminal.keys')}
         </button>
@@ -105,7 +105,7 @@ export function TerminalStatusBar({
           <button
             type="button"
             onClick={onKill}
-            className="px-2 py-0.5 pointer-coarse:py-3 text-[10px] border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] transition-colors"
+            className="px-2 py-0.5 pointer-coarse:py-3 text-[0.625rem] border border-[var(--color-border)] rounded text-[var(--color-text-dim)] hover:border-[var(--color-red)] hover:text-[var(--color-red)] transition-colors"
           >
             {t('terminal.kill')}
           </button>

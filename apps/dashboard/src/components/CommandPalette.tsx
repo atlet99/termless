@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isComposing } from '../lib/ime'
 import { NavIcon } from './NavIcon'
 import { NAV_ITEMS, type NavItem } from './Sidebar'
 
@@ -161,6 +162,7 @@ export function CommandPalette({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      if (isComposing(e)) return
       switch (e.key) {
         case 'Escape': {
           e.preventDefault()
@@ -314,7 +316,7 @@ export function CommandPalette({
 
         {/* Footer hint */}
         <div
-          className="px-4 py-2 flex items-center gap-4 text-[10px]"
+          className="px-4 py-2 flex items-center gap-4 text-[0.625rem]"
           style={{
             color: 'var(--color-text-muted)',
             borderTop: '1px solid var(--color-border)',

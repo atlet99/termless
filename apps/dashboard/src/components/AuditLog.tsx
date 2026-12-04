@@ -139,14 +139,18 @@ export function AuditLog() {
       {isLoading ? (
         <Loading />
       ) : (
-        <div
-          className="overflow-auto rounded-xl"
+        <section
+          aria-label={t('admin.auditLog')}
+          // Scrolled sideways on narrow screens, also without a pointer
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolled region must take the keyboard
+          tabIndex={0}
+          className="overflow-auto max-h-[70vh] rounded-xl"
           style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
         >
           <table className="w-full text-left text-sm">
             <thead>
               <tr
-                className="text-[var(--color-text-dim)]"
+                className="sticky top-0 bg-[var(--color-surface)] text-[var(--color-text-dim)]"
                 style={{ borderBottom: '1px solid var(--color-border)' }}
               >
                 <th className="p-3">{t('audit.time')}</th>
@@ -186,7 +190,7 @@ export function AuditLog() {
               ))}
             </tbody>
           </table>
-        </div>
+        </section>
       )}
 
       {data && data.pagination.pages > 1 && (

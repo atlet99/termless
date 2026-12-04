@@ -186,7 +186,7 @@ export function TemplatesManager() {
           <div className="grid grid-cols-2 gap-3 mb-3">
             {/* Name */}
             <div>
-              <span className="block text-[10px] text-[var(--color-text-dim)] uppercase tracking-wider mb-1.5">
+              <span className="block text-[0.625rem] text-[var(--color-text-dim)] uppercase tracking-wider mb-1.5">
                 {t('templates.name')}
               </span>
               <input
@@ -201,7 +201,7 @@ export function TemplatesManager() {
 
             {/* Tool */}
             <div>
-              <span className="block text-[10px] text-[var(--color-text-dim)] uppercase tracking-wider mb-1.5">
+              <span className="block text-[0.625rem] text-[var(--color-text-dim)] uppercase tracking-wider mb-1.5">
                 {t('templates.tool')}
               </span>
               <div className="flex gap-2">
@@ -229,7 +229,7 @@ export function TemplatesManager() {
 
           {/* Working dir */}
           <div className="mb-3">
-            <span className="block text-[10px] text-[var(--color-text-dim)] uppercase tracking-wider mb-1.5">
+            <span className="block text-[0.625rem] text-[var(--color-text-dim)] uppercase tracking-wider mb-1.5">
               {t('templates.workingDir')}
             </span>
             <input
@@ -244,7 +244,7 @@ export function TemplatesManager() {
 
           {/* Env vars */}
           <div className="mb-4">
-            <span className="block text-[10px] text-[var(--color-text-dim)] uppercase tracking-wider mb-1.5">
+            <span className="block text-[0.625rem] text-[var(--color-text-dim)] uppercase tracking-wider mb-1.5">
               {t('templates.envVars')}
             </span>
             <input
@@ -260,7 +260,7 @@ export function TemplatesManager() {
           {/* Start-up commands, run in the order they are ticked */}
           {snippets && snippets.length > 0 && (
             <fieldset className="mb-4 flex flex-wrap gap-3">
-              <legend className="text-[10px] text-[var(--color-text-dim)] uppercase tracking-wider mb-1.5">
+              <legend className="text-[0.625rem] text-[var(--color-text-dim)] uppercase tracking-wider mb-1.5">
                 {t('templates.commands')}
               </legend>
               {snippets.map((snippet) => (

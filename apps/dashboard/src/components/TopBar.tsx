@@ -67,7 +67,7 @@ export function TopBar({
         </button>
       )}
       {/* Logo */}
-      <span className="text-[17px] font-bold text-[var(--color-accent)] tracking-tight md:mr-3 font-mono">
+      <span className="text-[1.0625rem] font-bold text-[var(--color-accent)] tracking-tight md:mr-3 font-mono">
         termless
       </span>
 
@@ -99,7 +99,7 @@ export function TopBar({
         <span className="hidden sm:inline text-xs text-[var(--color-text-muted)]">
           {t('topbar.search')}
         </span>
-        <kbd className="hidden md:inline ml-1 text-[10px] text-[var(--color-text-muted)] border border-[var(--color-border)] rounded px-1.5 py-0.5 font-mono">
+        <kbd className="hidden md:inline ml-1 text-[0.625rem] text-[var(--color-text-muted)] border border-[var(--color-border)] rounded px-1.5 py-0.5 font-mono">
           {shortcutLabel('K')}
         </kbd>
       </button>
@@ -118,7 +118,7 @@ export function TopBar({
               onClick={() => {
                 if (lang !== i18n.language) toggleLanguage()
               }}
-              className="px-2.5 py-1 pointer-coarse:py-3 text-[11px] font-medium font-mono transition-colors border-none cursor-pointer"
+              className="px-2.5 py-1 pointer-coarse:py-3 text-[0.6875rem] font-medium font-mono transition-colors border-none cursor-pointer"
               style={{
                 background: i18n.language === lang ? 'var(--color-accent-muted)' : 'transparent',
                 color: i18n.language === lang ? 'var(--color-accent)' : 'var(--color-text-dim)',

@@ -25,7 +25,7 @@ export function AgentBadge({ state }: { state: AgentState }) {
       role="img"
       aria-label={label}
       title={label}
-      className={`text-[11px] font-bold leading-none ${state === 'working' ? 'animate-pulse' : ''}`}
+      className={`text-[0.6875rem] font-bold leading-none ${state === 'working' ? 'animate-pulse' : ''}`}
       style={{ color: AGENT_COLORS[state] }}
     >
       {SIGNS[state]}

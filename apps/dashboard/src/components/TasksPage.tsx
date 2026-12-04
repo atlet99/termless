@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { api } from '../lib/api'
 import { Empty, QUIET, LoadError } from './ui'
+import { CopyButton } from './CopyButton'
 import { DiffView } from './DiffView'
 import { ToolBadge } from './ToolBadge'
 import type { SyntheticEvent } from 'react'
@@ -92,11 +93,21 @@ function TaskDetails({ task, onReuse, onContinue }: TaskDetailsProps) {
         <p className="text-sm text-[var(--color-text-dim)]">{t(`tasks.${data.status}Hint`)}</p>
       ) : (
         <>
-          <h3 className="text-sm font-medium text-[var(--color-text)]">{t('tasks.result')}</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-medium text-[var(--color-text)]">{t('tasks.result')}</h3>
+            {(data.result ?? '') !== '' && (
+              <CopyButton text={data.result ?? ''} what={t('tasks.result')} />
+            )}
+          </div>
           <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg p-3 text-xs font-mono bg-[var(--color-bg)] text-[var(--color-text)]">
             {(data.result ?? '') === '' ? t('tasks.noResult') : data.result}
           </pre>
-          <h3 className="text-sm font-medium text-[var(--color-text)]">{t('tasks.changes')}</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-medium text-[var(--color-text)]">{t('tasks.changes')}</h3>
+            {(data.diff ?? '') !== '' && (
+              <CopyButton text={data.diff ?? ''} what={t('tasks.changes')} />
+            )}
+          </div>
           {data.diff ? (
             <DiffView diff={data.diff} />
           ) : (
@@ -220,7 +231,7 @@ export function TasksPage() {
           onChange={(e) => {
             setPrompt(e.target.value)
           }}
-          className={`${FIELD} w-full resize-y`}
+          className={`${FIELD} w-full resize-y field-sizing-content max-h-80 min-h-28`}
         />
         <div className="flex flex-wrap gap-3">
           <select

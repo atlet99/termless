@@ -31,3 +31,19 @@ export const TAB_COLORS = {
 } as const
 
 export type TabColor = keyof typeof TAB_COLORS
+
+/** The tab a key leads to from `index`, or nothing for other keys. */
+export function neighbourTab(key: string, index: number, length: number): number | undefined {
+  switch (key) {
+    case 'ArrowLeft':
+      return (index - 1 + length) % length
+    case 'ArrowRight':
+      return (index + 1) % length
+    case 'Home':
+      return 0
+    case 'End':
+      return length - 1
+    default:
+      return undefined
+  }
+}

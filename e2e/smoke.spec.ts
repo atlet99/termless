@@ -176,6 +176,15 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await page.getByRole('button', { name: 'Cancel' }).click()
   await renamed.click()
 
+  // Arrows reach the other tabs, and Enter chooses one
+  const chosen = page.getByRole('tab', { selected: true })
+  const before = await chosen.getAttribute('title')
+  await chosen.focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(chosen).not.toHaveAttribute('title', before ?? '')
+  await renamed.click()
+
   // Two terminals side by side; the second side closes without ending its terminal
   await page.getByRole('button', { name: 'Two terminals side by side' }).click()
   await expect(page.locator('.xterm')).toHaveCount(2)
@@ -264,9 +273,9 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await expect.poll(() => output, { timeout: 60_000 }).toContain('back-64')
   await page.getByRole('button', { name: /Back/ }).click()
   // A session that ended elsewhere returns to the sign-in page, and signing in to the same place
-  await page.getByRole('button', { name: 'Snippets', exact: true }).click()
-  await page.context().clearCookies()
   await page.getByRole('button', { name: 'Tasks', exact: true }).click()
+  // The next request of the open page finds out: its own polling, no click to race with
+  await page.context().clearCookies()
   await expect(page.getByText('Your session has ended.', { exact: false })).toBeVisible()
   await expect(page).toHaveURL(/#\/tasks$/)
   await page.locator('input[type=email]').fill(email)

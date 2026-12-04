@@ -13,6 +13,7 @@
  */
 
 import { useEffect, useRef } from 'react'
+import { isComposing } from '../lib/ime'
 
 interface TabNameInputProps {
   initial: string
@@ -48,6 +49,7 @@ export function TabNameInput({ initial, label, onDone }: TabNameInputProps) {
       onKeyDown={(event) => {
         // The tab itself reacts to Enter and Space
         event.stopPropagation()
+        if (isComposing(event)) return
         const back = event.key === 'Enter' || event.key === 'Escape'
         if (!back) return
         finish(event.key === 'Enter' ? event.currentTarget.value : undefined)

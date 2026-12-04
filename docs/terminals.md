@@ -52,11 +52,12 @@ Downloads pass the egress proxy, which by default lets every public address thro
 
 ## Tabs
 
-A click on the shown tab (so also a double click on any tab) or F2 renames it; Enter saves, Escape
-cancels, an empty name restores the automatic label. The context menu (right button or the keyboard
-menu key) renames, duplicates tool and name, moves, closes one, the others or those to the right,
-and sets a colour. Tabs can be dragged. Colour and order are stored with the terminal
-(`PATCH /api/v1/sessions/:id`, `PUT /api/v1/sessions/order`, one transaction).
+Arrows, Home and End move between tabs and Enter chooses one. A click on the shown tab (so also a
+double click on any tab) or F2 renames it; Enter saves, Escape cancels, an empty name restores the
+automatic label. The context menu (right button or the keyboard menu key) renames, duplicates tool
+and name, moves, closes one, the others or those to the right, and sets a colour. Tabs can be
+dragged. Colour and order are stored with the terminal (`PATCH /api/v1/sessions/:id`, `PUT
+/api/v1/sessions/order`, one transaction).
 
 ## Agent status and notifications
 

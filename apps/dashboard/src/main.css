@@ -43,6 +43,12 @@ h2 {
   text-wrap: balance;
 }
 
+/* A field is marked only after the person has used it (guide: validate-input-after-interaction) */
+input:not([type="range"], [type="checkbox"], [type="radio"]):user-invalid,
+textarea:user-invalid {
+  border-color: var(--color-red);
+}
+
 /* Focus visible styles for keyboard navigation */
 :focus-visible {
   outline: 2px solid var(--color-accent);

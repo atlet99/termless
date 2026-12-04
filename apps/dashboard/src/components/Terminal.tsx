@@ -22,6 +22,7 @@ import { useEffect, useRef, useState } from 'react'
 import { copySelection, enableClipboard } from '../lib/terminal-clipboard'
 import { applyTerminalFont } from '../lib/terminal-font'
 import { openTerminalSocket } from '../lib/terminal-socket'
+import { isComposing } from '../lib/ime'
 import { keySequence, TOUCH_KEYS } from '../lib/key-sequence'
 import { TERMINAL_THEMES } from '../lib/terminal-themes'
 import { NavIcon } from './NavIcon'
@@ -233,7 +234,7 @@ export function TerminalView({
               searchAddonRef.current?.findNext(e.target.value, SEARCH)
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if (e.key === 'Enter' && !isComposing(e)) {
                 if (e.shiftKey) {
                   searchAddonRef.current?.findPrevious(searchQuery, SEARCH)
                 } else {

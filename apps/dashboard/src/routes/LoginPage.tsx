@@ -24,6 +24,7 @@ export function LoginPage() {
   const { t } = useTranslation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [reveal, setReveal] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [totpCode, setTotpCode] = useState('')
@@ -92,6 +93,8 @@ export function LoginPage() {
               id="email"
               type="email"
               autoComplete="username"
+              spellCheck={false}
+              enterKeyHint="next"
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value)
@@ -106,8 +109,9 @@ export function LoginPage() {
             </label>
             <input
               id="password"
-              type="password"
+              type={reveal ? 'text' : 'password'}
               autoComplete="current-password"
+              spellCheck={false}
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value)
@@ -115,6 +119,16 @@ export function LoginPage() {
               className={FIELD}
               required
             />
+            <label className="mt-2 flex items-center gap-2 text-xs text-[var(--color-text-dim)]">
+              <input
+                type="checkbox"
+                checked={reveal}
+                onChange={(e) => {
+                  setReveal(e.target.checked)
+                }}
+              />
+              {t('password.show')}
+            </label>
           </div>
           {totp && (
             <div>

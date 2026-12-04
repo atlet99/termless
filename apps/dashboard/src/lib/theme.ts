@@ -22,6 +22,10 @@ export function savedDark(): boolean {
 
 export function applyTheme(dark: boolean) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  // The browser's own bar around the page takes the colour of the top bar
+  document
+    .querySelector('meta[name=theme-color]')
+    ?.setAttribute('content', dark ? '#13141f' : '#ffffff')
 }
 
 /** The theme of the interface; terminals keep the theme chosen in the settings. */

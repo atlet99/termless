@@ -38,8 +38,8 @@ interface Stats {
 
 const POLL_MS = 10_000
 const HISTORY = 30
-const LABEL = 'text-[10px] text-[var(--color-text-dim)]'
-const VALUE = 'text-[10px] text-[var(--color-text)] font-mono'
+const LABEL = 'text-[0.625rem] text-[var(--color-text-dim)]'
+const VALUE = 'text-[0.625rem] text-[var(--color-text)] font-mono'
 
 function Sparkline({
   data,

@@ -100,7 +100,7 @@ export function TabMenu({ x, y, items, color, onColor, onClose }: TabMenuProps) 
             onClick={choose(() => {
               onColor(option)
             })}
-            className="w-5 h-5 rounded-full border border-[var(--color-border)] aria-checked:ring-2 aria-checked:ring-[var(--color-accent)] focus-visible:ring-2 focus-visible:ring-[var(--color-text)] outline-none text-[10px] text-[var(--color-text-dim)]"
+            className="w-5 h-5 rounded-full border border-[var(--color-border)] aria-checked:ring-2 aria-checked:ring-[var(--color-accent)] focus-visible:ring-2 focus-visible:ring-[var(--color-text)] outline-none text-[0.625rem] text-[var(--color-text-dim)]"
             style={{ background: option ? TAB_COLORS[option] : 'transparent' }}
           >
             {option ? '' : '∅'}
