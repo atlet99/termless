@@ -80,7 +80,7 @@ secrets-scan:  ## Scan for secrets with Gitleaks
 	@gitleaks detect --source . --redact --verbose
 	$(call log_ok, "No secrets found")
 
-check-all: lint typecheck test build-ts i18n-check license-check peers-check docs-lint knip packages-audit  ## Run all checks (lint, typecheck, test, build, i18n, license, peers, docs, knip, audit)
+check-all: lint typecheck test build-ts i18n-check license-check peers-check docs-lint knip packages-audit watch-test  ## Run all checks (lint, typecheck, test, build, i18n, license, peers, docs, knip, audit)
 	$(call log_section, "All checks passed!")
 
 peers-check:  ## Check for peer dependency issues

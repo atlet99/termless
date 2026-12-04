@@ -54,6 +54,18 @@ server-backup:  ## Back up the server and download the copy to backups/server/
 	&& target=backups/server/$$(date +%Y%m%d-%H%M%S).tar \
 	&& mv $$partial $$target && echo "Saved to $$target"
 
+watch:  ## Check the server once and take a copy of its backup when the last one is a day old
+	@sh hack/watch.sh
+
+watch-install:  ## macOS: do that every 15 minutes and say when the server is down
+	@sh hack/watch.sh install
+
+watch-remove:  ## Stop watching
+	@sh hack/watch.sh remove
+
+watch-test:  ## Self-check of hack/watch.sh
+	@sh hack/test-watch.sh
+
 ship:  ## Push, wait for the images of this commit, deploy
 	@test -z "$$(git status --porcelain)" || { echo "Commit first"; exit 1; }
 	@git push
@@ -65,4 +77,4 @@ ship:  ## Push, wait for the images of this commit, deploy
 	gh run watch $$id --exit-status --interval 20
 	@$(MAKE) deploy
 
-.PHONY: deploy-setup deploy-lint deploy-check deploy admin-hash admin-password server-backup ship
+.PHONY: deploy-setup deploy-lint deploy-check deploy admin-hash admin-password server-backup watch watch-install watch-remove watch-test ship

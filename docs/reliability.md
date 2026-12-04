@@ -50,3 +50,13 @@ Backups on the server do not survive the loss of the server: run `make server-ba
 
 One host means downtime while it is down. There is no external monitoring: point an uptime service
 at `https://<domain>/ready`.
+
+## Watching from another machine
+
+`make watch-install` (macOS) adds an agent that every 15 minutes asks the server whether it is
+ready, shows a notification when it stops answering and when it returns, and downloads a backup when
+the newest copy in `backups/server/` is a day old; seven copies are kept. It runs only while the Mac
+is awake and uses the same `.env` and Keychain item as deployment; macOS may ask once to allow
+access to that item. `make watch` runs one round, `make watch-remove` removes the agent. The log is
+`backups/watch.log`.
+
