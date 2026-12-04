@@ -63,13 +63,15 @@ SHIP_IMAGES := api runner workspace-image egress dashboard
 
 ship-images:  ## Build the images of this commit here and keep them in the local registry
 	@test -z "$$(git status --porcelain)" || { echo "Commit first: images are named after the commit"; exit 1; }
-	@docker start termless-registry >/dev/null 2>&1 || docker run -d --name termless-registry \
-		-p 127.0.0.1:$(REGISTRY_PORT):5000 -v termless-registry:/var/lib/registry registry:3 >/dev/null
+	@# Lives until the deployment succeeds, then is removed with everything in it
+	@docker inspect termless-registry >/dev/null 2>&1 || docker run -d --rm --name termless-registry \
+		-p 127.0.0.1:$(REGISTRY_PORT):5000 registry:3 >/dev/null
 	@TERMLESS_REGISTRY=$(SHIP_REGISTRY) TERMLESS_TAG=$$(git rev-parse HEAD) RUNNER_TOKEN=unused-during-build \
 		CLAUDE_CODE_VERSION=$$(npm view @anthropic-ai/claude-code version) \
 		OPENCODE_VERSION=$$(npm view opencode-ai version) \
 		docker buildx bake -f docker-compose.yml -f docker-compose.registry.yml \
 		--set '*.platform=$(SHIP_PLATFORM)' --push $(SHIP_IMAGES)
+	@$(MAKE) --no-print-directory images-clean
 
 ship: deploy-setup ship-images  ## Build here, send over SSH, deploy to the server from .env
 	@sh hack/remote.sh tunnel $(REGISTRY_PORT) $(MAKE) deploy \

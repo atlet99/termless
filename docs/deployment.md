@@ -15,9 +15,15 @@ workflow published to `ghcr.io/atlet99/termless`.
 | --- | --- |
 | `make local-up` / `local-down` / `local-reset` | A stack on `http://localhost:8080` with its own `.env.local` |
 | `make local-password` | Local administrator password to the clipboard |
+| `make images-clean` | Remove this project's replaced and shipped images |
 | `make e2e` | Headless browser checks on a throwaway stack; closes and removes everything, also when interrupted |
 | `make ship` | Build the commit here, send it over SSH, deploy |
 | `make admin-password` | Server administrator password to the clipboard |
+
+The local stack and the browser checks build the same `termless-dev/*` images, and `local-up`, `e2e`
+and `ship` clean up after themselves, so one set of images stays. The registry of `ship` is removed
+with its content after a successful deployment. The build cache is Docker's, shared with other
+projects, and is left to Docker (`docker builder prune` empties it for all of them).
 
 Local image builds share one package cache, so a package is downloaded once. CI keeps a layer cache
 in the registry. The tools in the terminal image (Claude Code, opencode) are therefore updated only

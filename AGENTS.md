@@ -64,6 +64,7 @@ make openapi-ci     # OpenAPI validation
 make local-up        # Local stack on http://localhost:8080 (own .env.local)
 make local-password  # Its admin password, to the clipboard
 make local-down      # Stop it (local-reset removes data)
+make images-clean    # Remove replaced and shipped images of this project
 make ship            # Build here, send over SSH, deploy to the server from .env
 make admin-password  # Server admin password, to the clipboard
 make server-backup   # Back up the server and keep a copy here (docs/reliability.md)

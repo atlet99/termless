@@ -25,6 +25,7 @@ local-up: TERMLESS_ENV_FILE := .env.local
 local-up:  ## Build and start a local stack (own .env.local, localhost only)
 	$(generate_env)
 	@$(LOCAL) docker compose up -d --build --wait --wait-timeout 300
+	@$(MAKE) --no-print-directory images-clean
 	@echo "http://localhost:$(LOCAL_PORT) — $$(grep '^INITIAL_ADMIN_EMAIL=' .env.local | cut -d= -f2), password: make local-password"
 
 local-password:  ## Copy the local administrator password to the clipboard
@@ -43,10 +44,17 @@ e2e:  ## Browser checks on a fresh throwaway stack; everything is closed and rem
 	@pnpm exec playwright install chromium
 	@$(E2E) sh hack/local.sh erase
 	@# The trap also removes the stack when the run is interrupted
-	@trap '$(E2E) sh hack/local.sh erase' EXIT; trap 'exit 130' INT TERM; \
+	@trap '$(E2E) sh hack/local.sh erase; $(MAKE) --no-print-directory images-clean' EXIT; trap 'exit 130' INT TERM; \
 	$(E2E) docker compose up -d --build --wait --wait-timeout 300; \
 	E2E_URL=http://localhost:$(E2E_PORT) \
 		E2E_PASSWORD="$$(grep '^INITIAL_ADMIN_PASSWORD=' .env.e2e | cut -d= -f2-)" \
 		pnpm exec playwright test
 
-.PHONY: local-up local-password local-down local-reset e2e
+# Only this project's: a rebuilt image leaves its predecessor without a name, a deployment leaves tags.
+# An image a container still uses stays. The build cache is shared with other projects and is kept
+images-clean:  ## Remove this project's replaced and shipped images
+	@for ref in $$(docker image ls --filter 'reference=127.0.0.1:*/termless/*' --format '{{.Repository}}:{{.Tag}}'); do \
+		docker image rm $$ref >/dev/null; done
+	@docker image prune --force --filter label=org.opencontainers.image.source=https://github.com/atlet99/termless
+
+.PHONY: local-up local-password local-down local-reset e2e images-clean
