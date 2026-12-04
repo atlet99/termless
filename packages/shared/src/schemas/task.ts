@@ -25,6 +25,8 @@ export const createTaskSchema = z.object({
    * what Claude Code's own safety check lets through.
    */
   mode: z.enum(['edits', 'auto']).default('edits'),
+  /** A finished Claude Code task whose conversation and folder the new one takes over. */
+  follows: z.string().optional(),
 })
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>

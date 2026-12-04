@@ -474,6 +474,8 @@ export async function startTask(userId: string, id: string, task: TaskSpec & Ses
     out,
     task.tool,
     task.mode,
+    task.conversation ?? '',
+    task.resumes ? '1' : '0',
   ])
 }
 

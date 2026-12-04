@@ -27,6 +27,7 @@ interface Task {
   prompt: string
   directory: string
   mode: string
+  conversation?: string | null
   status: 'queued' | 'running' | 'done' | 'failed'
   createdAt: string
   result?: string | null
@@ -46,7 +47,13 @@ const CARD = 'rounded-xl p-4 bg-[var(--color-surface)] border border-[var(--colo
 
 const open = (task: Task) => task.status === 'queued' || task.status === 'running'
 
-function TaskDetails({ task, onReuse }: { task: Task; onReuse: (task: Task) => void }) {
+interface TaskDetailsProps {
+  task: Task
+  onReuse: (task: Task) => void
+  onContinue: (task: Task) => void
+}
+
+function TaskDetails({ task, onReuse, onContinue }: TaskDetailsProps) {
   const { t } = useTranslation()
   const { data } = useQuery<Task>({
     queryKey: ['task', task.id, task.status],
@@ -67,6 +74,17 @@ function TaskDetails({ task, onReuse }: { task: Task; onReuse: (task: Task) => v
       >
         {t('tasks.reuse')}
       </button>
+      {!open(data) && (data.conversation ?? '') !== '' && (
+        <button
+          type="button"
+          onClick={() => {
+            onContinue(data)
+          }}
+          className="ml-2 text-xs rounded-full px-3 py-1 bg-[var(--color-accent)] text-[var(--color-text-inverse)]"
+        >
+          {t('tasks.continue')}
+        </button>
+      )}
       {open(data) ? (
         <p className="text-sm text-[var(--color-text-dim)]">{t(`tasks.${data.status}Hint`)}</p>
       ) : (
@@ -95,6 +113,7 @@ export function TasksPage() {
   const [directory, setDirectory] = useState('')
   const [prompt, setPrompt] = useState('')
   const [shown, setShown] = useState<string | null>(null)
+  const [followed, setFollowed] = useState<Task | null>(null)
 
   const { data: tasks } = useQuery<Task[]>({
     queryKey: ['tasks'],
@@ -113,9 +132,17 @@ export function TasksPage() {
     toast.error(error.message)
   }
   const add = useMutation({
-    mutationFn: () => api.post('/api/v1/tasks', { tool, mode, directory, prompt }),
+    mutationFn: () =>
+      api.post('/api/v1/tasks', {
+        tool,
+        mode,
+        directory,
+        prompt,
+        ...(followed && { follows: followed.id }),
+      }),
     onSuccess: () => {
       setPrompt('')
+      setFollowed(null)
       void refresh()
     },
     onError: fail,
@@ -126,12 +153,25 @@ export function TasksPage() {
     onError: fail,
   })
 
+  const write = () => {
+    document.querySelector<HTMLTextAreaElement>('textarea')?.focus()
+  }
+  const follow = (task: Task) => {
+    setFollowed(task)
+    setTool(task.tool)
+    setMode(task.mode)
+    setDirectory(task.directory)
+    setPrompt('')
+    write()
+  }
+
   const reuse = (task: Task) => {
+    setFollowed(null)
     setTool(task.tool)
     setMode(task.mode)
     setDirectory(task.directory)
     setPrompt(task.prompt)
-    document.querySelector<HTMLTextAreaElement>('textarea')?.focus()
+    write()
   }
 
   return (
@@ -146,6 +186,23 @@ export function TasksPage() {
           add.mutate()
         }}
       >
+        {followed && (
+          <p className="flex items-center gap-2 text-sm text-[var(--color-accent)]">
+            <span className="min-w-0 flex-1 truncate">
+              {t('tasks.following', { prompt: followed.prompt })}
+            </span>
+            <button
+              type="button"
+              aria-label={t('common.cancel')}
+              onClick={() => {
+                setFollowed(null)
+              }}
+              className="w-6 h-6 text-[var(--color-text-dim)] hover:text-[var(--color-text)]"
+            >
+              &times;
+            </button>
+          </p>
+        )}
         <textarea
           aria-label={t('tasks.prompt')}
           placeholder={t('tasks.prompt')}
@@ -162,6 +219,7 @@ export function TasksPage() {
           <select
             aria-label={t('session.tool')}
             value={tool}
+            disabled={followed !== null}
             onChange={(e) => {
               setTool(e.target.value)
             }}
@@ -173,6 +231,7 @@ export function TasksPage() {
           <select
             aria-label={t('session.folder')}
             value={directory}
+            disabled={followed !== null}
             onChange={(e) => {
               setDirectory(e.target.value)
             }}
@@ -246,7 +305,7 @@ export function TasksPage() {
                 {t(open(task) ? 'tasks.stop' : 'common.delete')}
               </button>
             </div>
-            {shown === task.id && <TaskDetails task={task} onReuse={reuse} />}
+            {shown === task.id && <TaskDetails task={task} onReuse={reuse} onContinue={follow} />}
           </div>
         ))}
         {tasks?.length === 0 && (

@@ -64,6 +64,8 @@ const taskBody = z.object({
   // Empty is $HOME; otherwise the same rule as for a workspace
   directory: z.union([z.literal(''), sessionBody.shape.workspace.unwrap()]),
   mode: z.enum(['edits', 'auto']),
+  conversation: z.uuid().optional(),
+  resumes: z.boolean().optional(),
   env: sessionBody.shape.env,
   profile: sessionBody.shape.profile,
 })

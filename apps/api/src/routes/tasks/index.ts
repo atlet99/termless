@@ -13,6 +13,7 @@
  */
 
 import { createTaskSchema } from '@termless/shared'
+import crypto from 'node:crypto'
 
 import { taskPath } from '../../lib/task-queue.js'
 import { runner } from '../../lib/runner.js'
@@ -68,12 +69,31 @@ export async function registerTaskRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const user = request.user
       if (!user) return reply.code(401).send({ error: 'Unauthorized' })
-      const body = createTaskSchema.parse(request.body)
+      const { follows, ...body } = createTaskSchema.parse(request.body)
       const waiting = await fastify.prisma.task.count({
         where: { userId: user.id, status: { in: ['queued', 'running'] } },
       })
       if (waiting >= MAX_WAITING) return reply.code(429).send({ error: 'The queue is full' })
-      const task = await fastify.prisma.task.create({ data: { ...body, userId: user.id } })
+      const earlier = follows
+        ? await fastify.prisma.task.findFirst({
+            where: { id: follows, userId: user.id, status: { in: ['done', 'failed'] } },
+          })
+        : null
+      if (follows && !earlier?.conversation) {
+        return reply.code(400).send({ error: 'This task has no conversation to continue' })
+      }
+      // A conversation belongs to its agent and folder; Claude Code takes the id we choose
+      const conversation = earlier
+        ? {
+            tool: earlier.tool,
+            directory: earlier.directory,
+            conversation: earlier.conversation,
+            resumes: true,
+          }
+        : { conversation: body.tool === 'CLAUDE' ? crypto.randomUUID() : null }
+      const task = await fastify.prisma.task.create({
+        data: { ...body, ...conversation, userId: user.id },
+      })
       void fastify.audit(user.id, 'task.create', { tool: body.tool, mode: body.mode }, request.ip)
       return reply.code(201).send(task)
     },

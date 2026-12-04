@@ -280,6 +280,9 @@ model Task {
   // Relative to the home directory; empty is the home directory itself
   directory  String    @default("")
   mode       String    @default("edits")
+  // Claude Code only: the conversation the task opens, or continues when `resumes`
+  conversation String?
+  resumes      Boolean   @default(false)
   status     String    @default("queued")
   result     String?
   diff       String?

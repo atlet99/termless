@@ -80,7 +80,8 @@ user's own hooks. The runner reads the options when the dashboard asks (every 5 
   Code silently runs without these settings.
 - After an interrupted answer (Esc) the sign stays at *working* for about a minute.
 - A terminal gets the hooks when its container is created from the new image.
-- opencode reports nothing yet.
+- opencode reports through a plugin that `OPENCODE_CONFIG` adds to the user's configuration
+  (`/etc/opencode`); setting that variable yourself switches the signs off.
 - Anything in the terminal may call `termless-status working|waiting|done|clear`.
 
 ## Phones and tablets
@@ -107,6 +108,8 @@ repository, clone in a terminal after signing in there. A duplicated tab starts 
 another, whether or not a page is open; each ends with the output of the agent and, when the folder
 is a git repository, the changes made while it ran. The index and branches of the repository are
 not touched; changes are neither committed nor reverted.
+
+*Continue* on a finished Claude Code task queues a follow-up in the same conversation and folder.
 
 The agent runs headless (`claude -p`, `opencode run`) under your own sign-in or API key, so it
 counts against your plan like any other use.

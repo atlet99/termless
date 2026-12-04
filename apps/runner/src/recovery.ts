@@ -37,7 +37,7 @@ exec bash -l`
 /** The shell stays after a tool exits, so the session and its scrollback survive. */
 export function sessionCommand(tool: Tool, name: string): string[] {
   if (tool === 'BASH') return ['bash', '-c', SHELL, 'bash', name]
-  if (tool === 'OPENCODE') return ['bash', '-lc', 'opencode; exec bash -l']
+  if (tool === 'OPENCODE') return ['bash', '-lc', 'opencode; termless-status clear; exec bash -l']
   const id = UUID.exec(name)?.[0]
   return id ? ['bash', '-lc', CLAUDE, 'bash', id] : ['bash', '-lc', 'claude; exec bash -l']
 }

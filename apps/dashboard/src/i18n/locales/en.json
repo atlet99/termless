@@ -340,7 +340,9 @@
     "doneAlert": "A task is done",
     "failedAlert": "A task failed",
     "show": "Show",
-    "reuse": "Use again"
+    "reuse": "Use again",
+    "continue": "Continue",
+    "following": "Continuing: {{prompt}}"
   },
   "environment": {
     "outdated": "A newer environment for your terminals is ready.",

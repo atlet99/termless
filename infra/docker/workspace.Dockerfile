@@ -63,5 +63,10 @@ RUN install -d -m 0755 /etc/claude-code
 COPY --chmod=0755 infra/docker/claude-status.sh /usr/local/bin/termless-status
 COPY --chmod=0644 infra/docker/claude-managed-settings.json /etc/claude-code/managed-settings.json
 
+# opencode merges this configuration with the user's own
+RUN install -d -m 0755 /etc/opencode
+COPY --chmod=0644 infra/docker/opencode-status.js infra/docker/opencode-config.json /etc/opencode/
+ENV OPENCODE_CONFIG=/etc/opencode/opencode-config.json
+
 USER node
 WORKDIR /home/node

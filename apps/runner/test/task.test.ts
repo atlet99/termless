@@ -47,13 +47,13 @@ describe('task script', () => {
     git('init', '-q')
     writeFileSync(path.join(out, 'prompt'), '--help; rm -rf /')
 
-    execFileSync('bash', ['-c', TASK_SCRIPT, 'bash', work, out, 'CLAUDE', 'edits'], {
+    execFileSync('bash', ['-c', TASK_SCRIPT, 'bash', work, out, 'CLAUDE', 'edits', 'abc', '1'], {
       env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}` },
     })
 
     const read = (name: string): string => readFileSync(path.join(out, name), 'utf8')
     expect(read('exit')).toBe('0\n')
-    expect(read('output')).toBe('-p --permission-mode acceptEdits: --help; rm -rf /\n')
+    expect(read('output')).toBe('-p --permission-mode acceptEdits --resume abc: --help; rm -rf /\n')
     expect(read('diff')).toContain('+changed')
     // Still untracked: the snapshot went into an index of its own
     expect(git('status', '--porcelain')).toBe('?? notes.txt\n')

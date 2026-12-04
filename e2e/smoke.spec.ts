@@ -207,7 +207,10 @@ test('administrator replaces the password, enables 2FA, uses a terminal and ever
   await expect(page.getByText('Failed', { exact: true })).toBeVisible({ timeout: 90_000 })
   await page.getByRole('button', { name: 'say hello' }).click()
   await expect(page.getByText(/log ?in/i).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page.getByText('Continuing: say hello')).toBeVisible()
   await page.getByRole('button', { name: 'Use again' }).click()
+  await expect(page.getByText('Continuing: say hello')).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'What should be done?' })).toHaveValue('say hello')
 
   // The environment can be replaced; the terminals come back in the new container

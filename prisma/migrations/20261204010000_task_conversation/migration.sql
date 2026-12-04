@@ -1,0 +1,1 @@
+ALTER TABLE "Task" ADD COLUMN "conversation" TEXT, ADD COLUMN "resumes" BOOLEAN NOT NULL DEFAULT false;

@@ -78,6 +78,7 @@ async function start(fastify: FastifyInstance, task: Task) {
       prompt: task.prompt,
       directory: task.directory,
       mode: task.mode,
+      ...(task.conversation ? { conversation: task.conversation, resumes: task.resumes } : {}),
       ...(await userEnvironment(fastify, task.userId)),
     })
   } catch (error) {
