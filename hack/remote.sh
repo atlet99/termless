@@ -45,7 +45,7 @@ remote() {
   TERMLESS_KEYCHAIN_ITEM=$item SSH_ASKPASS=$askpass SSH_ASKPASS_REQUIRE=force \
     ssh -o StrictHostKeyChecking=accept-new -o NumberOfPasswordPrompts=1 \
     -o ConnectTimeout=15 -o ServerAliveInterval=30 \
-    -o ControlMaster=auto -o "ControlPath=$HOME/.ssh/$control-%C" -o ControlPersist=120 \
+    -o ControlMaster=auto -o "ControlPath=$HOME/.ssh/$control-%C" -o "ControlPersist=$persist" \
     -l "$user" -p "$port" "$host" "$@"
 }
 
